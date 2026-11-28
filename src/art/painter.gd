@@ -33,14 +33,14 @@ const ENEMY_ART := {
 	"dokkaebi": { "timing": Sprites.DOK_TIMING, "feet": Vector2(16.0, 30.0), "ways": 4 },
 	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0), "ways": 4, "float": true },
 	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0), "ways": 4 },
-	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 46.0), "ways": 8 },
-	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8 },
+	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 78.0), "ways": 8 },
+	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 73.0), "ways": 8 },
 	"mul": { "timing": Sprites.MUL_TIMING, "feet": Vector2(20.0, 32.0), "ways": 4 },
 	"gsd": { "timing": Sprites.GSD_TIMING, "feet": null, "ways": 4, "float": true, "prefixes": ["gsd1", "gsd2", "gsd3"] },
-	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 33.0), "ways": 8 },
+	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 59.0), "ways": 8 },
 	"gsr": { "timing": Sprites.GSR_TIMING, "feet": null, "ways": 4 },
 	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
-	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(16.0, 42.0), "ways": 8 },
+	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(28.0, 57.0), "ways": 8 },
 	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] },
 	"eod": { "timing": Sprites.EOD_TIMING, "feet": null, "ways": 4, "prefixes": ["eod1", "eod2", "eod3", "eod4"], "rest": "approach" },
 	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(32.0, 63.0), "ways": 8 },
@@ -68,13 +68,14 @@ const PROP_BAND := [44.0, 130.0] # how far in from the field's edge a prop stand
 const PROP_CLEAR := 150.0 # none this near where he starts
 const PROP_APART := 110.0 # nor this near another
 const TILE := 64
-const TILE_VARIANTS := ["", "_b", "_c"] # a ground tile's other drawings, mixed in where they are drawn (art-7)
+const TILE_VARIANTS := [["", 3], ["_b", 3], ["_c", 1]] # a ground tile's drawings and how often each is laid: _c carries the rare things (shallow water, slag), so it is the rare one (art-7.md)
 const DECAL_EVERY := 14 # one 16 px cell in this many has a decal
 const BLOTCH := 4 # the ground's big faint patches are reckoned in cells of this many pixels
 const BLOTCH_SPANS := [256.0, 96.0] # the patches' size, and the smaller wobble on their edges
 const BLOTCH_SHADES := [Color(0, 0, 0, 0.09), Color(0, 0, 0, 0.04), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.035), Color(1, 1, 1, 0.07)]
 const COAL_ARC := 46.0 # how high a thrown coal flies at its top
 const PROP_DIM := [1.0, 0.85, 0.7] # props darkened in the deeper segments
+const FLY_FROM := { "spray": [20.0, -42.0], "wind": [24.0, -22.0] } # 자라 장군's mouth now it stands, 풀무 귀신's bellows: [px ahead of the feet, px up]
 const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
 const ALLY_RING := Color(0.75, 0.95, 1.0, 0.7)
 const FOG_BANDS := [[140.0, 0, 0.15], [330.0, 1, -0.1], [470.0, 0, 0.08]] # 물안개 나루's mist: [y, strip, px a step]
@@ -355,10 +356,12 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 	if not _drawn(name) and view.begins_with("diag"):
 		name = BODY % [prefix, "side", motion, i]
 	var feet = row.feet
-	if feet == null:
+	if feet == null or flipped:
 		var size: Vector2 = Vector2(Sprites.image(name).get_size()) if not _sizes.has(name) else _sizes[name]
 		_sizes[name] = size
-		feet = Vector2(size.x / 2.0, size.y - 2.0)
+		# no feet given: the middle of the drawing, 2 above its foot. Flipped: the feet are mirrored with the drawing,
+		# which matters for a body not in the middle of its canvas (자라 장군, 풀무 귀신: room ahead for spear and gust)
+		feet = Vector2(size.x / 2.0, size.y - 2.0) if feet == null else Vector2(size.x - feet.x, feet.y)
 	return { "name": name, "flipped": flipped, "motion": motion, "index": i, "feet": feet }
 
 
@@ -746,10 +749,12 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 	var pl: Dictionary = Config.PLACES[place]
 	var img := Image.create_empty(int(Config.VIEW.x), int(Config.VIEW.y), false, Image.FORMAT_RGBA8)
 	var tiles := []
-	for v in TILE_VARIANTS:
+	for row in TILE_VARIANTS:
+		var v: String = row[0]
 		var name := "%s_ground%d%s" % [pl.ground, depth, v]
 		if v == "" or _drawn(name) or Sprites.SPRITES.has(name) or Sprites.HALVES.has(name):
-			tiles.append(Sprites.image(name))
+			for n in row[1]:
+				tiles.append(Sprites.image(name))
 	for ty in ceili(Config.VIEW.y / TILE):
 		for tx in ceili(Config.VIEW.x / TILE):
 			var t: Image = tiles[(_hash(tx + 31, ty + 17) >> 5) % tiles.size()].duplicate()
@@ -905,8 +910,9 @@ func _flying(canvas: CanvasItem, fl: Dictionary, steps: int) -> void:
 		_:
 			var name: String = ("fx_spray%d" if fl.what == "spray" else "fx_wind%d") % mini(2, int(done * 3.0))
 			var tex := texture(name)
-			var k: float = fl.length / tex.get_width()
-			canvas.draw_set_transform(fl.from.round() + Vector2(0.0, -12.0), fl.dir.angle(), Vector2(k, maxf(1.0, k * 0.5)))
+			var from: Array = FLY_FROM[fl.what] # where on its body it leaves: ahead of the feet, and how high (art-7.md)
+			var k: float = maxf(1.0, fl.length - from[0]) / tex.get_width()
+			canvas.draw_set_transform((fl.from + fl.dir * from[0]).round() + Vector2(0.0, from[1]), fl.dir.angle(), Vector2(k, maxf(1.0, k * 0.5)))
 			canvas.draw_texture(tex, Vector2(0.0, -tex.get_height() / 2.0))
 			canvas.draw_set_transform(Vector2.ZERO)
 
