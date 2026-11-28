@@ -25,7 +25,7 @@ static var _effects := {} # effect -> its sample
 
 
 static func scenes() -> Array:
-	return [_situations, _sources, _beat, _tight, _duck, _louder, _once, _gear, _spirits, _warns, _laugh, _stings,
+	return [_situations, _sources, _beat, _tight, _duck, _louder, _once, _gear, _spirits, _warns, _ticks, _laugh, _stings,
 		_names, _unmoved, _setting, _same, _pieces, _seam, _clip, _instruments, _tuned]
 
 
@@ -326,6 +326,49 @@ static func _warns() -> Array:
 		var want := "telegraph" if who == "plain" else "warn"
 		if got != [want]:
 			out.append("a %s's warning sounds %s, not %s" % [who, got, want])
+	return out
+
+
+## A small yokai's wind-up ticks only on screen and among the three on-screen yokai nearest him; still no more
+## often than GAPS. A boss's or elite's warning is heard whatever its distance.
+static func _ticks() -> Array:
+	var out := []
+	var w := _world()
+	var at: Vector2 = w.player.pos
+	# five on screen, 40 px apart going out, and one off screen nearer than all but the first
+	for i in 5:
+		w.enemies.append(Enemy.new(at + Vector2(40.0 * (i + 1), 0.0), i + 1, "gama"))
+	var off := Enemy.new(Vector2(-30.0, at.y), 6, "gama")
+	w.enemies.append(off)
+	var ears = Sfx.Ears.new()
+	ears.listen(w)
+	var heard := []
+	for i in w.enemies.size():
+		for k in 20: # long enough apart that the 0.15 s limit is not what stops it
+			w.events = []
+			ears.listen(w)
+		var e = w.enemies[i]
+		w.events = [{ "kind": "telegraph", "pos": e.pos, "steps": 24, "enemy": e.kind }]
+		heard.append(ears.listen(w).sounds.has("telegraph"))
+	if heard != [true, true, true, false, false, false]:
+		out.append("the wind-up ticks of the 1st..5th nearest on screen and one off screen are %s, not the nearest three only" % [heard])
+	w.enemies[0].dead = true
+	for k in 20:
+		w.events = []
+		ears.listen(w)
+	w.events = [{ "kind": "telegraph", "pos": w.enemies[3].pos, "steps": 24, "enemy": "gama" }]
+	if not ears.listen(w).sounds.has("telegraph"):
+		out.append("with the nearest one dead, the 4th nearest is not among the three that tick")
+	w.enemies[4].elite = true
+	w.events = [{ "kind": "telegraph", "pos": w.enemies[4].pos, "steps": 24, "enemy": "gama" }]
+	if ears.listen(w).sounds != ["warn"]:
+		out.append("a far elite's warning is not heard")
+	w.events = [{ "kind": "telegraph", "pos": w.enemies[1].pos, "steps": 24, "enemy": "gama" },
+		{ "kind": "telegraph", "pos": w.enemies[2].pos, "steps": 24, "enemy": "gama" }]
+	ears.listen(w)
+	w.events = [{ "kind": "telegraph", "pos": w.enemies[1].pos, "steps": 24, "enemy": "gama" }]
+	if ears.listen(w).sounds.has("telegraph"):
+		out.append("a tick comes again within %.2f s" % Sfx.GAPS.telegraph)
 	return out
 
 
