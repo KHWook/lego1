@@ -12,6 +12,7 @@ const Profile := preload("res://src/sim/profile.gd")
 
 const RUNS := 20
 const PROFILES := 5
+const TRIAL_SEEDS := 10
 const MOST := 60 * 60 * 20
 
 
@@ -30,13 +31,19 @@ static func expedition(p, seed_value: int) -> Dictionary:
 
 
 ## Runs one profile for runs expeditions; returns { lines, opened: unlock id -> run, all_at }.
-static func grow(profile_seed: int, runs: int, detail: bool) -> Dictionary:
+static func grow(profile_seed: int, runs: int, detail: bool, trials := true) -> Dictionary:
 	var p = Profile.new(profile_seed)
 	var lines := []
 	var opened := {}
 	var all_at := 0
+	var at_open := {} # place -> [the run it opened, wins of TRIAL_SEEDS there with the profile as it was then]
 	for r in range(1, runs + 1):
+		var had: Array = p.places()
 		var e := expedition(p, profile_seed * 1000 + r)
+		if trials:
+			for place in p.places():
+				if not had.has(place):
+					at_open[place] = [r, trial(p, place)]
 		for id in e.bought:
 			opened[id] = r
 		if all_at == 0 and opened.size() == Config.UNLOCKS.size():
@@ -50,7 +57,25 @@ static func grow(profile_seed: int, runs: int, detail: bool) -> Dictionary:
 				r, "won" if e.won else "fell", ("" if e.won else "in %d" % e.segment).rpad(5), e.earned, e.parts.segment,
 				e.parts.boss, e.parts.codex, p.inyeon, spirits.size(), top, p.bag.size() - spirits.size(),
 				("opened " + ", ".join(e.bought.map(func(id): return Config.UNLOCKS[id].name))) if not e.bought.is_empty() else ""])
-	return { "lines": lines, "opened": opened, "all_at": all_at, "profile": p }
+	return { "lines": lines, "opened": opened, "all_at": all_at, "profile": p, "at_open": at_open }
+
+
+## How often the bot ends an expedition to place with profile p as it is (cards on), over TRIAL_SEEDS seeds. The
+## target (docs/sessions/5-content.md): about 60% on the run the place opens.
+static func trial(p, place: String) -> int:
+	var won := 0
+	var copy = Profile.from_dict(p.to_dict()) # world_options draws the drop seed: the profile itself is left as it was
+	for s in range(1, TRIAL_SEEDS + 1):
+		var o: Dictionary = copy.world_options()
+		o.place = place
+		var w = World.new(7000 + s, p.build(), true, o)
+		var bot = Bot.new()
+		for i in MOST:
+			w.step(bot.frame(w))
+			if w.phase == "won" or w.phase == "dead":
+				break
+		won += int(w.phase == "won")
+	return won
 
 
 static func run(runs := RUNS) -> String:
@@ -61,7 +86,18 @@ static func run(runs := RUNS) -> String:
 	order.sort_custom(func(a, b): return first.opened.get(a, 999) < first.opened.get(b, 999))
 	lines.append("progress: opened on runs: " + ", ".join(order.map(func(id): return "%s %s" % [Config.UNLOCKS[id].name, str(first.opened.get(id, "-"))])))
 	var alls := [first.all_at]
+	var opens := [first.at_open]
 	for s in range(2, PROFILES + 1):
-		alls.append(grow(s, runs, false).all_at)
+		var g := grow(s, runs, false)
+		alls.append(g.all_at)
+		opens.append(g.at_open)
+	for place in Config.UNLOCKS.values().filter(func(u): return u.has("place")).map(func(u): return u.place):
+		var shares := []
+		for o in opens:
+			if o.has(place):
+				shares.append(100.0 * o[place][1] / TRIAL_SEEDS)
+		var mean: float = shares.reduce(func(a, b): return a + b, 0.0) / maxi(1, shares.size())
+		lines.append("progress: %s (tier %d): with the bag each profile has on the run it opens, the bot ends it on %s (mean %d%%, %d seeds each); target about 60%%" % [
+			Config.PLACES[place].name, Config.PLACES[place].tier, ", ".join(shares.map(func(x): return "%d%%" % roundi(x))), roundi(mean), TRIAL_SEEDS])
 	lines.append("progress: everything open by run %s over %d profiles (0: not within %d runs); target 10-20" % [", ".join(alls.map(func(n): return str(n))), PROFILES, runs])
 	return "\n".join(lines)

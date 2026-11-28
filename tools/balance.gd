@@ -14,8 +14,8 @@ const MOST := 60 * 60 * 20 # steps before a run that has not ended is called (it
 
 
 ## One expedition: { seed, phase, segment, time, hp, kills, cards }.
-static func play(seed_value: int, build: Dictionary = {}, cards_on := true) -> Dictionary:
-	var w = World.new(seed_value, build, cards_on)
+static func play(seed_value: int, build: Dictionary = {}, cards_on := true, options: Dictionary = {}) -> Dictionary:
+	var w = World.new(seed_value, build, cards_on, options)
 	var bot = Bot.new()
 	for s in MOST:
 		w.step(bot.frame(w))
@@ -25,15 +25,15 @@ static func play(seed_value: int, build: Dictionary = {}, cards_on := true) -> D
 		"kills": w.kills, "cards": w.cards.size() }
 
 
-static func run(build: Dictionary = {}, seeds := SEEDS) -> String:
+static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -> String:
 	var b: Dictionary = build if not build.is_empty() else Build.basic()
-	var lines := ["balance: the bot as %s on whole expeditions (%d segments), seeds 1-%d" % [Build.say(b), Config.SEGMENTS.size(), seeds]]
+	var lines := ["balance: the bot as %s on whole expeditions to %s (tier %d), seeds 1-%d" % [Build.say(b), Config.PLACES[place].name, Config.PLACES[place].tier, seeds]]
 	for cards_on in [true, false]:
 		var won := 0
 		var fell := {} # segment -> how many fell there
 		var row := []
 		for s in range(1, seeds + 1):
-			var r := play(s, b, cards_on)
+			var r := play(s, b, cards_on, { "place": place })
 			if r.phase == "won":
 				won += 1
 				row.append("W")
@@ -41,7 +41,7 @@ static func run(build: Dictionary = {}, seeds := SEEDS) -> String:
 				fell[r.segment] = fell.get(r.segment, 0) + 1
 				row.append(str(r.segment))
 		var where := []
-		for seg in range(1, Config.SEGMENTS.size() + 1):
+		for seg in range(1, Config.EXPEDITIONS[place].size() + 1):
 			if fell.has(seg):
 				where.append("%d구간 %d" % [seg, fell[seg]])
 		lines.append("  %s: won %d of %d (%d%%); fell in %s  [%s]" % ["with cards" if cards_on else "no cards  ", won, seeds,

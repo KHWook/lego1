@@ -61,8 +61,8 @@ static func stand(s: Dictionary) -> float:
 
 
 ## Damage a second that slot's skill does in a scenario, him standing still and using it whenever he can.
-static func dps(build: Dictionary, slot: int, scenario: String) -> float:
-	var w := World.new(1, build)
+static func dps(build: Dictionary, slot: int, scenario: String, options: Dictionary = {}) -> float:
+	var w := World.new(1, build, true, options)
 	w.plan = [{ "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi" }]
 	var s: Dictionary = w.player.skills[slot]
 	var at: Vector2 = w.player.pos
@@ -140,6 +140,7 @@ static func run() -> String:
 		lines.append("variety: %s slot: %s" % ["main" if slot == 0 else "skill",
 			("flagged " + ", ".join(flagged)) if not flagged.is_empty() else "no cell outclasses its character's others or falls far behind"])
 	lines.append(_spirits())
+	lines.append(_resonances())
 	return "\n".join(lines)
 
 
@@ -161,4 +162,40 @@ static func _spirits() -> String:
 				vals.append(held_last)
 			cells.append("%s %.2f/%.2f (held %.2f/%.2f)" % [Config.SPIRITS[sp].name, vals[0], vals[2], vals[1], vals[3]])
 		out.append("  %s: none %.2f (held %.2f); %s" % [Config.CHARACTERS[c].name, none, none_held, "; ".join(cells)])
+	return "\n".join(out)
+
+
+## Each resonance (Config.RESONANCES) against the same character, gear and spirit with resonances off: the geometric
+## mean over the scenarios of its slot's damage. The rule (docs/sessions/5-content.md): a resonance may go a little
+## over 1.3, but one over RESONANCE_MOST is tuned down.
+const RESONANCE_MOST := 1.6
+
+
+static func _resonances() -> String:
+	var out := ["variety: resonances, damage a second with / without the resonance (same parts), %s; score: geometric mean, may pass 1.3 a little, tuned above %.1f" % [" / ".join(SCENARIOS), RESONANCE_MOST]]
+	var flagged := []
+	for key in Config.RESONANCES:
+		var r: Dictionary = Config.RESONANCES[key]
+		var parts: PackedStringArray = key.split("/")
+		var slot := 1 if r.get("slot", "main") == "skill" else 0
+		var b := Build.basic(parts[0])
+		b.slots[slot].gear = parts[1]
+		b.slots[slot].spirit = parts[2]
+		var score := 1.0
+		var vals := []
+		for sc in SCENARIOS:
+			var on := dps(b, slot, sc)
+			var off := dps(b, slot, sc, { "no_resonance": true })
+			var floor_dps: float = maxf(0.05, off * 0.05)
+			score *= maxf(on, floor_dps) / maxf(off, floor_dps)
+			vals.append("%4.2f/%4.2f" % [on, off])
+		score = pow(score, 1.0 / SCENARIOS.size())
+		var flag := ""
+		if score > RESONANCE_MOST:
+			flag = "  <- 너무 셈"
+			flagged.append(r.name)
+		elif score > DOMINANT:
+			flag = "  (1.3 조금 넘음: 허용)"
+		out.append("  %-6s %s  score %.2f%s" % [r.name, "  ".join(vals), score, flag])
+	out.append("variety: resonances: %s" % (("tune " + ", ".join(flagged)) if not flagged.is_empty() else "none above %.1f" % RESONANCE_MOST))
 	return "\n".join(out)

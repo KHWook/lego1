@@ -133,9 +133,9 @@ static func _telegraphs() -> Array:
 		for a in en.attacks:
 			if a.damage == 0:
 				continue
-			var least: int = 48 if k == "hwama" else (25 if en.armor else 24)
+			var least: int = 48 if en.get("boss", false) else (25 if en.armor else 24)
 			if a.telegraph < least or (not en.armor and a.telegraph != 24):
-				out.append("telegraphs: %s's %s warns %d steps, not %s" % [k, a.id, a.telegraph, "at least 0.8 s" if k == "hwama" else ("more than 0.4 s" if en.armor else "0.4 s")])
+				out.append("telegraphs: %s's %s warns %d steps, not %s" % [k, a.id, a.telegraph, "at least 0.8 s" if en.get("boss", false) else ("more than 0.4 s" if en.armor else "0.4 s")])
 	return out
 
 

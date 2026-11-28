@@ -12,6 +12,7 @@ const FLURRY_AFTER := 8 # steps after a cut (or a shot) that 연격's second one
 const CORNERED_AT := 0.3 # 궁지: at or below this share of his hp
 const OVERFLOW_ATTACKS := 3 # 넘치는 기운: the main attacks after a skill it strengthens
 const FLOWER_EVERY := 4 # 꽃길: a patch every this many steps of a roll's slide
+const SHOVE_KEEP := 0.88 # a shove keeps this share of itself a step
 
 var P: Dictionary # its numbers (Config.PLAYER)
 var character := "swordsman"
@@ -51,6 +52,13 @@ var over_now := false # the attack under way is one of them
 var shield_left := 0 # steps until 부적 방패 blocks again (0: ready)
 var second_wind_used := false # 기사회생, once an expedition
 var cornered := false # 궁지 is on: hp at or below its share
+var grabbed_by = null # 물귀신 whose hand holds him: it slows him and pulls him in until it lets go or he rolls
+var grab_left := 0
+var grab_row: Dictionary = {}
+var shove := Vector2.ZERO # a push he is given (자라's spit, 풀무 귀신's gust), px/s, dying away
+var resonances: Dictionary = Config.RESONANCES # the resonances his skills may set off (the variety tool turns them off)
+var is_ally := false # the support character (World.ally), not him
+var copy_now := false # 따라 하기: the support attacks once now
 
 
 func _init(build_: Dictionary, stats: Dictionary = Config.PLAYER) -> void:
@@ -73,8 +81,8 @@ func refit(cards_: Dictionary, filled_: Dictionary) -> void:
 	quick.erase("cornered")
 	if cornered: # 궁지: his attack quickens like 빠른 손 while he is low
 		quick["cornered"] = 1
-	skills = [Skill.assemble(character, "main", build.slots[0], Config.RESONANCES, quick, filled),
-		Skill.assemble(character, "skill", build.slots[1], Config.RESONANCES, quick, filled)]
+	skills = [Skill.assemble(character, "main", build.slots[0], resonances, quick, filled),
+		Skill.assemble(character, "skill", build.slots[1], resonances, quick, filled)]
 	speed_bonus = skills[0].step + skills[1].step + _value("light_foot") + Config.FILLERS.sandals.speed * filled.get("sandals", 0)
 	roll_every = roundi(Config.ROLL.cooldown * (1.0 - _value("roll_master")))
 	var most: int = roundi(P.hp * (1.0 + _value("sturdy")))
@@ -154,6 +162,7 @@ func step(world, inp) -> void:
 	var sk: Dictionary = skills[1]
 	if inp.is_pressed("dodge") and rolls > 0 and (action != "roll" or act_t > Config.ROLL.slide_until) and not (action == "skill" and sk.kind == "rush"):
 		_start("roll")
+		grab_left = 0 # a roll breaks a 물귀신's hold
 		aim = dir if dir != Vector2.ZERO else face
 		face = aim
 		if rolls == rolls_most:
@@ -171,6 +180,7 @@ func step(world, inp) -> void:
 		if charges == charges_most:
 			skill_cool = sk.cooldown
 		charges -= 1
+		world.started(self, sk)
 		if cards.has("overflow"):
 			overflow_left = OVERFLOW_ATTACKS
 	elif (inp.is_held("attack") or inp.is_pressed("attack")) and (action == "" or action == "attack" and act_t >= main.ready):
@@ -178,6 +188,7 @@ func step(world, inp) -> void:
 		aim = world.aim(pos, dir if dir != Vector2.ZERO else face, main.aim_range)
 		face = aim
 		world.tell("swing", { "pos": pos, "dir": aim })
+		world.started(self, main)
 		attacks_made += 1
 		over_now = overflow_left > 0 # this attack is one of 넘치는 기운's three
 		overflow_left = maxi(0, overflow_left - 1)
@@ -222,6 +233,10 @@ func _use(world, s: Dictionary, dir: Vector2) -> void:
 					world.sweep(self, s, i, "again%d" % i) # 연격: the sweep comes again
 				if act_t == sw.until and s.pierce:
 					world.pierce_end(self, s, last_struck)
+				if act_t == sw.until and s.has("fire_trail"):
+					world.fire_trail(self, s, i) # 들불
+				if act_t == sw.from + 1 and s.has("blade"):
+					world.blade(self, s, i) # 솔바람 검
 		"rush":
 			var ph: Array = Skill.rush_phase(s, act_t)
 			if ph[0] == "move":
@@ -265,7 +280,16 @@ func _start(what: String) -> void:
 
 func _move() -> void:
 	var was := pos
-	pos = (pos + vel * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
+	var pulled := Vector2.ZERO
+	if grab_left > 0 and grabbed_by != null and not grabbed_by.dead:
+		grab_left -= 1
+		vel *= 1.0 - grab_row.slow
+		pulled = (grabbed_by.pos - pos).normalized() * grab_row.pull
+	else:
+		grab_left = 0
+		grabbed_by = null
+	pos = (pos + (vel + pulled + shove) * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
+	shove *= SHOVE_KEEP
 	if action == "":
 		walked += pos.distance_to(was)
 
@@ -313,3 +337,10 @@ static func heading(inp) -> Vector2:
 	return Vector2(
 		(1.0 if inp.is_held("right") else 0.0) - (1.0 if inp.is_held("left") else 0.0),
 		(1.0 if inp.is_held("down") else 0.0) - (1.0 if inp.is_held("up") else 0.0)).normalized()
+
+
+## 물귀신's hand takes hold of him (World.attack_step "pull"): slowed and pulled in for grab steps, or until he rolls.
+func grab(by, row: Dictionary) -> void:
+	grabbed_by = by
+	grab_row = row
+	grab_left = row.grab

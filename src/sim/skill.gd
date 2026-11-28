@@ -34,7 +34,7 @@ static func assemble(character: String, which: String, slot: Dictionary, resonan
 		lay(s, Config.FORMS[s.form][character][which])
 	var key := resonance_key(character, slot.gear, slot.spirit)
 	s["resonance"] = ""
-	if resonances.has(key):
+	if resonances.has(key) and resonances[key].get("slot", which) == which:
 		lay(s, resonances[key])
 		s.resonance = key
 	_option(s, slot.option, slot.grade)

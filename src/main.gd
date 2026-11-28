@@ -69,6 +69,8 @@ var start_segment := 0
 var fast := 1
 var shot := ""
 var shot_at := ""
+var shot_warns := 0 # --shot-at=boss:N: the warnings of the boss (or elite) begun so far
+var shot_warned := false
 var runs_first := 0 # --runs=N: the demo bot plays N expeditions, then the menu opens (on --screen=...)
 var screen_first := "inn"
 var save_file # src/save.gd
@@ -102,7 +104,7 @@ func _ready() -> void:
 			build_flag = true
 	for a in args:
 		if a.begins_with("--segment="):
-			start_segment = clampi(int(a.substr(10)) - 1, 0, Config.SEGMENTS.size() - 1)
+			start_segment = clampi(int(a.substr(10)) - 1, 0, 4)
 		if a.begins_with("--fast="):
 			fast = maxi(1, int(a.substr(7)))
 		if a.begins_with("--shot="):
@@ -116,6 +118,9 @@ func _ready() -> void:
 	save_file = Save.new()
 	save_file.saves = bot == null and shot == "" and DisplayServer.get_name() != "headless"
 	profile = save_file.read(seed_value)
+	for a in args:
+		if a.begins_with("--place=") and Config.PLACES.has(a.substr(8)):
+			profile.loadout.place = a.substr(8)
 	sharp = sharp or profile.settings.sharp
 	world = World.new(seed_value, the_build(), true, profile.world_options())
 	if start_segment > 0:
@@ -338,10 +343,15 @@ func _shot_now() -> bool:
 		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
-	if shot_at == "boss":
-		return world.enemies.any(func(e): return e.boss and e.warning())
-	if shot_at == "elite":
-		return world.enemies.any(func(e): return e.elite and e.warning())
+	if shot_at == "resonance": # 들불's flames burning in several places at once
+		return world.zones.filter(func(z): return z.what == "fire_trail").size() >= 4
+	var who := shot_at.split(":")[0]
+	if who == "boss" or who == "elite":
+		var warns: bool = world.enemies.any(func(e): return (e.boss if who == "boss" else e.elite) and e.warning())
+		if warns and not shot_warned:
+			shot_warns += 1
+		shot_warned = warns
+		return warns and shot_warns >= (int(shot_at.split(":")[1]) if shot_at.contains(":") else 1)
 	return world.steps >= int(shot_at)
 
 

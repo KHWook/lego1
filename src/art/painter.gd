@@ -25,30 +25,50 @@ const FIRES := {
 	"swordsman": { "main": 2, "skill": 1 }, "archer": { "main": 4, "skill": 2 }, "dosa": { "main": 3, "skill": 2 },
 }
 const DOK_VIEWS := ["down", "side", "up"]
-## The enemies' drawings (art-1.md, art-3.md): by Config.ENEMIES art, their frame lengths, where their feet are in the
-## frame, and how many ways they face (4: three views; 8: five). A 도깨비불 floats in every state.
+## The enemies' drawings (art-1, art-3, art-5): by Config.ENEMIES art, their frame lengths, where their feet are in
+## the frame (null: from the drawing's own size, half its width and 2 above its foot: the 불가사리, redrawn bigger),
+## how many ways they face (4: three views; 8: five, the diagonals falling back to the side where not drawn) and the
+## prefixes their frames go by (a 그슨대's stage, 거대 불가사리's armour layers left). A 도깨비불 and a 그슨대 float.
 const ENEMY_ART := {
-	"dokkaebi": { "timing": Sprites.DOK_TIMING, "feet": Vector2(16.0, 30.0) },
-	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0) },
-	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0) },
-	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 46.0) },
-	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 53.0) },
+	"dokkaebi": { "timing": Sprites.DOK_TIMING, "feet": Vector2(16.0, 30.0), "ways": 4 },
+	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0), "ways": 4, "float": true },
+	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0), "ways": 4 },
+	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 46.0), "ways": 8 },
+	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8 },
+	"mul": { "timing": Sprites.MUL_TIMING, "feet": Vector2(20.0, 32.0), "ways": 4 },
+	"gsd": { "timing": Sprites.GSD_TIMING, "feet": null, "ways": 4, "float": true, "prefixes": ["gsd1", "gsd2", "gsd3"] },
+	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 33.0), "ways": 8 },
+	"gsr": { "timing": Sprites.GSR_TIMING, "feet": null, "ways": 4 },
+	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
+	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(16.0, 42.0), "ways": 8 },
+	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] },
 }
+## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
+const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
+	"imu_seg0", "imu_seg1", "imu_seg_small", "imu_tail", "fx_dive0", "fx_dive1", "fx_dive2", "fx_burst0", "fx_burst1",
+	"fx_burst2", "fx_jet_seg", "fx_jet_tip"]
+## The rest of art-5's pieces it draws: the grabbing hand, sprays, gusts, hardening rings, molten pools, broken
+## armour, flying scraps.
+const PLACE_FX := ["mul_hand", "mul_reach", "fx_spray0", "fx_spray1", "fx_spray2", "fx_wind0", "fx_wind1", "fx_wind2",
+	"fx_harden0", "fx_harden1", "fx_harden2", "fx_molten0", "fx_molten1", "fx_molten2", "fx_shards0", "fx_shards1",
+	"fx_shards2", "soe_scrap0", "soe_scrap1"]
 ## The frame of each enemy attack's motion where its blow lands (after its warning): A3 holds the attack's telegraph
 ## to pre + the frames before it.
 const WARN_FRAMES := { "dokkaebi/attack": 3, "sut/attack": 2, "gama/slam": 3, "gama/charge": 1, "hwama/charge": 1,
-	"hwama/pillars": 1, "hwama/summon": 1 }
+	"hwama/pillars": 1, "hwama/summon": 1, "mul/pull": 2, "jara/spit": 2, "gsr/roll": 2, "soe/spin": 2, "pul/blow": 2,
+	"pul/harden": 2, "gb/roll": 2 }
 const WARN_SHAPES := ["circle", "ring", "cone", "line"] # warn_<shape>_fill and _rim (art-3.md)
 const WARN_ART := { "circle": Vector2(32, 32), "ring": Vector2(32, 32), "cone": Vector2(32, 46), "line": Vector2(32, 8) }
 const ELITE_RING := Vector2(1.0, 0.45) # the elite marker's ring under its feet, squashed onto the ground
 const ELITE_FLASH := [150, 10] # every [0] steps its outline shows for [1]
-const DECALS := ["sut_ash", "sut_coal", "sut_grass", "sut_ember", "sut_scorch"]
-const PROPS := ["sut_kiln", "sut_woodpile", "sut_tree"]
 const PROP_SPOTS := [Vector2(70, 80), Vector2(880, 90), Vector2(60, 470), Vector2(890, 480), Vector2(470, 70), Vector2(300, 500), Vector2(700, 60)]
 const TILE := 64
 const DECAL_EVERY := 7 # one 16 px cell in this many has a decal
 const COAL_ARC := 46.0 # how high a thrown coal flies at its top
 const PROP_DIM := [1.0, 0.85, 0.7] # props darkened in the deeper segments
+const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
+const ALLY_RING := Color(0.75, 0.95, 1.0, 0.7)
+const FOG_BANDS := [[140.0, 0, 0.15], [330.0, 1, -0.1], [470.0, 0, 0.08]] # 물안개 나루's mist: [y, strip, px a step]
 const BODY := "%s_%s_%s%d" # art, view, motion, frame
 const FEET := Vector2(20.0, 42.0) # where the feet are in a 40x44 character frame: World.player.pos is drawn there
 const WAIST := Vector2(0.0, -12.0) # from his feet to his waist, where a slash's arc turns (art-1.md: (20, 30))
@@ -82,10 +102,11 @@ var textures := {} # "<frame>|<flipped>|<white>" -> ImageTexture, made on first 
 var grounds := {} # depth -> the ground's ImageTexture, made on first use
 
 
-func ground_texture(depth: int) -> ImageTexture:
-	if not grounds.has(depth):
-		grounds[depth] = ImageTexture.create_from_image(ground_image(depth))
-	return grounds[depth]
+func ground_texture(place: String, depth: int) -> ImageTexture:
+	var key := "%s/%d" % [place, depth]
+	if not grounds.has(key):
+		grounds[key] = ImageTexture.create_from_image(ground_image(place, depth))
+	return grounds[key]
 
 
 ## Every frame name the painter may look up in Sprites (A2 holds that each is drawn).
@@ -98,19 +119,26 @@ static func names() -> Array:
 					out.append(BODY % [art, view, motion, i])
 	for art in ENEMY_ART:
 		var t: Dictionary = ENEMY_ART[art].timing
-		for view in (Sprites.MD_VIEWS if _ways(art) == 8 else DOK_VIEWS):
-			for motion in t:
-				if motion == "die":
-					continue
-				for i in t[motion].size():
-					out.append(BODY % [art, view, motion, i])
+		for prefix in ENEMY_ART[art].get("prefixes", [art]):
+			for view in DOK_VIEWS: # the diagonals of an 8-way one are optional: the side stands in
+				for motion in t:
+					if motion == "die":
+						continue
+					for i in t[motion].size():
+						out.append(BODY % [prefix, view, motion, i])
+	out.append_array(IMUGI_PARTS)
+	out.append_array(PLACE_FX)
 	for shape in WARN_SHAPES:
 		out.append_array(["warn_%s_fill" % shape, "warn_%s_rim" % shape])
-	for d in 3:
-		out.append("sut_ground%d" % d)
-		for decal in DECALS:
-			out.append("%s%d" % [decal, d])
-	out.append_array(PROPS)
+	for place in Config.PLACES:
+		var pl: Dictionary = Config.PLACES[place]
+		for d in 3:
+			out.append("%s_ground%d" % [pl.ground, d])
+			for decal in pl.decals:
+				out.append("%s%d" % [decal, d])
+		out.append_array(pl.props)
+		if pl.fog != "":
+			out.append_array([pl.fog + "0", pl.fog + "1"])
 	for i in 3:
 		out.append_array(["fx_burn%d" % i, "fx_trail%d" % i])
 	for i in 4:
@@ -159,6 +187,8 @@ static func timing_problems(timings: Dictionary, dok: Dictionary) -> Array:
 		want.append(["%s hurt" % c, Config.PLAYER.hurt, _sum(t.hit, t.hit.size())])
 	for k in Config.ENEMIES:
 		var en: Dictionary = Config.ENEMIES[k]
+		if not ENEMY_ART.has(en.art):
+			continue
 		var et: Dictionary = dok if en.art == "dokkaebi" else ENEMY_ART[en.art].timing
 		for a in en.attacks:
 			var key: String = "%s/%s" % [en.art, a.motion]
@@ -241,14 +271,30 @@ static func body_frame(p, steps: int) -> Dictionary:
 
 ## How many ways an enemy's drawing faces: 8 for the elites and the boss (five views), else 4 (three).
 static func _ways(art: String) -> int:
-	return 8 if art == "gama" or art == "hwama" else 4
+	return ENEMY_ART[art].ways if ENEMY_ART.has(art) else 4
 
 
-## An enemy's frame now, the same way: its views (the side, and for 8 ways the diagonals, flipped when it faces left),
-## its attack's motion (a boss holds its first frame through its pre) or its walk or breath.
+static var _have := {} # the frames Sprites draws, for the optional diagonals
+
+
+static func _drawn(name: String) -> bool:
+	if _have.is_empty():
+		_have = Sprites.frames()
+	return _have.has(name)
+
+
+## An enemy's frame now, the same way: its views (the side, and for 8 ways the diagonals, flipped when it faces left;
+## a diagonal not drawn shows the side), its attack's motion (a boss holds its first frame through its pre) or its
+## walk or breath. A 그슨대's frames go by its stage, 거대 불가사리's by its armour left.
 static func enemy_frame(e, steps: int) -> Dictionary:
 	var art: String = e.T.art
-	var timing: Dictionary = ENEMY_ART[art].timing
+	var row: Dictionary = ENEMY_ART[art]
+	var timing: Dictionary = row.timing
+	var prefix: String = art
+	if art == "gsd":
+		prefix = "gsd%d" % e.stage
+	elif art == "gb":
+		prefix = "gb%d" % e.layers
 	var view := "side"
 	var flipped := false
 	if _ways(art) == 8:
@@ -268,11 +314,22 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 	elif e.vel != Vector2.ZERO and timing.has("walk"):
 		motion = "walk"
 		ticks = maxi(0, e.walk_steps - 1)
-	if art == "bul":
+	if row.get("float", false):
 		motion = "float"
 		loop = true
 	var i := frame_at(timing[motion], ticks, loop)
-	return { "name": BODY % [art, view, motion, i], "flipped": flipped, "motion": motion, "index": i, "feet": ENEMY_ART[art].feet }
+	var name: String = BODY % [prefix, view, motion, i]
+	if not _drawn(name) and view.begins_with("diag"):
+		name = BODY % [prefix, "side", motion, i]
+	var feet = row.feet
+	if feet == null:
+		var size: Vector2 = Vector2(Sprites.image(name).get_size()) if not _sizes.has(name) else _sizes[name]
+		_sizes[name] = size
+		feet = Vector2(size.x / 2.0, size.y - 2.0)
+	return { "name": name, "flipped": flipped, "motion": motion, "index": i, "feet": feet }
+
+
+static var _sizes := {} # frame -> its size, for the feet of those that go by their drawing's size
 
 
 ## The tint a spirit gives what its skill draws (white without one).
@@ -313,9 +370,13 @@ func texture(name: String, flipped := false, white := false) -> ImageTexture:
 
 
 func draw(canvas: CanvasItem, world) -> void:
-	var depth: int = Config.SEGMENTS[world.segment].depth
+	var depth: int = world.segs()[world.segment].depth
+	var place: String = world.options.place
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
-	canvas.draw_texture(ground_texture(depth), Vector2.ZERO)
+	canvas.draw_texture(ground_texture(place, depth), Vector2.ZERO)
+	for s in world.scraps:
+		var sc := texture("fx_shards2")
+		canvas.draw_texture(sc, (s - sc.get_size() / 2.0).round())
 	for z in world.zones:
 		_zone(canvas, z, world.steps)
 	for h in world.hazards:
@@ -332,15 +393,21 @@ func draw(canvas: CanvasItem, world) -> void:
 	var p = world.player
 	_shadow(canvas, p.pos, SHADOW_SIZE)
 	for e in world.enemies:
-		_shadow(canvas, e.pos, Vector2(e.T.radius, e.T.radius * 0.32))
+		_shadow(canvas, e.pos, Vector2(e.radius, e.radius * 0.32))
 		if e.elite or e.boss:
 			_elite_ring(canvas, e)
 	var bodies: Array = world.enemies.duplicate()
 	bodies.append(p)
+	if world.ally != null:
+		bodies.append(world.ally)
+		_shadow(canvas, world.ally.pos, SHADOW_SIZE)
+		canvas.draw_set_transform(world.ally.pos.round(), 0.0, ELITE_RING)
+		canvas.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 32, ALLY_RING, 1.5) # the support character's ring
+		canvas.draw_set_transform(Vector2.ZERO)
 	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y)
 	for b in bodies:
-		if b == p:
-			_hero(canvas, p, world.steps)
+		if b == p or b == world.ally:
+			_hero(canvas, b, world.steps)
 		else:
 			_enemy(canvas, b, world.steps)
 	for sh in world.shots:
@@ -349,9 +416,22 @@ func draw(canvas: CanvasItem, world) -> void:
 		_coal(canvas, c, world.ticks)
 	for r in world.rains:
 		_rain_fall(canvas, r, world.ticks)
+	for fl in world.flying:
+		_flying(canvas, fl, world.steps)
+	if p.grab_left > 0 and p.grabbed_by != null:
+		_grab(canvas, p.grabbed_by.pos, p.pos)
+	var fog: String = Config.PLACES[place].fog
+	if fog != "":
+		_fog(canvas, fog, world.steps)
 
 
 func _enemy(canvas: CanvasItem, e, steps: int) -> void:
+	if e.hardened > 0: # a 풀무 귀신 hardened it: a ring under its feet
+		var ring := texture("fx_harden%d" % ((steps / 8) % 3))
+		canvas.draw_texture(ring, (e.pos - Vector2(ring.get_width() / 2.0, ring.get_height() * 0.6)).round())
+	if e.T.art == "imu":
+		_imugi(canvas, e, steps)
+		return
 	var f := enemy_frame(e, steps)
 	var at: Vector2 = (e.pos - f.feet).round()
 	var white: bool = e.T.stagger > 0 and e.stagger > e.T.stagger - FLASH
@@ -367,8 +447,8 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 func _elite_ring(canvas: CanvasItem, e) -> void:
 	var c: Color = Config.PLACES[Config.PLACE].colour
 	canvas.draw_set_transform(e.pos.round(), 0.0, ELITE_RING)
-	canvas.draw_arc(Vector2.ZERO, e.T.radius + 6.0, 0.0, TAU, 40, Color(c, 0.9), 2.0)
-	canvas.draw_arc(Vector2.ZERO, e.T.radius + 9.0, 0.0, TAU, 40, Color(c, 0.35), 2.0)
+	canvas.draw_arc(Vector2.ZERO, e.radius + 6.0, 0.0, TAU, 40, Color(c, 0.9), 2.0)
+	canvas.draw_arc(Vector2.ZERO, e.radius + 9.0, 0.0, TAU, 40, Color(c, 0.35), 2.0)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
@@ -428,6 +508,8 @@ func _dash_trail(canvas: CanvasItem, p, s: Dictionary) -> void:
 ## A shot in flight: the archer's arrow or the dosa's flapping charm, turned the way it flies.
 func _shot(canvas: CanvasItem, sh: Dictionary, steps: int) -> void:
 	var name := "ar_arrow" if sh.spec.character == "archer" else "do_charm_fly%d" % ((steps / CHARM_FLAP) % 2)
+	if sh.spec.has("blade"): # 솔바람 검's wind blade
+		name = "fx_slash1"
 	var tex := texture(name)
 	canvas.draw_set_transform(sh.pos.round(), sh.dir.angle())
 	canvas.draw_texture(tex, -tex.get_size() / 2.0, tint(sh.spec))
@@ -446,14 +528,21 @@ func _rain_mark(canvas: CanvasItem, r: Dictionary, ticks: int) -> void:
 ## A rain's arrows coming down on their mark.
 func _rain_fall(canvas: CanvasItem, r: Dictionary, ticks: int) -> void:
 	var left: float = float(r.at - ticks) / r.spec.delay
-	var tex := texture("ar_rain_fall")
+	var tex := texture("do_charm_fly%d" % ((ticks / CHARM_FLAP) % 2) if r.spec.get("fireball", false) else "ar_rain_fall") # 불비: fire, not arrows
 	for i in 3:
 		var off := Vector2((i - 1) * r.radius * 0.5, -FALL_HEIGHT * left - i * 6.0)
 		canvas.draw_texture(tex, (r.pos + off - tex.get_size() / 2.0).round(), tint(r.spec))
 
 
-## A seal (pulsing, sized to its radius or stretched along its band) or a patch of stuck arrows.
+## A seal (pulsing, sized to its radius or stretched along its band), a patch of stuck arrows or 들불's flames.
 func _zone(canvas: CanvasItem, z: Dictionary, steps: int) -> void:
+	if z.what == "fire_trail": # 들불: flames where the sweep cut, fading as it burns out
+		var burn := texture("fx_burn%d" % ((steps / 6 + int(z.pos.x)) % 3))
+		var k: float = maxf(1.0, z.radius * 2.0 / burn.get_width())
+		canvas.draw_set_transform(z.pos.round(), 0.0, Vector2(k, k))
+		canvas.draw_texture(burn, -burn.get_size() / 2.0, Color(1, 1, 1, clampf(z.left / 30.0, 0.3, 1.0)))
+		canvas.draw_set_transform(Vector2.ZERO)
+		return
 	if z.what == "thorns":
 		var stuck := texture("ar_rain_stuck")
 		for i in THORNS:
@@ -511,6 +600,20 @@ func _warning(canvas: CanvasItem, w: Dictionary, done: float) -> void:
 ## patch shows the pillar (fx_pillar) as it rises and dies.
 func _hazard(canvas: CanvasItem, h: Dictionary, steps: int) -> void:
 	var flicker: int = (steps / 6 + int(h.pos.x)) % 3
+	if h.what == "coil": # 이무기's body round him: segments along the ring
+		var seg := texture("imu_seg%d" % (steps / 10 % 2))
+		var n := 18
+		for i in n:
+			var at: Vector2 = h.pos + Vector2.from_angle(TAU * i / n + steps * 0.01) * h.radius * (1.0 + h.inner) / 2.0
+			canvas.draw_texture(seg, (at - seg.get_size() / 2.0).round())
+		return
+	if h.what == "molten":
+		var pool := texture("fx_molten%d" % flicker)
+		var m: int = maxi(1, int(h.length / pool.get_width()))
+		for i in m:
+			var at2: Vector2 = h.pos + h.dir * (i + 0.5) * h.length / m
+			canvas.draw_texture(pool, (at2 - pool.get_size() / 2.0).round())
+		return
 	if h.shape == "line":
 		var piece := texture("fx_trail%d" % flicker)
 		var n: int = maxi(1, int(h.length / piece.get_width()))
@@ -533,11 +636,12 @@ func _coal(canvas: CanvasItem, c: Dictionary, ticks: int) -> void:
 	canvas.draw_texture(tex, (at - tex.get_size() / 2.0).round())
 
 
-## The ground of a depth of 숯가마골 (art-3.md): its tile repeated, flipped by a fixed hash so it does not line up,
+## The ground of a depth of a place (art-3, art-5): its tile repeated, flipped by a fixed hash so it does not line up,
 ## decals where a hash of the cell puts them, and props round the edges, darker deeper. The same every run.
-static func ground_image(depth: int) -> Image:
+static func ground_image(place: String, depth: int) -> Image:
+	var pl: Dictionary = Config.PLACES[place]
 	var img := Image.create_empty(int(Config.VIEW.x), int(Config.VIEW.y), false, Image.FORMAT_RGBA8)
-	var tile := Sprites.image("sut_ground%d" % depth)
+	var tile := Sprites.image("%s_ground%d" % [pl.ground, depth])
 	for ty in ceili(Config.VIEW.y / TILE):
 		for tx in ceili(Config.VIEW.x / TILE):
 			var t := tile.duplicate()
@@ -553,11 +657,11 @@ static func ground_image(depth: int) -> Image:
 			var h := _hash(cx + 101, cy + 7)
 			if h % DECAL_EVERY != 0:
 				continue
-			var decal := Sprites.image("%s%d" % [DECALS[(h >> 7) % DECALS.size()], depth])
+			var decal := Sprites.image("%s%d" % [pl.decals[(h >> 7) % pl.decals.size()], depth])
 			var at := Vector2i(cx * cell + (h >> 3) % 8, cy * cell + (h >> 11) % 8)
 			img.blend_rect(decal, Rect2i(Vector2i.ZERO, decal.get_size()), at)
-	for i in PROP_SPOTS.size():
-		var prop := Sprites.image(PROPS[i % PROPS.size()])
+	for i in (PROP_SPOTS.size() if not pl.props.is_empty() else 0):
+		var prop := Sprites.image(pl.props[i % pl.props.size()])
 		if PROP_DIM[depth] < 1.0:
 			for y in prop.get_height():
 				for x in prop.get_width():
@@ -571,3 +675,82 @@ static func _hash(x: int, y: int) -> int:
 	var h := (x * 73856093) ^ (y * 19349663)
 	h = (h ^ (h >> 13)) * 1274126177
 	return absi(h ^ (h >> 16))
+
+
+## 이무기 joined from its parts (art-5.md): its segments along its body (Enemy.parts), the tail's end, the head turned
+## its way (its mouth open while it warns a jet); under the water only its shadow, growing.
+func _imugi(canvas: CanvasItem, e, steps: int) -> void:
+	if e.hidden:
+		var a: Dictionary = e.attack
+		var done: float = clampf(float(e.t - a.get("pre", 0)) / maxi(1, a.telegraph - a.get("pre", 0)), 0.0, 0.999)
+		var shadow := texture("fx_dive%d" % int(done * 3.0))
+		canvas.draw_texture(shadow, (e.warns[0].pos - shadow.get_size() / 2.0).round())
+		return
+	var parts: Array = e.parts()
+	for i in range(parts.size() - 1, 0, -1):
+		var name := "imu_seg_small" if i > parts.size() * 2 / 3 else "imu_seg%d" % (i % 2)
+		var seg := texture(name)
+		canvas.draw_texture(seg, (parts[i][0] - seg.get_size() / 2.0 - Vector2(0.0, 6.0)).round())
+	var tail := texture("imu_tail")
+	var last: Vector2 = parts.back()[0]
+	var before: Vector2 = parts[parts.size() - 2][0] if parts.size() > 1 else e.pos
+	canvas.draw_set_transform(last.round() + Vector2(0.0, -6.0), (before - last).angle() + PI)
+	canvas.draw_texture(tail, Vector2(-tail.get_width(), -tail.get_height() / 2.0))
+	canvas.draw_set_transform(Vector2.ZERO)
+	var open: bool = e.state == "attack" and e.attack.do == "jet" and e.t < e.attack.telegraph + FLY_OPEN
+	var head: String
+	var flip := false
+	if absf(e.face.x) >= absf(e.face.y):
+		head = "imu_head_side_open" if open else "imu_head_side"
+		flip = e.face.x < 0.0
+	elif e.face.y > 0.0:
+		head = "imu_head_down_open" if open else "imu_head_down"
+	else:
+		head = "imu_head_up"
+	var tex := texture(head, flip, e.stagger > 0)
+	canvas.draw_texture(tex, (e.pos - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0)).round())
+
+
+## Something flying for a moment: 자라's spray, 이무기's jet, 풀무 귀신's gust, 쇠도깨비's scraps.
+func _flying(canvas: CanvasItem, fl: Dictionary, steps: int) -> void:
+	var done: float = 1.0 - float(fl.left) / fl.total
+	match fl.what:
+		"jet":
+			var seg := texture("fx_jet_seg")
+			var n: int = maxi(1, int(fl.length * minf(1.0, done * 2.0) / seg.get_width()))
+			canvas.draw_set_transform(fl.from.round() + Vector2(0.0, -10.0), fl.dir.angle())
+			for i in n:
+				canvas.draw_texture(seg, Vector2(i * seg.get_width(), -seg.get_height() / 2.0))
+			canvas.draw_texture(texture("fx_jet_tip"), Vector2(n * seg.get_width(), -4.0))
+			canvas.draw_set_transform(Vector2.ZERO)
+		"scrap":
+			var sc := texture("soe_scrap%d" % ((steps / 3) % 2))
+			canvas.draw_texture(sc, (fl.from + fl.dir * fl.length * done - sc.get_size() / 2.0).round())
+		_:
+			var name: String = ("fx_spray%d" if fl.what == "spray" else "fx_wind%d") % mini(2, int(done * 3.0))
+			var tex := texture(name)
+			var k: float = fl.length / tex.get_width()
+			canvas.draw_set_transform(fl.from.round() + Vector2(0.0, -12.0), fl.dir.angle(), Vector2(k, maxf(1.0, k * 0.5)))
+			canvas.draw_texture(tex, Vector2(0.0, -tex.get_height() / 2.0))
+			canvas.draw_set_transform(Vector2.ZERO)
+
+
+## 물귀신's arm stretched to the hand that holds him.
+func _grab(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var reach := texture("mul_reach")
+	var a: Vector2 = from + Vector2(0.0, -14.0)
+	var b: Vector2 = to + Vector2(0.0, -14.0)
+	var n: int = maxi(1, int(a.distance_to(b) / reach.get_width()))
+	for i in n:
+		canvas.draw_texture(reach, (a.lerp(b, float(i) / n) - reach.get_size() / 2.0).round())
+	var hand := texture("mul_hand")
+	canvas.draw_texture(hand, (b - hand.get_size() / 2.0).round())
+
+
+## 물안개 나루's mist: its two strips drawn slowly drifting across the field.
+func _fog(canvas: CanvasItem, fog: String, steps: int) -> void:
+	for band in FOG_BANDS:
+		var tex := texture("%s%d" % [fog, band[1]])
+		var x: float = fposmod(steps * band[2], tex.get_width())
+		for i in range(-1, int(Config.VIEW.x / tex.get_width()) + 1):
+			canvas.draw_texture(tex, Vector2(i * tex.get_width() + x, band[0]).round())

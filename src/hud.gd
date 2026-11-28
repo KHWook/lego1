@@ -183,11 +183,11 @@ func _bars() -> void:
 	var p = world.player
 	for i in p.max_hp:
 		_diamond(HP_AT + Vector2(HP_GAP * i, 0.0), HP_SIZE, RED if i < p.hp else EMPTY)
-	var seg: Dictionary = Config.SEGMENTS[world.segment]
+	var seg: Dictionary = world.segs()[world.segment]
 	draw_rect(BAR.grow(1.0), INK)
 	draw_rect(BAR, EMPTY)
 	draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * clampf(world.seg_time / seg.length, 0.0, 1.0), BAR.size.y)), PAPER)
-	var count: int = Config.SEGMENTS.size()
+	var count: int = world.segs().size()
 	var left := BAR.get_center().x - MARK_GAP * (count - 1) / 2.0
 	for i in count:
 		var c := GOLD if i < world.segment else (PAPER if i == world.segment else EMPTY)
@@ -236,7 +236,7 @@ func _result() -> void:
 	draw_rect(box.grow(2.0), GOLD if won else INK)
 	draw_rect(box, PANEL)
 	_label("원정 성공" if won else "쓰러졌다", Vector2(box.position.x, box.position.y + 16.0), HUGE, GOLD if won else RED, box.size.x, true)
-	var reached: String = "화마를 쓰러뜨렸다" if won else "%d구간에서 (%d구간 중)" % [world.segment + 1, Config.SEGMENTS.size()]
+	var reached: String = "%s를 쓰러뜨렸다" % Config.ENEMIES[world.segs().back().boss].name if won else "%d구간에서 (%d구간 중)" % [world.segment + 1, world.segs().size()]
 	_label(reached, Vector2(box.position.x, box.position.y + 50.0), BIG, PAPER, box.size.x, true)
 	var secs: int = int(world.time)
 	_label("처치 %d · 시간 %d:%02d" % [world.kills, secs / 60, secs % 60], Vector2(box.position.x, box.position.y + 74.0), SMALL, PAPER, box.size.x, true)
@@ -257,7 +257,7 @@ func _result() -> void:
 		var got: String = "가방을 모두 가져왔다" if returned.won else "하나만 남았다"
 		_label("%s (%d개) · 인연 +%d" % [got, kept.size(), returned.inyeon], Vector2(box.position.x, box.position.y + 174.0), SMALL, GOLD, box.size.x, true)
 		var p: Dictionary = returned.parts
-		_label("구간 %d · 보스 %d · 도감 새 칸 %d" % [p.segment, p.boss, p.codex], Vector2(box.position.x, box.position.y + 192.0), SMALL, PAPER, box.size.x, true)
+		_label("구간 %d · 보스 %d · 도감 새 칸 %d · 공명 %d" % [p.segment, p.boss, p.codex, p.get("resonance", 0)], Vector2(box.position.x, box.position.y + 192.0), SMALL, PAPER, box.size.x, true)
 	_label("J · Space · 터치: 주막으로", Vector2(box.position.x, box.end.y - 26.0), SMALL, GOLD, box.size.x, true)
 
 

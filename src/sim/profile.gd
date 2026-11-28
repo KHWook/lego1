@@ -16,7 +16,7 @@ var inyeon := 0
 var unlocked: Array = [] # Config.UNLOCKS ids, in the order they were bought
 var bag: Array = [] # items
 var next_id := 1
-var codex := { "spirit": [], "form": [] } # what has been brought home: spirit ids, gear forms
+var codex := { "spirit": [], "form": [], "resonance": [] } # what has been brought home (spirit ids, gear forms) and set off (resonance keys, "coop:main/support")
 var runs := 0
 var wins := 0
 var settings := { "sharp": false, "auto": false }
@@ -123,7 +123,20 @@ func build() -> Dictionary:
 ## What the world of the next expedition is given besides the build: its drop seed, the spirit cap, the open ★
 ## cards, the place.
 func world_options() -> Dictionary:
-	return { "drop_seed": drop_seed(), "cap": spirit_cap(), "cards_open": cards_open(), "place": loadout.place }
+	return { "drop_seed": drop_seed(), "cap": spirit_cap(), "cards_open": cards_open(), "place": loadout.place,
+		"support": support() }
+
+
+## The support character the loadout takes along, for the world: { character, slot } (its gear in its one slot), or
+## {} when it is the main character himself.
+func support() -> Dictionary:
+	if loadout.support == loadout.character or not characters().has(loadout.support):
+		return {}
+	var slot := {}
+	var g = item(loadout.support_gear)
+	if g != null:
+		slot = { "gear": g.kind, "option": g.option, "grade": g.grade }
+	return { "character": loadout.support, "slot": slot }
 
 
 ## Brings an expedition home (귀환): on a win the whole bag, on a fall one thing from it at random (the profile's
@@ -146,7 +159,13 @@ func return_from(w) -> Dictionary:
 			new.append(entry)
 			parts.codex += Config.INYEON.codex
 		add(it)
-	var earned: int = parts.segment + parts.boss + parts.codex
+	parts["resonance"] = 0
+	for key in w.resonated:
+		if not codex.resonance.has(key):
+			codex.resonance.append(key)
+			new.append(["resonance", key])
+			parts.resonance += Config.INYEON.resonance
+	var earned: int = parts.segment + parts.boss + parts.codex + parts.resonance
 	inyeon += earned
 	runs += 1
 	if won:
@@ -196,6 +215,21 @@ func merge(a: int, b: int, keep: int) -> bool:
 	x.level += 1
 	x.trait = item(keep).trait
 	_remove(b, a)
+	return true
+
+
+## Whether a spirit can be sent back (혼불 돌려보내기, 자는 동안 정한 것): one not in a slot.
+func can_release(id: int) -> bool:
+	var it = item(id)
+	return it != null and it.type == "spirit" and not equipped(id)
+
+
+## Sends a spirit back for 인연 (Config.LOOT.release).
+func release(id: int) -> bool:
+	if not can_release(id):
+		return false
+	_remove(id, 0)
+	inyeon += Config.LOOT.release
 	return true
 
 
@@ -323,7 +357,7 @@ static func from_dict(d: Dictionary):
 	p.next_id = maxi(int(d.get("next_id", 1)), 1 + p.bag.reduce(func(m, it): return maxi(m, it.id), 0))
 	var cx = d.get("codex", {})
 	if typeof(cx) == TYPE_DICTIONARY:
-		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate() }
+		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate(), "resonance": cx.get("resonance", []).duplicate() }
 	p.runs = int(d.get("runs", 0))
 	p.wins = int(d.get("wins", 0))
 	var st = d.get("settings", {})
@@ -355,3 +389,29 @@ static func _known(it: Dictionary) -> bool:
 	if it.get("type") == "spirit":
 		return Config.SPIRITS.has(it.get("kind", "")) and Config.TRAITS.has(it.get("trait", ""))
 	return it.get("type") == "gear" and Config.GEAR.has(it.get("kind", "")) and Config.OPTIONS.has(it.get("option", ""))
+
+
+## How near the loadout is to each resonance (Config.RESONANCES), the nearest first: { key, name, have (of 3 parts:
+## the character, then a slot's gear and spirit), done }. A resonance with a slot counts only that slot; the co-op of
+## the main and the support character comes last when there is one, as { key "coop:...", name, have 2, done true }.
+func resonance_status() -> Array:
+	var out := []
+	for key in Config.RESONANCES:
+		var r: Dictionary = Config.RESONANCES[key]
+		var want: PackedStringArray = key.split("/")
+		var best := 0
+		for i in 2:
+			if r.has("slot") and r.slot != ["main", "skill"][i]:
+				continue
+			var g = item(loadout.slots[i].gear)
+			var s = item(loadout.slots[i].spirit)
+			var have := int(loadout.character == want[0]) + int(g != null and g.kind == want[1]) + int(s != null and s.kind == want[2])
+			best = maxi(best, have)
+		out.append({ "key": key, "name": r.name, "have": best, "done": best == 3 })
+	out.sort_custom(func(a, b): return a.have > b.have or (a.have == b.have and a.key < b.key))
+	var sup := support()
+	if not sup.is_empty():
+		var ck := "%s/%s" % [loadout.character, sup.character]
+		if Config.COOPS.has(ck):
+			out.append({ "key": "coop:" + ck, "name": Config.COOPS[ck].name, "have": 2, "done": true })
+	return out
