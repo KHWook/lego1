@@ -21,6 +21,7 @@ static func run() -> Array:
 	out.append_array(_keys())
 	out.append_array(_pad())
 	out.append_array(_scaling())
+	out.append_array(_again())
 	return out
 
 
@@ -171,4 +172,23 @@ static func _scaling() -> Array:
 		if got != c[2] or not is_equal_approx(scale, c[3]):
 			out.append("a %dx%d window%s scales %s x%.2f, not %s x%.2f" % [c[0].x, c[0].y, " (sharp)" if c[1] else "",
 				"whole" if got == I else "by a fraction", scale, "whole" if c[2] == I else "by a fraction", c[3]])
+	return out
+
+
+## Auto-attack holds attack; an ending starts again on a press only after it has shown a while (the bot by itself).
+static func _again() -> Array:
+	var out := []
+	var InputFrame := preload("res://src/sim/input_frame.gd")
+	if not Main.with_auto(InputFrame.new(), true).is_held("attack") or Main.with_auto(InputFrame.new(), false).is_held("attack"):
+		out.append("auto-attack does not hold attack when on, or does when off")
+	if Main.asks_again("fight", 999, { "attack": true }, false):
+		out.append("a press started the segment again mid-fight")
+	if Main.asks_again("dead", Main.AGAIN_AFTER - 1, { "attack": true }, false):
+		out.append("a press started again before the ending had shown %d steps" % Main.AGAIN_AFTER)
+	if not Main.asks_again("clear", Main.AGAIN_AFTER, { "dodge": true }, false):
+		out.append("dodge after the ending had shown did not start again")
+	if Main.asks_again("dead", 999, { "left": true }, false):
+		out.append("walking started the segment again")
+	if not Main.asks_again("dead", Main.BOT_AGAIN_AFTER, {}, true):
+		out.append("the demo bot did not start again by itself")
 	return out
