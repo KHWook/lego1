@@ -1,13 +1,16 @@
 ## The screens between expeditions (docs/CONCEPT.md, 화면 구성): the inn, the expedition prep, the bag, the codex and
 ## the settings. It reads and changes the profile through Profile's own rules (unlock, merge, melt, reroll, the
 ## loadout) and asks main.gd to save after each change (changed) and to set off (depart).
-## The inn is A4's yard (Sprites.inn_scene) with its three people on Sprites.INN_SPOTS; a person tapped opens their
-## line of unlocks. The prep screen's slots open a list from the bag to tap (no dragging). Words are Labels (C1).
+## The inn is A4's yard (Sprites.inn_scene) with its three people at twice their size on FOLK_SPOTS; a person tapped
+## opens their line of unlocks. The prep screen's characters are picked by their pictures, and its slots open a list
+## from the bag to tap (no dragging). Words are Labels (C1).
 ## Everything is tapped or clicked (touch comes as a mouse click); Esc goes back.
 extends Node2D
 
 const Config := preload("res://src/sim/config.gd")
 const Sprites := preload("res://src/art/sprites.gd")
+const Painter := preload("res://src/art/painter.gd")
+const UNPICKED := Color(0.62, 0.6, 0.68) # a character not picked, on the prep screen
 const Story := preload("res://src/story.gd")
 const Hud := preload("res://src/hud.gd")
 
@@ -25,7 +28,11 @@ const SMALL := 10
 const BIG := 12
 const HUGE := 16
 const FEET := Vector2(20.0, 42.0)
-const FOLK_HIT := Rect2(-24.0, -50.0, 48.0, 56.0) # a person's tap area round their feet
+const FOLK_SCALE := 2 # the inn's people are drawn at twice their size (a whole multiple, so they stay sharp): they are its buttons
+## Where each stands (feet), for that size: 주모 before the porch, 보부상 by the 평상, 노도사 under the persimmon (A5's
+## spots, Sprites.INN_SPOTS, moved out so the bigger bodies do not crowd each other or the eaves).
+const FOLK_SPOTS := [Vector2(318.0, 268.0), Vector2(176.0, 338.0), Vector2(70.0, 262.0)]
+const FOLK_HIT := Rect2(-44.0, -92.0, 88.0, 112.0) # a person's tap area round their feet (their name under them)
 const TOP_BUTTONS := ["codex", "bag", "settings"]
 const TOP_NAMES := { "codex": "도감", "bag": "가방", "settings": "설정" }
 const BUTTON := Vector2(64.0, 22.0)
@@ -129,10 +136,10 @@ func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0,
 		l.add_theme_font_override("font", f)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", colour)
-	l.text = text
+	l.text = Hud.wrap_words(text, size, width) if width > 0.0 else text
 	l.position = at
 	l.size = Vector2(width, 0.0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width > 0.0 else TextServer.AUTOWRAP_OFF # no width: one line, never a letter a line
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF # Hud.wrap_words breaks the lines, between words only
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
 	l.visible = true
 
@@ -143,6 +150,17 @@ func _button(r: Rect2, text: String, on := true, lit := false) -> void:
 	_label(text, Vector2(r.position.x, r.position.y + (r.size.y - 14.0) / 2.0), BIG if r.size.y >= 28.0 else SMALL, PAPER if on else GREY, r.size.x, true)
 
 
+## A character to pick on the prep screen: their picture standing in the button (the one picked breathes, the others
+## stand still and dimmer), their name beside it.
+func _character(r: Rect2, id: String, lit: bool) -> void:
+	draw_rect(r.grow(1.0), GOLD if lit else INK)
+	draw_rect(r, PANEL)
+	var art: String = Config.CHARACTERS[id].art
+	var frame: int = Painter.frame_at(Painter.TIMINGS[art].idle, steps, true) if lit else 0
+	draw_texture(_texture(Painter.BODY % [art, "down", "idle", frame]), r.position + Vector2(2.0, (r.size.y - Sprites.MD_SIZE.y) / 2.0).round(), Color.WHITE if lit else UNPICKED)
+	_label(Config.CHARACTERS[id].name, Vector2(r.position.x + Sprites.MD_SIZE.x, r.position.y + (r.size.y - 14.0) / 2.0), SMALL, PAPER if lit else GREY, r.size.x - Sprites.MD_SIZE.x, true)
+
+
 # --- Where things are (also what a tap asks) -------------------------------------------------------------------
 
 static func top_button(i: int) -> Rect2:
@@ -150,7 +168,7 @@ static func top_button(i: int) -> Rect2:
 
 
 static func folk_rect(who: String) -> Rect2:
-	var feet := Vector2(Sprites.INN_SPOTS[Config.FOLK[who].spot])
+	var feet: Vector2 = FOLK_SPOTS[Config.FOLK[who].spot]
 	return Rect2(feet + FOLK_HIT.position, FOLK_HIT.size)
 
 
@@ -170,7 +188,7 @@ static func place_rect(i: int) -> Rect2:
 
 
 static func character_rect(i: int) -> Rect2:
-	return Rect2(270.0 + i * 92.0, 76.0, 84.0, 24.0)
+	return Rect2(270.0 + i * 92.0, 74.0, 84.0, 50.0) # tall enough for the character's picture
 
 
 ## The prep screen's slot boxes: main attack and skill rows (gear, spirit), then the support's gear.
@@ -181,7 +199,7 @@ static func slot_rect(slot, part: String) -> Rect2:
 
 
 static func support_rect(i: int) -> Rect2:
-	return Rect2(270.0 + i * 92.0, 330.0, 84.0, 24.0)
+	return Rect2(270.0 + i * 92.0, 326.0, 84.0, 50.0)
 
 
 static func list_rect(i: int) -> Rect2:
@@ -450,7 +468,7 @@ func _points() -> void:
 func _inn() -> void:
 	draw_texture(inn, Vector2.ZERO)
 	for who in Config.FOLK:
-		var feet := Vector2(Sprites.INN_SPOTS[Config.FOLK[who].spot])
+		var feet: Vector2 = FOLK_SPOTS[Config.FOLK[who].spot]
 		var talking: bool = who == person
 		var timing: Array = Sprites.FOLK_TIMING["talk" if talking else "idle"]
 		var total := 0
@@ -464,7 +482,8 @@ func _inn() -> void:
 			if t < end:
 				frame = i
 				break
-		draw_texture(_texture("%s_%s%d" % [Config.FOLK[who].art, "talk" if talking else "idle", frame]), (feet - FEET).round())
+		var tex := _texture("%s_%s%d" % [Config.FOLK[who].art, "talk" if talking else "idle", frame])
+		draw_texture_rect(tex, Rect2((feet - FEET * FOLK_SCALE).round(), tex.get_size() * FOLK_SCALE), false)
 		_label(Config.FOLK[who].name, feet + Vector2(-40.0, 4.0), SMALL, GOLD if profile.next_in_line(who) != "" and profile.can_unlock(profile.next_in_line(who)) else PAPER, 80.0, true)
 	_points()
 	for i in TOP_BUTTONS.size():
@@ -538,7 +557,7 @@ func _prep() -> void:
 	_label("주 캐릭터", Vector2(270.0, 56.0), BIG, GOLD)
 	var chars: Array = profile.characters()
 	for i in chars.size():
-		_button(character_rect(i), Config.CHARACTERS[chars[i]].name, true, profile.loadout.character == chars[i])
+		_character(character_rect(i), chars[i], profile.loadout.character == chars[i])
 	for slot in 2:
 		_label(["주 공격", "보조 기술"][slot], Vector2(270.0, 160.0 + slot * 70.0), BIG, PAPER)
 		for part in ["gear", "spirit"]:
@@ -549,9 +568,9 @@ func _prep() -> void:
 			if it != null:
 				line.append(describe(it))
 		_label(" / ".join(line) if not line.is_empty() else "비어 있음 (기본형)", Vector2(270.0, 182.0 + slot * 70.0), SMALL, PAPER, 190.0)
-	_label("보조 캐릭터 (5단계부터 함께 싸운다)", Vector2(270.0, 308.0), BIG, PAPER)
+	_label("보조 캐릭터", Vector2(270.0, 308.0), BIG, PAPER)
 	for i in chars.size():
-		_button(support_rect(i), Config.CHARACTERS[chars[i]].name, true, profile.loadout.support == chars[i])
+		_character(support_rect(i), chars[i], profile.loadout.support == chars[i])
 	_label("보조의 장비", Vector2(270.0, 390.0), SMALL, PAPER)
 	_slot_box(slot_rect("support", "gear"), profile.loadout.support_gear, picking != null and typeof(picking.slot) == TYPE_STRING)
 	var reson := RESON_BOX

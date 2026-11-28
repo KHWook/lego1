@@ -1,6 +1,6 @@
 ## The expedition's HUD (docs/CONCEPT.md, 화면 구성) and its two screens. HUD: his hp at the top left, the segment's
-## progress at the top middle (a bar for the wave's time and five marks, the done ones gold and this one lit), the
-## boss's hp under it while the boss is up. The card screen while the world picks (World.offer): three cards with
+## progress at the top middle (a bar for the wave's time, until the boss is up, and five marks, the done ones gold and
+## this one lit), the boss's hp and name at the bottom middle. The card screen while the world picks (World.offer): three cards with
 ## their art-3 icons (card_<id>), names, levels and what they do, the one in focus framed; keys 1 2 3 or a click take
 ## one, R draws again. The result screen once the expedition is over: won or fallen, how far, kills, time, the cards
 ## taken; a press starts a new one (src/main.gd). Words are Labels (C1) in the pixel font; it reads the world only (D4).
@@ -18,7 +18,11 @@ const BAR := Rect2(380.0, 14.0, 200.0, 6.0) # the wave's time
 const MARK_GAP := 14.0
 const MARK_SIZE := 3.0
 const MARK_Y := 30.0
-const BOSS_BAR := Rect2(330.0, 44.0, 300.0, 7.0)
+## The boss's hp is at the bottom middle, its name over it: at the top a boss standing by the field's upper edge was
+## behind its own bar. The bottom middle is clear of the skills (left) and the touch buttons (right).
+const BOSS_BAR := Rect2(330.0, 520.0, 300.0, 7.0)
+const BOSS_NAME_Y := 502.0
+const NAME_BACK := Color(0.1, 0.09, 0.15, 0.6)
 const CARD_SIZE := Vector2(200.0, 150.0)
 const CARD_GAP := 24.0
 const CARD_Y := 170.0
@@ -170,12 +174,38 @@ func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0,
 		l.add_theme_font_override("font", f)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", colour)
-	l.text = text
+	l.text = wrap_words(text, size, width) if width > 0.0 else text
 	l.position = at
 	l.size = Vector2(width, 0.0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width > 0.0 else TextServer.AUTOWRAP_OFF # no width: one line, never a letter a line
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF # the lines are broken here (wrap_words), between words only
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
 	l.visible = true
+
+
+## text broken into lines no wider than width in the size's font, only at its spaces: a Korean word (어절) is never
+## cut in two, which the engine's own wrapping did ("인연 2" / "배"). A word wider than the width keeps its own line.
+static func wrap_words(text: String, size: int, width: float) -> String:
+	var f := font(size)
+	if f == null or width <= 0.0:
+		return text
+	var lines := []
+	for para in text.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			var longer: String = word if line == "" else line + " " + word
+			if line != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+				lines.append(line)
+				line = word
+			else:
+				line = longer
+		lines.append(line)
+	return "\n".join(lines)
+
+
+## How wide a line of text is in the size's font.
+static func text_width(text: String, size: int) -> float:
+	var f := font(size)
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x if f != null else text.length() * size * 0.6
 
 
 func _draw() -> void:
@@ -197,9 +227,11 @@ func _bars() -> void:
 	for i in p.max_hp:
 		_diamond(HP_AT + Vector2(HP_GAP * i, 0.0), HP_SIZE, RED if i < p.hp else EMPTY)
 	var seg: Dictionary = world.segs()[world.segment]
-	draw_rect(BAR.grow(1.0), INK)
-	draw_rect(BAR, EMPTY)
-	draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * clampf(world.seg_time / seg.length, 0.0, 1.0), BAR.size.y)), PAPER)
+	var boss_up: bool = world.enemies.any(func(e): return e.boss)
+	if not boss_up: # the wave's time is over once the boss is up: its bar would only hide what stands at the top
+		draw_rect(BAR.grow(1.0), INK)
+		draw_rect(BAR, EMPTY)
+		draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * clampf(world.seg_time / seg.length, 0.0, 1.0), BAR.size.y)), PAPER)
 	var count: int = world.segs().size()
 	var left := BAR.get_center().x - MARK_GAP * (count - 1) / 2.0
 	for i in count:
@@ -210,7 +242,9 @@ func _bars() -> void:
 			draw_rect(BOSS_BAR.grow(1.0), INK)
 			draw_rect(BOSS_BAR, EMPTY)
 			draw_rect(Rect2(BOSS_BAR.position, Vector2(BOSS_BAR.size.x * maxf(e.hp, 0.0) / e.max_hp, BOSS_BAR.size.y)), RED)
-			_label(e.T.name, Vector2(BOSS_BAR.position.x, BOSS_BAR.end.y + 2.0), SMALL, PAPER, BOSS_BAR.size.x, true)
+			var wide := text_width(e.T.name, SMALL) + 16.0
+			draw_rect(Rect2(BOSS_BAR.get_center().x - wide / 2.0, BOSS_NAME_Y - 1.0, wide, 15.0), NAME_BACK) # so the name reads over whatever is under it
+			_label(e.T.name, Vector2(BOSS_BAR.position.x, BOSS_NAME_Y), SMALL, PAPER, BOSS_BAR.size.x, true)
 
 
 func _cards() -> void:
