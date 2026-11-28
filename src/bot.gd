@@ -40,6 +40,11 @@ const GEAR_ORDER := {
 const HOME_NEAR := 40.0
 const DEEP_AT := 0.6 # 보스 뒤 선택: it goes deeper with this share of its hp or more, and a spirit on (자는 동안 정한 것: MVP 다듬기)
 const MARK_ROLL := 8 # it rolls this many steps before 저승차사's name lands (inside the roll's unhurt steps)
+const OBJECT_NEAR := 170.0 # 맵 상호작용: it goes to an object this near
+const OBJECT_CROWD := 2 # a place object is worth striking when this many enemies stand within its reach
+const JAR_CALM := 120.0 # it breaks a 장독 or stands on the 돌탑 only with no enemy this near
+const JAR_ON_WAY := 80.0 # at full hp it breaks a 장독 only this near
+const OBJECT_SHOT := 140.0 # a shooter strikes an object from no further than this
 
 
 func frame(w) -> InputFrame:
@@ -80,7 +85,26 @@ func frame(w) -> InputFrame:
 		_steer(f, p.pos - middle / near.size())
 		f.pressed["dodge"] = true
 		return f
+	var thing = _object_to_use(w, p) # 맵 상호작용: an object worth going to (simply)
+	if thing != null:
+		var at: Vector2 = thing.pos - p.pos
+		if thing.T.react == "shrine":
+			if at.length() > thing.radius * 0.5:
+				_steer(f, at)
+			return f
+		if at.length() <= Skill.reach_of(main) * IN_REACH + thing.radius and main.kind == "melee" or at.length() <= minf(Skill.reach_of(main), OBJECT_SHOT) and main.kind != "melee":
+			if absf(p.face.angle_to(at)) > TURN and p.action == "":
+				_steer(f, at)
+			else:
+				f.held["attack"] = true
+		elif p.action != "attack" or p.act_t > main.lock:
+			_steer(f, at)
+		return f
 	var foe = _nearest(p.pos, w.enemies)
+	if foe != null and foe.boss and foe.hardened > 0: # a 풀무 귀신 keeps the boss hard: the others first
+		var other = _nearest(p.pos, w.enemies.filter(func(e): return not e.boss and not e.dead))
+		if other != null:
+			foe = other
 	if foe == null:
 		if p.pos.distance_to(HOME) > HOME_NEAR:
 			_steer(f, HOME - p.pos)
@@ -104,8 +128,13 @@ func frame(w) -> InputFrame:
 		else:
 			f.held["attack"] = true
 		return f
-	if (p.action != "attack" or p.act_t > main.lock) and not _unsafe(w, p, p.pos + to.normalized() * PROBE):
-		_steer(f, to)
+	if p.action != "attack" or p.act_t > main.lock:
+		var turns: Array = [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0] if main.kind == "melee" else [0.0] # a melee one goes round the danger in the way; a shooter waits
+		for turn in turns:
+			var dir: Vector2 = to.normalized().rotated(turn)
+			if not _unsafe(w, p, p.pos + dir * PROBE) and Config.FIELD.grow(-4.0).has_point(p.pos + dir * PROBE):
+				_steer(f, dir)
+				break
 	return f
 
 
@@ -283,3 +312,36 @@ static func equip(p) -> void:
 	var left: Array = p.bag.filter(func(it): return it.type == "gear" and not taken.has(it.id))
 	left.sort_custom(func(x, y): return sup_order.find(x.kind) < sup_order.find(y.kind) or (x.kind == y.kind and x.grade > y.grade))
 	p.loadout.support_gear = left[0].id if not left.is_empty() else 0
+
+
+## The object worth going to now, or null (맵 상호작용, kept simple; a melee main only, the 돌탑 for all): the 돌탑 or a 장독 (hurt, or with nothing near)
+## when no enemy is near; a place object that answers a blow (Config.OBJECTS) when enough enemies stand within its
+## reach (for a 돌장승, any 혼 or 어둑시니). Only ones within OBJECT_NEAR.
+static func _object_to_use(w, p):
+	if p.skills[0].kind != "melee": # a shot, a rain or a seal goes where the aim turns it (to an enemy): it uses only the 돌탑
+		for o in w.props:
+			if o.T.react == "shrine" and o.state == "ready" and o.pos.distance_to(p.pos) <= OBJECT_NEAR and not w.enemies.any(func(e): return not e.dead and e.kind != "hon" and e.pos.distance_to(p.pos) <= JAR_CALM):
+				return o
+		return null
+	var calm: bool = not w.enemies.any(func(e): return not e.dead and e.kind != "hon" and e.pos.distance_to(p.pos) <= JAR_CALM)
+	var best = null
+	var best_d := INF
+	for o in w.props:
+		var d: float = o.pos.distance_to(p.pos)
+		if o.state != "ready" or d > OBJECT_NEAR or d >= best_d:
+			continue
+		var worth := false
+		match o.T.react:
+			"shrine":
+				worth = calm
+			"break": # a 장독 when hurt, or on the way
+				worth = calm and (p.hp < p.max_hp or d <= JAR_ON_WAY)
+			"lamp":
+				worth = w.enemies.any(func(e): return (e.kind == "hon" or e.kind == "eod") and e.pos.distance_to(o.pos) <= o.T.reach)
+			_:
+				var reach: float = o.T.get("reach", 60.0)
+				worth = w.enemies.filter(func(e): return not e.dead and e.pos.distance_to(o.pos) <= reach).size() >= OBJECT_CROWD
+		if worth:
+			best = o
+			best_d = d
+	return best

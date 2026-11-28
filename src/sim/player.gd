@@ -83,15 +83,23 @@ func refit(cards_: Dictionary, filled_: Dictionary) -> void:
 		quick["cornered"] = 1
 	skills = [Skill.assemble(character, "main", build.slots[0], resonances, quick, filled),
 		Skill.assemble(character, "skill", build.slots[1], resonances, quick, filled)]
-	speed_bonus = skills[0].step + skills[1].step + _value("light_foot") + Config.FILLERS.sandals.speed * filled.get("sandals", 0)
+	speed_bonus = skills[0].step + skills[1].step + _value("light_foot") + Config.FILLERS.sandals.speed * filled.get("sandals", 0) + _blessed("speed")
 	roll_every = roundi(Config.ROLL.cooldown * (1.0 - _value("roll_master")))
-	var most: int = roundi(P.hp * (1.0 + _value("sturdy")))
+	var most: int = roundi(P.hp * (1.0 + _value("sturdy"))) + roundi(_blessed("hp"))
 	hp += maxi(0, most - max_hp)
 	max_hp = most
 	charges_most = int(_value("charm_store")) if cards.has("charm_store") else 1
 	charges = mini(charges, charges_most)
 	rolls_most = int(_value("double_roll")) if cards.has("double_roll") else 1
 	rolls = mini(rolls, rolls_most)
+
+
+## What the 성황당 돌탑's blessings he took add to key (Config.BLESSINGS: speed, hp).
+func _blessed(key: String) -> float:
+	var sum := 0.0
+	for id in Config.BLESSINGS:
+		sum += Config.BLESSINGS[id].get(key, 0.0) * filled.get(id, 0)
+	return sum
 
 
 func _value(id: String) -> float:

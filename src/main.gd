@@ -349,6 +349,15 @@ func _shot_now() -> bool:
 		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
+	if shot_at.begins_with("object:"): # an object answering a blow (맵 상호작용)
+		var k := shot_at.substr(7)
+		if k == "shrine":
+			return world.phase == "pick" and world.offer_why == "shrine"
+		if world.props.any(func(o): return o.kind == k and ((o.state == "warn" and o.t <= 6) or (o.state == "lit" and o.t < o.get_meta("r", o.T).lit - 30))):
+			return true
+		if k == "cauldron":
+			return world.zones.any(func(z): return z.what == "spill" and z.left < z.get("total", 9999) and world.props.any(func(o): return o.kind == "cauldron" and o.state == "cool" and o.t < o.T.cool - 40))
+		return (k == "jar" or k == "pool" or k == "bellows") and world.events.any(func(e): return e.kind == "object" and e.get("what", "") == "" and e.pos != null and world.props.any(func(o): return o.kind == k and o.pos == e.pos))
 	if shot_at == "choice":
 		return world.phase == "choice"
 	if shot_at.begins_with("deep:"): # some way into 저승 어귀's Nth segment

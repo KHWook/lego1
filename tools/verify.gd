@@ -16,6 +16,7 @@ const ContentTest := preload("res://tools/content_test.gd")
 const SoundTest := preload("res://tools/sound_test.gd")
 
 const UnderworldTest := preload("res://tools/underworld_test.gd")
+const ObjectsTest := preload("res://tools/objects_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -153,6 +154,13 @@ func _initialize() -> void:
 		printerr("underworld: " + line)
 	if deep.is_empty():
 		print("underworld: the choice, 저승 어귀, 혼, 어둑시니, 저승차사, the deep rewards, the talks and the file hold (%d scenes)" % UnderworldTest.scenes().size())
+	else:
+		failed = true
+	var objs: Array = ObjectsTest.run()
+	for line in objs:
+		printerr("objects: " + line)
+	if objs.is_empty():
+		print("objects: where they stand, the 장독, 숯가마, 물웅덩이, 풀무, 쇳물 통, 돌장승 and 돌탑, by the spirit that strikes them, hold (%d scenes)" % ObjectsTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

@@ -9,6 +9,7 @@
 extends RefCounted
 
 const Sprites := preload("res://src/art/sprites.gd")
+const Field := preload("res://src/sim/field.gd")
 const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
 
@@ -63,10 +64,9 @@ const WARN_SHAPES := ["circle", "ring", "cone", "line"] # warn_<shape>_fill and 
 
 const ELITE_RING := Vector2(1.0, 0.45) # the elite marker's ring under its feet, squashed onto the ground
 const ELITE_FLASH := [150, 10] # every [0] steps its outline shows for [1]
-const PROPS := 7 # props on a segment's ground
-const PROP_BAND := [44.0, 130.0] # how far in from the field's edge a prop stands: clear of where the waves come in
-const PROP_CLEAR := 150.0 # none this near where he starts
-const PROP_APART := 110.0 # nor this near another
+const PROPS: int = Config.FIELD_OBJECTS.spots # spots on a segment's ground: its objects first (Field.layout), props on the rest
+const PROP_BAND: Array = Config.FIELD_OBJECTS.band # how far in from the field's edge a prop stands (Field.spots)
+const PROP_CLEAR: float = Config.FIELD_OBJECTS.clear
 const TILE := 64
 const TILE_VARIANTS := [["", 3], ["_b", 3], ["_c", 1]] # a ground tile's drawings and how often each is laid: _c carries the rare things (shallow water, slag), so it is the rare one (art-7.md)
 const DECAL_EVERY := 14 # one 16 px cell in this many has a decal
@@ -419,6 +419,8 @@ func draw(canvas: CanvasItem, world) -> void:
 		_zone(canvas, z, world.steps)
 	for h in world.hazards:
 		_hazard(canvas, h, world.steps)
+	for o in world.props:
+		_prop(canvas, o, world.steps)
 	for e in world.enemies:
 		if e.warning():
 			var done: float = float(e.t) / e.attack.telegraph
@@ -590,6 +592,12 @@ func _rain_fall(canvas: CanvasItem, r: Dictionary, ticks: int) -> void:
 
 ## A seal (pulsing, sized to its radius or stretched along its band), a patch of stuck arrows or 들불's flames.
 func _zone(canvas: CanvasItem, z: Dictionary, steps: int) -> void:
+	if z.what == "spill": # a 쇳물 통 tipped over (맵 상호작용): molten iron over its circle
+		var pool := texture("fx_molten%d" % ((steps / 6 + int(z.pos.x)) % 3))
+		for k in 5:
+			var at: Vector2 = z.pos + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * k / 4.0) * z.radius * 0.5)
+			canvas.draw_texture(pool, (at - pool.get_size() / 2.0).round(), Color(1, 1, 1, clampf(z.left / 40.0, 0.3, 1.0)))
+		return
 	if z.what == "fire_trail": # 들불: flames where the sweep cut, fading as it burns out
 		var burn := texture("fx_burn%d" % ((steps / 6 + int(z.pos.x)) % 3))
 		var k: float = maxf(1.0, z.radius * 2.0 / burn.get_width())
@@ -764,7 +772,7 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 			if turn & 2:
 				t.flip_y()
 			img.blit_rect(t, Rect2i(0, 0, TILE, TILE), Vector2i(tx * TILE, ty * TILE))
-	var salt: int = _hash(seed_value + 7, segment + 3) % 100000
+	var salt: int = Field.salt(seed_value, segment)
 	img.blend_rect(_blotches(salt), Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
 	var cell := 16
 	for cy in int(Config.VIEW.y) / cell:
@@ -775,7 +783,7 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 			var decal := Sprites.image("%s%d" % [pl.decals[(h >> 7) % pl.decals.size()], depth])
 			var at := Vector2i(cx * cell + (h >> 3) % 8, cy * cell + (h >> 11) % 8)
 			img.blend_rect(decal, Rect2i(Vector2i.ZERO, decal.get_size()), at)
-	var spots := prop_spots(salt) if not pl.props.is_empty() else []
+	var spots := prop_spots(salt).slice(Field.layout(place, seed_value, segment).size()) if not pl.props.is_empty() else [] # the objects stand on the first
 	spots.sort_custom(func(a, b): return a.y < b.y) # the nearer over the farther
 	for i in spots.size():
 		var prop := Sprites.image(pl.props[(i + _hash(salt, 11)) % pl.props.size()]) # each kind in turn, from a start the salt picks
@@ -788,33 +796,9 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 	return img
 
 
-## Where a segment's props stand, by its salt (the seed and the segment): in a band round the field, in from the
-## edge where the waves come in (World._edge_point), away from where he starts and from each other. Every try is a
-## hash, so the same salt gives the same spots; a try that fails any of these is passed over.
+## Where a segment's things stand, by its salt (Field.spots: the world's objects take the first, the props the rest).
 static func prop_spots(salt: int) -> Array:
-	var f: Rect2 = Config.FIELD
-	var out := []
-	for n in PROPS * 12:
-		if out.size() >= PROPS:
-			break
-		var along: float = (_hash(salt + n, 1) % 1000) / 1000.0
-		var inward: float = lerpf(PROP_BAND[0], PROP_BAND[1], (_hash(salt + n, 2) % 1000) / 1000.0)
-		var at: Vector2
-		match _hash(salt + n, 3) % 4:
-			0:
-				at = Vector2(lerpf(f.position.x, f.end.x, along), f.position.y + inward)
-			1:
-				at = Vector2(lerpf(f.position.x, f.end.x, along), f.end.y - inward)
-			2:
-				at = Vector2(f.position.x + inward, lerpf(f.position.y, f.end.y, along))
-			_:
-				at = Vector2(f.end.x - inward, lerpf(f.position.y, f.end.y, along))
-		if not f.grow(-PROP_BAND[0]).has_point(at) or at.distance_to(Config.PLAYER.start) < PROP_CLEAR:
-			continue
-		if out.any(func(o): return o.distance_to(at) < PROP_APART):
-			continue
-		out.append(at.round())
-	return out
+	return Field.spots(salt)
 
 
 ## The big faint patches: a layer the size of the view, each BLOTCH-pixel cell one of BLOTCH_SHADES by a smooth
@@ -950,3 +934,62 @@ func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	canvas.draw_set_transform(Vector2.ZERO)
 	var weight := texture("chasa_weight")
 	canvas.draw_texture(weight, (b - weight.get_size() / 2.0).round())
+
+
+## An object (맵 상호작용): plain shapes until art draws them (docs/shots/map-objects.md names the sprites wanted), the
+## 숯가마 and 돌장승 in the drawings that are there. Its state shows: ready (a faint ring under the ones that answer a
+## blow), warning (the burst's circle filling), lit, cooling (dimmed), broken.
+const OBJ_READY := Color(1.0, 0.95, 0.8, 0.35)
+const OBJ_DIM := Color(0.55, 0.55, 0.6, 1.0)
+
+
+func _prop(canvas: CanvasItem, o, steps: int) -> void:
+	var r: Dictionary = o.get_meta("r", o.T)
+	var dim: Color = OBJ_DIM if o.state == "cool" or o.state == "broken" else Color.WHITE
+	if o.state == "ready" and o.T.react != "shrine":
+		canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
+		canvas.draw_arc(Vector2.ZERO, o.radius + 5.0, 0.0, TAU, 32, OBJ_READY, 1.5)
+		canvas.draw_set_transform(Vector2.ZERO)
+	match o.kind:
+		"jar":
+			if o.state == "broken":
+				for k in 3:
+					canvas.draw_circle(o.pos + Vector2.from_angle(k * 2.1) * 6.0, 2.5, Color("#5a3a26"))
+			else:
+				canvas.draw_circle(o.pos + Vector2(0, -6), 9.0, Color("#3b2618"))
+				canvas.draw_circle(o.pos + Vector2(0, -7), 7.5, Color("#6e4529"))
+				canvas.draw_rect(Rect2(o.pos + Vector2(-4, -16), Vector2(8, 3)), Color("#2a1a10"))
+		"shrine":
+			var c := Color("#8d8a86") * dim
+			for k in 3:
+				canvas.draw_circle(o.pos + Vector2(0, -4 - k * 7), 9.0 - k * 2.0, c.darkened(0.15 * k))
+			if o.state == "ready" and o.t > 0: # how long he has stood on it
+				canvas.draw_arc(o.pos + Vector2(0, -12), 18.0, -PI / 2.0, -PI / 2.0 + TAU * float(o.t) / o.T.stand, 32, Color("#ffd96b"), 2.0)
+		"kiln":
+			var kiln := texture("sut_kiln")
+			canvas.draw_texture(kiln, (o.pos - Vector2(kiln.get_width() / 2.0, kiln.get_height() - 6.0)).round(), dim)
+			if o.state == "warn":
+				_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": r.reach }, 1.0 - float(o.t) / r.warn)
+		"pool":
+			var water := Color(0.35, 0.6, 0.85, 0.45) if o.state != "cool" else Color(0.75, 0.85, 0.95, 0.4)
+			canvas.draw_set_transform(o.pos.round(), 0.0, Vector2(1.0, 0.55))
+			canvas.draw_circle(Vector2.ZERO, o.T.reach, water)
+			canvas.draw_arc(Vector2.ZERO, o.T.reach, 0.0, TAU, 40, Color(0.8, 0.9, 1.0, 0.5), 1.5)
+			canvas.draw_set_transform(Vector2.ZERO)
+		"bellows":
+			canvas.draw_rect(Rect2(o.pos + Vector2(-12, -14), Vector2(18, 12)), Color("#6b4a2e") * dim)
+			canvas.draw_rect(Rect2(o.pos + Vector2(6, -10), Vector2(10, 4)), Color("#8e9097") * dim)
+		"cauldron":
+			if o.state == "cool":
+				canvas.draw_circle(o.pos + Vector2(4, -4), 9.0, Color("#3c3c42"))
+			else:
+				canvas.draw_circle(o.pos + Vector2(0, -8), 11.0, Color("#2c2c32"))
+				canvas.draw_circle(o.pos + Vector2(0, -10), 7.0, Color("#ff8a3a"))
+		"lamp":
+			var post := texture("jeo_jangseung")
+			if o.state == "lit": # its fire: no 혼 gets up within reach
+				canvas.draw_circle(o.pos + Vector2(0, -20), 10.0, Color(1.0, 0.85, 0.45, 0.45))
+				canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
+				canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)
+				canvas.draw_set_transform(Vector2.ZERO)
+			canvas.draw_texture(post, (o.pos - Vector2(post.get_width() / 2.0, post.get_height())).round(), dim)

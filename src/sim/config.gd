@@ -575,6 +575,43 @@ const FILLERS := {
 	"sandals": { "name": "짚신", "text": "이동속도 +3%", "speed": 0.03 },
 }
 
+## 맵 상호작용 (docs/CONCEPT.md): what stands in the field and answers a blow. An object is parts like a skill: its
+## row here (radius, cool: steps before it can be used again, and its reaction's numbers) and, by the element of the
+## spirit that struck it, a row laid over them (spirit: multipliers, and set for numbers it gives outright). react: "break" (a 장독: heal_chance of the time a
+## heal when he is hurt, else a 혼불 조각), "burst" (a warning of warn steps, then fire round it: damage, burn steps of burn_dps),
+## "pool" (enemies standing in it slowed by slow; struck by water: frozen freeze steps), "gust" (enemies within reach
+## in front of it, away from him, pushed at push), "spill" (an enemy-only molten pool: left steps, tick, damage),
+## "lamp" (lit for lit steps: within reach no 혼 gets up and 어둑시니 shrinks), "shrine" (stood on stand steps: three
+## blessings to choose from, once an expedition). The kinds are drawn plainly until art draws them (docs/shots/map-objects.md).
+const OBJECTS := {
+	"jar": { "name": "장독", "react": "break", "radius": 10.0, "cool": 0, "heal": 1, "heal_chance": 0.4, "spirit": {} },
+	"shrine": { "name": "성황당 돌탑", "react": "shrine", "radius": 22.0, "cool": 0, "stand": 120, "spirit": {} },
+	"kiln": { "name": "숯가마", "react": "burst", "radius": 16.0, "cool": 600, "warn": 36, "reach": 70.0, "damage": 2.0,
+		"burn": 180, "burn_dps": 0.5, "spirit": { "fire": { "reach": 1.5, "damage": 1.5 } } },
+	"pool": { "name": "물웅덩이", "react": "pool", "radius": 30.0, "cool": 480, "slow": 0.4, "freeze": 0, "reach": 34.0,
+		"spirit": { "water": { "set": { "freeze": 150 } } } },
+	"bellows": { "name": "풀무", "react": "gust", "radius": 14.0, "cool": 360, "reach": 160.0, "push": 360.0, "half_arc": deg_to_rad(40.0),
+		"spirit": { "wood": { "push": 1.6, "reach": 1.3 } } },
+	"cauldron": { "name": "쇳물 통", "react": "spill", "radius": 14.0, "cool": 720, "reach": 46.0, "left": 300, "tick": 20, "damage": 0.5,
+		"spirit": { "metal": { "left": 2.0 } } },
+	"lamp": { "name": "돌장승", "react": "lamp", "radius": 12.0, "cool": 720, "lit": 360, "reach": 120.0, "shrink": 4.0, "spirit": {} },
+}
+## Which objects stand in each place (its own besides the 장독 and, once an expedition, the 성황당 돌탑), how many 장독
+## a segment (jars[0] + 0..jars[1] by the seed), the segment the 돌탑 stands in (1 + 0..shrine by the seed, never
+## the boss's), and where they go: in from the field's edge by band px (clear of where the waves come in), not within
+## clear of where he starts nor apart of one another, spots of them (the ground's props take the ones left).
+const FIELD_OBJECTS := { "own": { "sutgamagol": ["kiln"], "mulangae": ["pool"], "soebu": ["bellows", "cauldron"], "jeo": ["lamp"] },
+	"jars": [2, 1], "shrine": 2, "band": [44.0, 130.0], "clear": 150.0, "apart": 110.0, "spots": 9 }
+## The 성황당 돌탑's blessings (for the expedition): speed (his speed, like 짚신), cooldown (his skill's, a share
+## less), hp (his most hp, and that much healed).
+const BLESSINGS := {
+	"windward": { "name": "바람결", "text": "이동속도 +10%", "speed": 0.1 },
+	"clear_breath": { "name": "맑은 숨", "text": "보조 기술 대기시간 -20%", "cooldown": 0.2 },
+	"stone_guard": { "name": "돌탑의 가호", "text": "체력 상한 +1", "hp": 1 },
+}
+## 혼불 조각 from a 장독: 인연 each, brought home whatever happens.
+const SHARD := 3
+
 ## What an expedition brings home (docs/CONCEPT.md, 귀환, 장비 무작위 옵션, 정령 레벨과 개성). drops: how many
 ## things fall on killing the segment's elite, at a segment's end and from the boss. A drop is a spirit (spirit
 ## share of the time) or a gear piece; the place's own (PLACE_LOOT) is favour times as likely as each other kind.
