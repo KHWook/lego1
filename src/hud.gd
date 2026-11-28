@@ -38,12 +38,15 @@ const FONT_FILES := { SMALL: "res://assets/fonts/Galmuri9.woff", BIG: "res://ass
 const WHY := { "elite": "정예를 쓰러뜨렸다", "segment": "구간을 지났다" }
 const KINDS := { "stat": "수치", "rule": "규칙", "build": "빌드", "support": "보조", "combo": "결합" }
 const OUTLINE := 2
+const GEAR_ART := { "fan": "fan", "norigae": "norigae", "knife": "eunjangdo", "bell": "bells" }
+const GRADE_ART := { 0.0: "low", 0.5: "mid", 1.0: "high" }
 const SPRITES_FILE := "res://src/art/sprites.gd"
 const FONT_OK := "# fonts-ok"
 
 static var _fonts := {}
 
 var world
+var returned := {} # what the expedition brought home (Profile.return_from), for the result screen
 var focus := 0 # the card in focus on the card screen
 var textures := {}
 var labels: Array = [] # Labels made as they are needed, reused each frame
@@ -159,6 +162,7 @@ func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0,
 	l.text = text
 	l.position = at
 	l.size = Vector2(width, 0.0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width > 0.0 else TextServer.AUTOWRAP_OFF # no width: one line, never a letter a line
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
 	l.visible = true
 
@@ -228,7 +232,7 @@ func _cards() -> void:
 func _result() -> void:
 	var won: bool = world.phase == "won"
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), WON if won else FELL)
-	var box := Rect2(280.0, 150.0, 400.0, 240.0)
+	var box := Rect2(280.0, 140.0, 400.0, 260.0)
 	draw_rect(box.grow(2.0), GOLD if won else INK)
 	draw_rect(box, PANEL)
 	_label("원정 성공" if won else "쓰러졌다", Vector2(box.position.x, box.position.y + 16.0), HUGE, GOLD if won else RED, box.size.x, true)
@@ -243,8 +247,18 @@ func _result() -> void:
 		draw_texture_rect(_texture("card_" + ids[i]), Rect2(at, Vector2(16, 16) * RESULT_ICON), false)
 		if world.card(ids[i]) > 1:
 			_label("%d" % world.card(ids[i]), at + Vector2(16 * RESULT_ICON - 6, 16 * RESULT_ICON - 8), SMALL, GOLD)
-	_label("고른 카드 %d장" % world.taken.size(), Vector2(box.position.x, box.position.y + 150.0), SMALL, PAPER, box.size.x, true)
-	_label("J · Space · 터치: 새 원정", Vector2(box.position.x, box.end.y - 28.0), SMALL, GOLD, box.size.x, true)
+	if not returned.is_empty():
+		var kept: Array = returned.kept
+		var x1: float = box.get_center().x - kept.size() * 22.0 / 2.0
+		for i in kept.size():
+			var it: Dictionary = kept[i]
+			var name: String = "orb_%s%d_0" % [it.kind, clampi(it.level, 1, 3)] if it.type == "spirit" else "gear_%s_%s" % [GEAR_ART[it.kind], GRADE_ART.get(it.grade, "low")]
+			draw_texture_rect(_texture(name), Rect2(Vector2(x1 + i * 22.0, box.position.y + 150.0), Vector2(18.0, 18.0)), false)
+		var got: String = "가방을 모두 가져왔다" if returned.won else "하나만 남았다"
+		_label("%s (%d개) · 인연 +%d" % [got, kept.size(), returned.inyeon], Vector2(box.position.x, box.position.y + 174.0), SMALL, GOLD, box.size.x, true)
+		var p: Dictionary = returned.parts
+		_label("구간 %d · 보스 %d · 도감 새 칸 %d" % [p.segment, p.boss, p.codex], Vector2(box.position.x, box.position.y + 192.0), SMALL, PAPER, box.size.x, true)
+	_label("J · Space · 터치: 주막으로", Vector2(box.position.x, box.end.y - 26.0), SMALL, GOLD, box.size.x, true)
 
 
 func _diamond(at: Vector2, half: float, color: Color) -> void:

@@ -179,6 +179,8 @@ static func _cards(s: Dictionary, cards: Dictionary, filled: Dictionary) -> void
 				s[k] *= 1.0 + more
 		if cards.has("quick_hand"):
 			retime(s, 1.0 / (1.0 + _card(cards, "quick_hand")))
+		if cards.get("cornered", 0) > 0: # 궁지 on (Player.refit adds it while he is low)
+			retime(s, 1.0 / (1.0 + Config.CARDS.cornered.values[0]))
 	elif cards.has("breath") and s.has("cooldown"):
 		s.cooldown = maxi(1, roundi(s.cooldown * (1.0 - _card(cards, "breath"))))
 	if cards.has("wide"):

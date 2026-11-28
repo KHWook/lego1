@@ -98,14 +98,14 @@ const FORMS := {
 		"name": "넓게",
 		"swordsman": {
 			"main": { "time": 1.25, "set": { "sweeps": [{ "from": 18, "until": 24, "angle": 0.0, "reach": 44.0, "half_arc": deg_to_rad(150.0), "share": 1.0 }] } }, # the cut at its time x1.25
-			"skill": { "set": { "burst": 56.0, "burst_damage": 1.5 }, "mul": { "cooldown": 1.25 } },
+			"skill": { "set": { "burst": 56.0, "burst_damage": 0.9 }, "mul": { "cooldown": 1.25 } },
 		},
 		"archer": {
 			"main": { "time": 1.25, "set": { "burst": 22.0, "burst_damage": 0.6 } },
 			"skill": { "mul": { "radius": 1.26, "cooldown": 1.25 } },
 		},
 		"dosa": {
-			"main": { "mul": { "burst": 1.7, "speed": 0.75 } },
+			"main": { "time": 1.25, "mul": { "burst": 1.7, "speed": 0.75 } },
 			"skill": { "mul": { "radius": 1.26, "cooldown": 1.25 } },
 		},
 	},
@@ -120,7 +120,7 @@ const FORMS := {
 		},
 		"archer": {
 			"main": { "set": { "count": 3, "spread": deg_to_rad(15.0) }, "mul": { "damage": 0.5 } },
-			"skill": { "set": { "count": 3 }, "mul": { "radius": 0.6, "damage": 0.45 } },
+			"skill": { "set": { "count": 3 }, "mul": { "radius": 0.6, "damage": 0.45, "cooldown": 1.25 } },
 		},
 		"dosa": {
 			"main": { "set": { "count": 3, "spread": deg_to_rad(18.0) }, "mul": { "burst_damage": 0.5, "damage": 0.5 } },
@@ -134,8 +134,8 @@ const FORMS := {
 			"skill": { "set": { "pierce": true, "move": 18 } },
 		},
 		"archer": {
-			"main": { "set": { "pierce": true }, "mul": { "range": 1.25, "damage": 0.8 } }, # a cost (자는 동안 정한 것)
-			"skill": { "set": { "pierce": true, "thorns": 180, "thorn_damage": 0.3 }, "mul": { "radius": 0.8 } },
+			"main": { "set": { "pierce": true }, "mul": { "range": 1.25, "damage": 0.65 } }, # a cost (자는 동안 정한 것; 4단계 0.8 -> 0.65)
+			"skill": { "set": { "pierce": true, "thorns": 120, "thorn_damage": 0.08 }, "mul": { "radius": 0.8 } },
 		},
 		"dosa": {
 			"main": { "set": { "pierce": true, "burst": 0.0, "burst_damage": 0.0, "end_burst": 34.0, "end_damage": 1.0, "damage": 0.6, "touch_burst": 0.0 } }, # more on each it passes (자는 동안 정한 것: 0.4 -> 0.6)
@@ -374,4 +374,43 @@ const FILLERS := {
 	"rest": { "name": "숨 돌리기", "text": "체력 1 회복", "heal": 1 },
 	"whetstone": { "name": "숫돌", "text": "주 공격 피해 +5%", "damage": 0.05 },
 	"sandals": { "name": "짚신", "text": "이동속도 +3%", "speed": 0.03 },
+}
+
+## What an expedition brings home (docs/CONCEPT.md, 귀환, 장비 무작위 옵션, 정령 레벨과 개성). drops: how many
+## things fall on killing the segment's elite, at a segment's end and from the boss. A drop is a spirit (spirit
+## share of the time) or a gear piece; the place's own (PLACE_LOOT) is favour times as likely as each other kind.
+## A spirit's level is drawn by levels (1, 2, 3; never above the profile's cap), its trait from the six it can have
+## (the four common and its two). A gear piece's option is one of the eight, its grade by grades (하, 중, 상). melt:
+## 인연 a gear piece melted gives (겹친 물건 처리).
+const LOOT := { "drops": { "elite": 1, "segment": 0, "boss": 1 }, "spirit": 0.5, "favour": 2.0,
+	"levels": [0.8, 0.2, 0.0], "grades": [0.6, 0.3, 0.1], "melt": 5 }
+## The places by id: their names, and what falls there most (docs/CONCEPT.md, 장소 3). Only 숯가마골 has a fight so
+## far; the others can be unlocked (UNLOCKS) and are shown, not chosen, until stage 5.
+const PLACE_LIST := {
+	"sutgamagol": { "name": "숯가마골", "spirit": "fire", "gear": "fan", "open": true },
+	"mulangae": { "name": "물안개 나루", "spirit": "water", "gear": "norigae", "open": false },
+	"soebu": { "name": "쇠부리터", "spirit": "metal", "gear": "knife", "open": false },
+}
+## 인연 points an expedition earns (인연 포인트 버는 방법): each segment passed, the boss, each new codex entry (a
+## spirit or a gear form first brought home). Kills earn nothing. A fall keeps what was earned until then.
+const INYEON := { "segment": 10, "boss": 30, "codex": 20 }
+## What is open before anything is earned (해금): the swordsman and the archer, 숯가마골, spirits up to level 2.
+const STARTING := { "characters": ["swordsman", "archer"], "places": ["sutgamagol"], "spirit_cap": 2 }
+## The inn's people and their lines (해금: 주막 사람들과의 인연): art names their drawings, spot their place in the
+## yard (Sprites.INN_SPOTS).
+const FOLK := {
+	"jumo": { "name": "주모", "art": "jumo", "spot": 0, "line": "강화 카드 풀을 넓힌다" },
+	"bob": { "name": "보부상", "art": "bob", "spot": 1, "line": "새 장소를 알려 준다" },
+	"old": { "name": "노도사", "art": "old", "spot": 2, "line": "동료를 데려오고 정령의 상한을 올린다" },
+}
+## The unlocks: who sells it, its place in that person's line (order: a line opens in order), its cost in 인연, what
+## it opens: a place, a character, the spirit cap, or ★ cards (CARDS locked).
+const UNLOCKS := {
+	"mulangae": { "name": "물안개 나루", "who": "bob", "order": 0, "cost": 100, "place": "mulangae" },
+	"soebu": { "name": "쇠부리터", "who": "bob", "order": 1, "cost": 200, "place": "soebu" },
+	"card_tier1": { "name": "카드 풀 1단계", "who": "jumo", "order": 0, "cost": 80, "cards": ["double_roll", "first_strike"] },
+	"card_tier2": { "name": "카드 풀 2단계", "who": "jumo", "order": 1, "cost": 160, "cards": ["overflow", "cornered"] },
+	"card_tier3": { "name": "카드 풀 3단계", "who": "jumo", "order": 2, "cost": 260, "cards": ["charm_shield", "counter_element"] },
+	"dosa": { "name": "도사", "who": "old", "order": 0, "cost": 200, "character": "dosa" },
+	"spirit_cap3": { "name": "정령 상한 3레벨", "who": "old", "order": 1, "cost": 260, "cap": 3 },
 }

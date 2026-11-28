@@ -27,3 +27,8 @@ func index(count: int) -> int:
 
 func state() -> int:
 	return _r.state
+
+
+## Puts the generator back where state() said it was (a profile read from its file goes on drawing where it stopped).
+func set_state(s: int) -> void:
+	_r.state = s

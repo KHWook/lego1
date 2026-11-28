@@ -18,6 +18,8 @@ const Screen := preload("res://src/screen.gd")
 const Effects := preload("res://src/art/effects.gd")
 const Hud := preload("res://src/hud.gd")
 const Build := preload("res://src/sim/build.gd")
+const Save := preload("res://src/save.gd")
+const Menu := preload("res://src/menu.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -67,6 +69,14 @@ var start_segment := 0
 var fast := 1
 var shot := ""
 var shot_at := ""
+var runs_first := 0 # --runs=N: the demo bot plays N expeditions, then the menu opens (on --screen=...)
+var screen_first := "inn"
+var save_file # src/save.gd
+var profile # src/sim/profile.gd: what lasts between expeditions
+var menu # src/menu.gd
+var in_menu := false
+var build_flag := false # --build=... plays that build instead of the loadout's
+var returned := {} # what the expedition just over brought home (Profile.return_from), once it is over
 
 
 func _ready() -> void:
@@ -89,6 +99,7 @@ func _ready() -> void:
 			if read.error != "":
 				push_warning("--build: %s; playing the plain swordsman" % read.error)
 			build = read.build
+			build_flag = true
 	for a in args:
 		if a.begins_with("--segment="):
 			start_segment = clampi(int(a.substr(10)) - 1, 0, Config.SEGMENTS.size() - 1)
@@ -98,19 +109,34 @@ func _ready() -> void:
 			shot = a.substr(7)
 		if a.begins_with("--shot-at="):
 			shot_at = a.substr(10)
-	world = World.new(seed_value, build)
+		if a.begins_with("--runs="):
+			runs_first = int(a.substr(7))
+		if a.begins_with("--screen="):
+			screen_first = a.substr(9)
+	save_file = Save.new()
+	save_file.saves = bot == null and shot == "" and DisplayServer.get_name() != "headless"
+	profile = save_file.read(seed_value)
+	sharp = sharp or profile.settings.sharp
+	world = World.new(seed_value, the_build(), true, profile.world_options())
 	if start_segment > 0:
 		world.begin_segment(start_segment)
 	painter = Painter.new()
 	effects = Effects.new()
-	auto = args.has("--auto")
+	auto = args.has("--auto") or profile.settings.auto
 	touch = Touch.new()
 	touch.pause_pressed.connect(_toggle_pause)
 	var layer := CanvasLayer.new() # the controls stay over the field
 	hud = Hud.new()
 	layer.add_child(hud)
 	layer.add_child(touch)
+	menu = Menu.new()
+	menu.changed.connect(func(): save_file.save(profile))
+	menu.depart.connect(start)
+	layer.add_child(menu)
 	add_child(layer)
+	menu.visible = false
+	if bot == null and not build_flag and shot == "" and start_segment == 0:
+		_to_menu("inn")
 	RenderingServer.set_default_clear_color(Screen.BAND)
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
@@ -147,6 +173,8 @@ static func pad_steer(lean: Vector2, was: int) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if in_menu:
+		return
 	if world.phase == "pick" and bot == null and _picking(event):
 		return
 	var k := event as InputEventKey
@@ -215,9 +243,11 @@ func _physics_process(_delta: float) -> void:
 	pending.merge(touch.take())
 	f.pressed = pending
 	pending = {}
-	if paused: # held keys count again once it goes on
+	if paused or in_menu: # held keys count again once it goes on
 		return
-	ended = ended + 1 if world.phase != "fight" else 0
+	if (world.phase == "won" or world.phase == "dead") and returned.is_empty():
+		_home()
+	ended = ended + 1 if world.phase == "won" or world.phase == "dead" else 0
 	if asks_again(world.phase, ended, f.pressed, bot != null):
 		_again()
 		return
@@ -238,15 +268,54 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 
 
-## A new expedition: the bot's next seed, the same seed again with --seed=N, else a fresh one.
-func _again() -> void:
+## The build of the next expedition: --build's, else the loadout's (Profile.build).
+func the_build() -> Dictionary:
+	return build if build_flag else profile.build()
+
+
+## A new expedition from the loadout: the bot's next seed, the same seed again with --seed=N, else a fresh one.
+func start() -> void:
 	if bot != null:
 		seed_value += 1
 	elif not seed_fixed:
 		seed_value = fresh_seed(Time.get_ticks_usec(), int(Time.get_unix_time_from_system()))
-	world = World.new(seed_value, build)
+	auto = auto or profile.settings.auto
+	sharp = profile.settings.sharp or OS.get_cmdline_user_args().has("--sharp")
+	_fit()
+	world = World.new(seed_value, the_build(), true, profile.world_options())
 	effects = Effects.new()
 	ended = 0
+	returned = {}
+	hud.returned = {}
+	in_menu = false
+	menu.visible = false
+	hud.visible = true
+
+
+func _to_menu(which: String) -> void:
+	in_menu = true
+	hud.visible = false
+	var parts := which.split("/") # "inn/jumo" opens the inn with her line open (for --screen)
+	menu.open(profile, parts[0])
+	if parts.size() > 1:
+		menu.person = parts[1]
+
+
+## An expedition just ended: it is brought home (Profile.return_from) and saved, once.
+func _home() -> void:
+	returned = profile.return_from(world)
+	hud.returned = returned
+	if bot != null:
+		Bot.spend(profile)
+	save_file.save(profile)
+
+
+## After an ending: the demo bot sets off again (or, after --runs, opens the menu); a person goes to the inn.
+func _again() -> void:
+	if bot != null and (runs_first == 0 or profile.runs < runs_first):
+		start()
+	else:
+		_to_menu(screen_first if bot != null else "inn")
 
 
 func _process(_delta: float) -> void:
@@ -263,6 +332,10 @@ func _process(_delta: float) -> void:
 func _shot_now() -> bool:
 	if shot == "":
 		return false
+	if shot_at == "menu":
+		return in_menu and menu.screen == screen_first.split("/")[0]
+	if in_menu:
+		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
 	if shot_at == "boss":
@@ -273,6 +346,8 @@ func _shot_now() -> bool:
 
 
 func _draw() -> void:
+	if in_menu:
+		return
 	painter.draw(self, world)
 	effects.draw(self)
 	if paused:

@@ -9,6 +9,9 @@ const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
 
 const FLURRY_AFTER := 8 # steps after a cut (or a shot) that 연격's second one comes
+const CORNERED_AT := 0.3 # 궁지: at or below this share of his hp
+const OVERFLOW_ATTACKS := 3 # 넘치는 기운: the main attacks after a skill it strengthens
+const FLOWER_EVERY := 4 # 꽃길: a patch every this many steps of a roll's slide
 
 var P: Dictionary # its numbers (Config.PLAYER)
 var character := "swordsman"
@@ -40,6 +43,14 @@ var riposte_left := 0 # steps the card 되받아치기 doubles his slash after a
 var attacks_made := 0 # main attacks started, for 다섯 번째 강타 and 연격
 var mighty := 1.0 # what this attack's blows are multiplied by (다섯 번째 강타)
 var last_struck = null # the last enemy his skill cut (끝에서 터짐)
+var filled := {} # the fillers he took
+var rolls := 1 # rolls held (두 번 구르기 holds two)
+var rolls_most := 1
+var overflow_left := 0 # main attacks 넘치는 기운 still strengthens
+var over_now := false # the attack under way is one of them
+var shield_left := 0 # steps until 부적 방패 blocks again (0: ready)
+var second_wind_used := false # 기사회생, once an expedition
+var cornered := false # 궁지 is on: hp at or below its share
 
 
 func _init(build_: Dictionary, stats: Dictionary = Config.PLAYER) -> void:
@@ -54,10 +65,16 @@ func _init(build_: Dictionary, stats: Dictionary = Config.PLAYER) -> void:
 
 ## Puts his skills together again with the cards he holds and the fillers he took (Skill.assemble), and what
 ## the cards change on him: speed, the roll, hp (the hp a bigger body gains comes with it), skill charges.
-func refit(cards_: Dictionary, filled: Dictionary) -> void:
+func refit(cards_: Dictionary, filled_: Dictionary) -> void:
 	cards = cards_
-	skills = [Skill.assemble(character, "main", build.slots[0], Config.RESONANCES, cards, filled),
-		Skill.assemble(character, "skill", build.slots[1], Config.RESONANCES, cards, filled)]
+	filled = filled_
+	cornered = cards.has("cornered") and hp <= max_hp * CORNERED_AT
+	var quick := cards.duplicate()
+	quick.erase("cornered")
+	if cornered: # 궁지: his attack quickens like 빠른 손 while he is low
+		quick["cornered"] = 1
+	skills = [Skill.assemble(character, "main", build.slots[0], Config.RESONANCES, quick, filled),
+		Skill.assemble(character, "skill", build.slots[1], Config.RESONANCES, quick, filled)]
 	speed_bonus = skills[0].step + skills[1].step + _value("light_foot") + Config.FILLERS.sandals.speed * filled.get("sandals", 0)
 	roll_every = roundi(Config.ROLL.cooldown * (1.0 - _value("roll_master")))
 	var most: int = roundi(P.hp * (1.0 + _value("sturdy")))
@@ -65,6 +82,8 @@ func refit(cards_: Dictionary, filled: Dictionary) -> void:
 	max_hp = most
 	charges_most = int(_value("charm_store")) if cards.has("charm_store") else 1
 	charges = mini(charges, charges_most)
+	rolls_most = int(_value("double_roll")) if cards.has("double_roll") else 1
+	rolls = mini(rolls, rolls_most)
 
 
 func _value(id: String) -> float:
@@ -76,7 +95,8 @@ func _value(id: String) -> float:
 func blow_mult(s: Dictionary) -> float:
 	if s.which != "main":
 		return 1.0
-	return mighty * (_value("riposte") if riposte_left > 0 and cards.has("riposte") else 1.0)
+	var over: float = 1.0 + _value("overflow") if over_now else 1.0
+	return mighty * over * (_value("riposte") if riposte_left > 0 and cards.has("riposte") else 1.0)
 
 
 func dead() -> bool:
@@ -110,7 +130,13 @@ func step(world, inp) -> void:
 			if charges < charges_most:
 				skill_cool = skills[1].cooldown
 	riposte_left = maxi(0, riposte_left - 1)
-	roll_cool = maxi(0, roll_cool - 1)
+	if rolls < rolls_most:
+		roll_cool = maxi(0, roll_cool - 1)
+		if roll_cool == 0:
+			rolls += 1
+			if rolls < rolls_most:
+				roll_cool = roll_every
+	shield_left = maxi(0, shield_left - 1)
 	haste_left = maxi(0, haste_left - 1)
 	if action == "dead":
 		act_t += 1
@@ -126,11 +152,13 @@ func step(world, inp) -> void:
 	var dir := heading(inp)
 	var main: Dictionary = skills[0]
 	var sk: Dictionary = skills[1]
-	if inp.is_pressed("dodge") and roll_cool == 0 and action != "roll" and not (action == "skill" and sk.kind == "rush"):
+	if inp.is_pressed("dodge") and rolls > 0 and (action != "roll" or act_t > Config.ROLL.slide_until) and not (action == "skill" and sk.kind == "rush"):
 		_start("roll")
 		aim = dir if dir != Vector2.ZERO else face
 		face = aim
-		roll_cool = roll_every
+		if rolls == rolls_most:
+			roll_cool = roll_every
+		rolls -= 1
 		world.tell("roll", { "pos": pos, "dir": aim })
 		if cards.has("riposte"):
 			riposte_left = Config.CARDS.riposte.within
@@ -143,18 +171,24 @@ func step(world, inp) -> void:
 		if charges == charges_most:
 			skill_cool = sk.cooldown
 		charges -= 1
+		if cards.has("overflow"):
+			overflow_left = OVERFLOW_ATTACKS
 	elif (inp.is_held("attack") or inp.is_pressed("attack")) and (action == "" or action == "attack" and act_t >= main.ready):
 		_start("attack")
 		aim = world.aim(pos, dir if dir != Vector2.ZERO else face, main.aim_range)
 		face = aim
 		world.tell("swing", { "pos": pos, "dir": aim })
 		attacks_made += 1
+		over_now = overflow_left > 0 # this attack is one of 넘치는 기운's three
+		overflow_left = maxi(0, overflow_left - 1)
 		var every: int = Config.CARDS.fifth_blow.every
 		mighty = _value("fifth_blow") if cards.has("fifth_blow") and attacks_made % every == 0 else 1.0
 	match action:
 		"roll":
 			act_t += 1
 			var sliding: bool = act_t > Config.ROLL.slide_from and act_t <= Config.ROLL.slide_until
+			if sliding and cards.has("flower_path") and act_t % FLOWER_EVERY == 0:
+				world.rolled(self) # 꽃길: the whole slide leaves patches
 			vel = aim * Config.ROLL.speed if sliding else Vector2.ZERO
 			if act_t >= Config.ROLL.steps:
 				action = ""
@@ -241,15 +275,34 @@ func hurt(from_pos: Vector2) -> bool:
 	if not open():
 		return false
 	hp -= 1
+	if hp <= 0 and cards.has("second_wind") and not second_wind_used: # 기사회생: once, the fall is held at 1
+		hp = 1
+		second_wind_used = true
 	invuln = P.invuln
 	knock = (pos - from_pos).normalized() * P.knock
 	_start("dead" if hp <= 0 else "hurt")
+	_recheck()
+	return true
+
+
+## Whether 부적 방패 is ready to take this hit (and takes it: its clock starts again).
+func shield() -> bool:
+	if not cards.has("charm_shield") or shield_left > 0 or not open():
+		return false
+	shield_left = roundi(_value("charm_shield") / Config.STEP)
 	return true
 
 
 func heal(amount: int) -> void:
 	if not dead():
 		hp = mini(max_hp, hp + amount)
+		_recheck()
+
+
+## 궁지 turns on or off as his hp crosses its share: his skills are put together again.
+func _recheck() -> void:
+	if cards.has("cornered") and cornered != (hp <= max_hp * CORNERED_AT):
+		refit(cards, filled)
 
 
 ## The way an InputFrame steers: a pushed stick at full speed whichever way it points, else the direction keys (two

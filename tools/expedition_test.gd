@@ -437,14 +437,14 @@ static func _affinity() -> Array:
 	return out
 
 
-## The stage 2 numbers settled since (자는 동안 정한 것): the archer's 꿰뚫기 costs damage -20% for range +25%;
+## The stage 2 numbers settled since (자는 동안 정한 것): the archer's 꿰뚫기 costs damage (-35% since stage 4) for range +25%;
 ## the archer's spread rain does 45% a rain.
 static func _settled() -> Array:
 	var out := []
 	var base := Skill.assemble("archer", "main", Skill.empty_slot())
 	var knife := Skill.assemble("archer", "main", _slot("knife"))
-	if not is_equal_approx(knife.damage, base.damage * 0.8) or not is_equal_approx(knife.range, base.range * 1.25):
-		out.append("settled: the archer's 꿰뚫기 is damage %.2f, range %.0f; not x0.8 and x1.25" % [knife.damage, knife.range])
+	if not is_equal_approx(knife.damage, base.damage * 0.65) or not is_equal_approx(knife.range, base.range * 1.25):
+		out.append("settled: the archer's 꿰뚫기 is damage %.2f, range %.0f; not x0.65 (stage 4) and x1.25" % [knife.damage, knife.range])
 	var rain := Skill.assemble("archer", "skill", _slot("norigae"))
 	if not is_equal_approx(rain.damage, Config.CHARACTERS.archer.skill.damage * 0.45):
 		out.append("settled: a spread rain does %.2f, not 45%%" % rain.damage)
