@@ -10,8 +10,9 @@ const STEP := 1.0 / 60.0 # the fixed simulation step, in seconds (D5: project.go
 const VIEW := Vector2(960.0, 540.0) # the screen, in game pixels; project.godot's viewport must match (V1)
 const FIELD := Rect2(24.0, 48.0, 912.0, 484.0) # where feet can go: a 40x44 body stays on screen
 
-## Every action the game knows (docs/CONCEPT.md, 조작). Pause is answered outside the world (src/main.gd stops stepping).
-const ACTIONS := ["left", "right", "up", "down", "attack", "skill", "dodge", "pause"]
+## Every action the game knows (docs/CONCEPT.md, 조작), and the card offer's (pick_N takes card N, reroll draws again).
+## Pause is answered outside the world (src/main.gd stops stepping).
+const ACTIONS := ["left", "right", "up", "down", "attack", "skill", "dodge", "pause", "pick_1", "pick_2", "pick_3", "reroll"]
 
 ## How many ways a stick can steer (InputFrame.stick): enough that a thumb or a pad stick feels free, few enough that
 ## the direction is a whole number the replay holds exactly.
@@ -41,7 +42,8 @@ const AIM := { "cone": deg_to_rad(50.0), "bend": deg_to_rad(25.0) }
 ## shot: at fire, count shots spread radians apart fly at speed for range px, radius wide. A shot that is not pierce
 ##   stops at the first enemy; on stopping (or at the end of its range) it bursts burst px round for burst_damage
 ##   (not again on the one it hit). A pierce shot goes through everything for damage each and bursts end_burst px
-##   for end_damage at the end of its range.
+##   for end_damage at the end of its range; touch_burst: a pierce shot also bursts that wide (for damage) on each it
+##   passes, sparing the one it hit.
 ## rain: at fire, count marks fall on the nearest enemies within reach (or ahead of him), radius px, landing delay
 ##   steps later for damage; thorns: steps a stuck patch stays, cutting thorn_damage every tick steps.
 ## seal: at fire, count seals are laid (a circle radius px on the nearest enemy within reach, or ahead; "band": a strip
@@ -60,7 +62,7 @@ const CHARACTERS := {
 		"name": "궁수", "art": "ar", "skill_motion": "skill",
 		"main": { "kind": "shot", "steps": 48, "fire": 27, "lock": 31, "ready": 36, "damage": 1.2, "push": 120.0,
 			"aim_range": 260.0, "count": 1, "spread": 0.0, "speed": 360.0, "range": 300.0, "radius": 4.0,
-			"burst": 0.0, "burst_damage": 0.0, "end_burst": 0.0, "end_damage": 0.0 },
+			"burst": 0.0, "burst_damage": 0.0, "end_burst": 0.0, "end_damage": 0.0, "touch_burst": 0.0 },
 		"skill": { "kind": "rain", "steps": 33, "fire": 18, "cooldown": 240, "damage": 2.0, "push": 60.0,
 			"aim_range": 260.0, "reach": 260.0, "count": 1, "radius": 36.0, "delay": 30, "ahead": 120.0,
 			"thorns": 0, "thorn_damage": 0.0, "tick": 30 },
@@ -69,7 +71,7 @@ const CHARACTERS := {
 		"name": "도사", "art": "do", "skill_motion": "skill",
 		"main": { "kind": "shot", "steps": 43, "fire": 16, "lock": 23, "ready": 32, "damage": 1.0, "push": 160.0,
 			"aim_range": 220.0, "count": 1, "spread": 0.0, "speed": 150.0, "range": 260.0, "radius": 6.0,
-			"burst": 26.0, "burst_damage": 1.0, "end_burst": 0.0, "end_damage": 0.0 },
+			"burst": 26.0, "burst_damage": 1.0, "end_burst": 0.0, "end_damage": 0.0, "touch_burst": 0.0 },
 		"skill": { "kind": "seal", "steps": 34, "fire": 18, "cooldown": 360, "damage": 0.6, "push": 0.0,
 			"aim_range": 200.0, "reach": 200.0, "count": 1, "shape": "circle", "radius": 36.0, "ahead": 80.0,
 			"length": 0.0, "width": 0.0, "duration": 240, "tick": 30 },
@@ -118,7 +120,7 @@ const FORMS := {
 		},
 		"archer": {
 			"main": { "set": { "count": 3, "spread": deg_to_rad(15.0) }, "mul": { "damage": 0.5 } },
-			"skill": { "set": { "count": 3 }, "mul": { "radius": 0.6, "damage": 0.55 } },
+			"skill": { "set": { "count": 3 }, "mul": { "radius": 0.6, "damage": 0.45 } },
 		},
 		"dosa": {
 			"main": { "set": { "count": 3, "spread": deg_to_rad(18.0) }, "mul": { "burst_damage": 0.5, "damage": 0.5 } },
@@ -132,11 +134,11 @@ const FORMS := {
 			"skill": { "set": { "pierce": true, "move": 18 } },
 		},
 		"archer": {
-			"main": { "set": { "pierce": true }, "mul": { "range": 1.5 } },
+			"main": { "set": { "pierce": true }, "mul": { "range": 1.25, "damage": 0.8 } }, # a cost (자는 동안 정한 것)
 			"skill": { "set": { "pierce": true, "thorns": 180, "thorn_damage": 0.3 }, "mul": { "radius": 0.8 } },
 		},
 		"dosa": {
-			"main": { "set": { "pierce": true, "burst": 0.0, "burst_damage": 0.0, "end_burst": 34.0, "end_damage": 1.0, "damage": 0.4 } },
+			"main": { "set": { "pierce": true, "burst": 0.0, "burst_damage": 0.0, "end_burst": 34.0, "end_damage": 1.0, "damage": 0.6, "touch_burst": 0.0 } }, # more on each it passes (자는 동안 정한 것: 0.4 -> 0.6)
 			"skill": { "set": { "pierce": true, "shape": "band", "length": 160.0, "width": 28.0 } },
 		},
 	},
@@ -199,7 +201,7 @@ const OPTIONS := {
 	"vital": { "name": "급소", "low": 0.08, "high": 0.15, "crit": 1.5 }, # crit chance, crits do crit times
 	"finish": { "name": "마무리", "low": 0.20, "high": 0.30, "below": 0.5 }, # damage + to enemies at or below half hp
 	"step": { "name": "발걸음", "low": 0.05, "high": 0.10 }, # his speed +
-	"vigor": { "name": "생기", "low": 1.0, "high": 2.0 }, # hp healed per kill
+	"vigor": { "name": "생기", "low": 8.0, "high": 4.0 }, # heals 1 every this many kills (하 8, 중 6, 상 4)
 }
 const GRADES := { "하": 0.0, "중": 0.5, "상": 1.0, "low": 0.0, "mid": 0.5, "high": 1.0 }
 
@@ -213,36 +215,163 @@ const ROLL := {
 	"steps": 26, "slide_from": 3, "slide_until": 16, "speed": 330.0, "invuln": 18, "cooldown": 90,
 }
 
-## The enemies. Each walks at speed toward him; within reach it raises its weapon. attack: 43 steps (8+14+2+6+5+8);
-## the blow lands at telegraph (0.4 s: docs/CONCEPT.md, the ground warning shows until then) on a circle smash_radius
-## around smash_ahead px in front of it, fixed when it raised it. Then it waits cooldown steps. A blow before the
-## warning shows staggers it for stagger steps and breaks its attack; once the warning shows the attack goes through
-## (docs/CONCEPT.md, 자는 동안 정한 것). At flee_at hp or less it runs at flee_speed for flee steps, then comes back.
-## Enemies keep apart px between feet: one closer is pushed off at apart_push px/s for each pixel too close.
-## hard: the share of damage that gets through (1 = all); pierce ignores it. element: for 상극 (BEATS).
-## The bulgasari is a test enemy for hardness (its drawing comes with 쇠부리터, stage 5; drawn as a grey dokkaebi).
+## The enemies (docs/CONCEPT.md, 요괴 15종). Each moves by move: "walk" up to him until reach px, "keep" (stays
+## about keep px off and throws), "float" (drifts at him). art and ways name its drawings (Painter): 4 ways from three
+## views, or 8 from five. armor: an elite or a boss, which never staggers and which ice only slows (자는 동안 정한 것).
+## hard: the share of damage that gets through (1 = all); pierce ignores it. element: for 상극 and the place's
+## affinity (PLACES). A blow before an attack's warning shows staggers a plain one for stagger steps and breaks it
+## off; once the warning shows the attack goes through. At flee_at hp or less a plain one runs at flee_speed for flee
+## steps. Enemies keep apart px between feet, pushed off at apart_push px/s for each pixel too close.
+## attacks: what it does, tried each time it is ready (a random one among those that fit, drawn from the world's
+## rng); each: do (how it hurts: "smash" a circle ahead, "burst" a circle round itself and it is gone, "throw" a coal
+## that lands where he stood, "ring" a ring round itself, "charge" a rush along a line, "pillars" circles round
+## itself, "summon" calls packs of 도깨비불), motion (its drawing), steps, telegraph (the steps the ground warning
+## shows before the blow: 0.4 s for the plain ones, longer for elites, at least 0.8 s for a boss; pre: steps a boss
+## holds still before its drawn wind-up, so its warning is long enough), within (it starts it only this near him) and
+## beyond (and no nearer: a charge needs room to be seen coming), cooldown (steps before the same attack again), below
+## (only at or below this share of its hp), damage
+## (to him), and the shape's numbers: ahead, radius, inner (share of radius a ring leaves empty), length, width,
+## count. A charge rushes move steps from telegraph on along its warning (its length in those steps) and leaves a
+## fire trail; trail and burn are steps a burning patch stays on the ground (hurting him while he stands in it).
 const ENEMIES := {
 	"dokkaebi": {
-		"hp": 3.0, "speed": 60.0, "radius": 11.0, "reach": 34.0, "hard": 1.0, "element": "",
-		"attack": 43, "telegraph": 24, "smash_ahead": 18.0, "smash_radius": 20.0, "damage": 1, "cooldown": 50,
-		"stagger": 15, "flee_at": 1.0, "flee": 240, "flee_speed": 78.0, "apart": 22.0, "apart_push": 4.0,
+		"name": "도깨비", "art": "dokkaebi", "ways": 4, "hp": 3.0, "speed": 60.0, "radius": 11.0, "hard": 1.0, "element": "",
+		"armor": false, "move": "walk", "reach": 34.0, "keep": 0.0, "cooldown": 50, "stagger": 15, "flee_at": 1.0,
+		"flee": 240, "flee_speed": 78.0, "apart": 22.0, "apart_push": 4.0,
+		"attacks": [{ "id": "smash", "do": "smash", "motion": "attack", "steps": 43, "telegraph": 24, "within": 34.0,
+			"cooldown": 0, "damage": 1, "ahead": 18.0, "radius": 20.0 }],
+	},
+	"bul": {
+		"name": "도깨비불", "art": "bul", "ways": 4, "hp": 1.0, "speed": 62.0, "radius": 7.0, "hard": 1.0, "element": "fire",
+		"armor": false, "move": "float", "reach": 20.0, "keep": 0.0, "cooldown": 0, "stagger": 8, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 14.0, "apart_push": 3.0,
+		"attacks": [{ "id": "burst", "do": "burst", "motion": "float", "steps": 24, "telegraph": 24, "within": 20.0,
+			"cooldown": 0, "damage": 1, "radius": 18.0, "burn": 30 }],
+	},
+	"sut": {
+		"name": "숯장이", "art": "sut", "ways": 4, "hp": 3.0, "speed": 50.0, "radius": 11.0, "hard": 1.0, "element": "fire",
+		"armor": false, "move": "keep", "reach": 0.0, "keep": 170.0, "cooldown": 180, "stagger": 15, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 22.0, "apart_push": 4.0,
+		"attacks": [{ "id": "throw", "do": "throw", "motion": "attack", "steps": 44, "telegraph": 24, "within": 240.0,
+			"cooldown": 0, "damage": 1, "radius": 18.0, "throw_at": 26, "flight": 36, "burn": 45 }],
+	},
+	"gama": {
+		"name": "가마 도깨비", "art": "gama", "ways": 8, "hp": 14.0, "speed": 42.0, "radius": 18.0, "hard": 1.0, "element": "fire",
+		"armor": true, "move": "walk", "reach": 60.0, "keep": 0.0, "cooldown": 90, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 34.0, "apart_push": 4.0,
+		"attacks": [
+			{ "id": "slam", "do": "ring", "motion": "slam", "steps": 75, "telegraph": 44, "within": 80.0, "cooldown": 210,
+				"damage": 1, "radius": 78.0, "inner": 0.5 },
+			{ "id": "charge", "do": "charge", "motion": "charge", "steps": 62, "telegraph": 36, "within": 220.0, "beyond": 110.0, "cooldown": 330,
+				"damage": 1, "length": 150.0, "width": 26.0, "move": 11, "trail": 60 },
+		],
+	},
+	"hwama": {
+		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 22.0, "hard": 1.0, "element": "fire",
+		"armor": true, "move": "walk", "reach": 90.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
+		"attacks": [
+			{ "id": "summon", "do": "summon", "motion": "summon", "steps": 64, "telegraph": 48, "pre": 8, "within": 2000.0,
+				"cooldown": 600, "below": 0.5, "damage": 0, "count": 2 },
+			{ "id": "charge", "do": "charge", "motion": "charge", "steps": 77, "telegraph": 48, "pre": 18, "within": 320.0, "beyond": 120.0,
+				"cooldown": 200, "damage": 1, "length": 240.0, "width": 40.0, "move": 17, "trail": 180 },
+			{ "id": "pillars", "do": "pillars", "motion": "pillars", "steps": 76, "telegraph": 48, "pre": 12, "within": 150.0,
+				"cooldown": 220, "damage": 1, "count": 8, "ahead": 95.0, "radius": 18.0, "burn": 30 },
+		],
 	},
 	"bulgasari": {
-		"hp": 6.0, "speed": 35.0, "radius": 13.0, "reach": 36.0, "hard": 0.5, "element": "metal",
-		"attack": 43, "telegraph": 24, "smash_ahead": 20.0, "smash_radius": 22.0, "damage": 1, "cooldown": 70,
-		"stagger": 10, "flee_at": 0.0, "flee": 0, "flee_speed": 0.0, "apart": 26.0, "apart_push": 4.0,
+		"name": "불가사리", "art": "dokkaebi", "ways": 4, "hp": 6.0, "speed": 35.0, "radius": 13.0, "hard": 0.5, "element": "metal",
+		"armor": false, "move": "walk", "reach": 36.0, "keep": 0.0, "cooldown": 70, "stagger": 10, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 26.0, "apart_push": 4.0,
+		"attacks": [{ "id": "smash", "do": "smash", "motion": "attack", "steps": 43, "telegraph": 24, "within": 36.0,
+			"cooldown": 0, "damage": 1, "ahead": 20.0, "radius": 22.0 }],
 	},
 }
 const DOKKAEBI := ENEMIES.dokkaebi
+## What ice does to an elite or a boss instead of freezing it (자는 동안 정한 것): it slows it this much for as long.
+const ARMOR_ICE_SLOW := 0.6
 
-## One segment's wave (docs/CONCEPT.md, 원정의 구조: 1.5 to 2 minutes). Dokkaebi come from the field's edges at
-## times drawn from the seed: the first at first s, then gaps from gap_start s shrinking to gap_end s by the end,
-## each stretched or shortened by up to jitter of itself. No more than alive_most are on the field: a due one waits.
-## None come after length s; the segment is over ("clear") once those that came are all down.
-const WAVE := {
-	"length": 105.0, "first": 1.5, "gap_start": 4.5, "gap_end": 1.8, "jitter": 0.3, "alive_most": 7, "edge": 12.0,
+## The places (docs/CONCEPT.md, 장소 3). 숯가마골 is the one built so far. strong: the element its enemies resist (damage from
+## a skill of that spirit x resist); weak: the one they suffer (x suffer). colour: its elite marker's ring.
+const PLACES := {
+	"sutgamagol": { "name": "숯가마골", "strong": "fire", "weak": "water", "resist": 0.75, "suffer": 1.25,
+		"colour": Color("#ff8a3a") },
 }
+
+## One expedition (docs/CONCEPT.md, 원정의 구조): 5 segments, the last with the boss. Each segment's wave: enemies
+## come from the field's edges at times drawn from the seed, the first at WAVE.first s, then gaps from gap[0] s
+## shrinking to gap[1] s by length s, each stretched or shortened by up to WAVE.jitter of itself; mix: how often each
+## kind comes (a 도깨비불 comes as a pack of WAVE.pack); no more than alive at once. hp: what the enemies' hp is
+## multiplied by. The elite comes at WAVE.elite_at of the wave. The last segment's boss comes when its wave is done.
+## depth: the ground's palette (art-3.md: segments 1-3, 4, 5). A segment is over once its wave has come and is all
+## down; the expedition, once the boss is.
+const PLACE := "sutgamagol"
+const SEGMENTS := [
+	{ "depth": 0, "length": 90.0, "gap": [4.6, 2.8], "alive": 5, "hp": 1.0, "mix": { "dokkaebi": 1.0 }, "elite": "gama", "boss": "" },
+	{ "depth": 0, "length": 90.0, "gap": [4.4, 2.7], "alive": 5, "hp": 1.1, "mix": { "dokkaebi": 0.7, "bul": 0.3 }, "elite": "gama", "boss": "" },
+	{ "depth": 0, "length": 95.0, "gap": [4.4, 2.8], "alive": 6, "hp": 1.2, "mix": { "dokkaebi": 0.6, "bul": 0.25, "sut": 0.15 }, "elite": "gama", "boss": "" },
+	{ "depth": 1, "length": 95.0, "gap": [4.2, 2.6], "alive": 6, "hp": 1.3, "mix": { "dokkaebi": 0.5, "bul": 0.3, "sut": 0.2 }, "elite": "gama", "boss": "" },
+	{ "depth": 2, "length": 70.0, "gap": [3.9, 2.4], "alive": 6, "hp": 1.4, "mix": { "dokkaebi": 0.45, "bul": 0.3, "sut": 0.25 }, "elite": "gama", "boss": "hwama" },
+]
+const WAVE := { "first": 1.5, "jitter": 0.3, "edge": 12.0, "pack": 3, "elite_at": 0.5, "pack_spread": 18.0 }
 
 ## Hit-stop: the world stands still for this many steps when a blow lands (hit), when it kills (kill) and when he is
 ## hit (hurt). Presses during it are kept for the step after. Damage over time (burn, seals, thorns) does not stop it.
 const FREEZE := { "hit": 3, "kill": 4, "hurt": 5 }
+
+## The cards (docs/CONCEPT.md, 강화 카드 37장): offer cards to choose from, on killing the segment's elite and at its
+## end. slots: how many cards each side holds (main: his; support: the support character's, closed until stage 5:
+## support_open); a combined card takes none. A card taken again goes up a level, to max_level. rerolls: offers drawn
+## again in an expedition. rare_weight, combo_weight: how likely such a card is drawn against 1.
+const PICKS := { "offer": 3, "slots": { "main": 6, "support": 3 }, "max_level": 3, "rerolls": 2,
+	"rare_weight": 0.5, "combo_weight": 5.0, "support_open": false }
+## Each card: kind ("stat", "rule", "build", "support", "combo"; its frame colour in the art), side (whose slots),
+## text (its levels: one line each; a card with one line has one level), values (its number at each level), rare,
+## locked (★: opened by the innkeeper, stage 4; never offered until then), only (a build card: offered only when the
+## build has that character, form or spirit), needs (a combined card: offered only while both are held). The other
+## keys are the card's own numbers. The ★ cards' and the support cards' effects come with what opens them.
+const CARDS := {
+	"edge": { "name": "날 세우기", "kind": "stat", "side": "main", "values": [0.15, 0.25, 0.35], "text": ["주 공격 피해 +15%", "주 공격 피해 +25%", "주 공격 피해 +35%"] },
+	"breath": { "name": "숨 고르기", "kind": "stat", "side": "main", "values": [0.15, 0.25, 0.35], "text": ["보조 기술 대기시간 -15%", "보조 기술 대기시간 -25%", "보조 기술 대기시간 -35%"] },
+	"quick_hand": { "name": "빠른 손", "kind": "stat", "side": "main", "values": [0.12, 0.21, 0.30], "text": ["공격 속도 +12%", "공격 속도 +21%", "공격 속도 +30%"] },
+	"wide": { "name": "넓은 품", "kind": "stat", "side": "main", "values": [0.15, 0.25, 0.35], "text": ["범위 +15%", "범위 +25%", "범위 +35%"] },
+	"light_foot": { "name": "가벼운 발", "kind": "stat", "side": "main", "values": [0.08, 0.14, 0.20], "text": ["이동속도 +8%", "이동속도 +14%", "이동속도 +20%"] },
+	"sturdy": { "name": "단단한 몸", "kind": "stat", "side": "main", "values": [0.20, 0.35, 0.50], "text": ["최대 체력 +20%", "최대 체력 +35%", "최대 체력 +50%"] },
+	"roll_master": { "name": "구르기 달인", "kind": "stat", "side": "main", "values": [0.25, 0.37, 0.50], "text": ["회피 대기시간 -25%", "회피 대기시간 -37%", "회피 대기시간 -50%"] },
+	"herb_pouch": { "name": "약재 주머니", "kind": "stat", "side": "main", "values": [0.30, 0.45, 0.60], "text": ["구간이 끝나면 체력 30% 회복", "구간이 끝나면 체력 45% 회복", "구간이 끝나면 체력 60% 회복"] },
+	"grudge_burst": { "name": "터지는 원한", "kind": "rule", "side": "main", "rare": true, "values": [1.0], "radius": 32.0, "text": ["처치한 적이 작게 터진다"] },
+	"rolled_ground": { "name": "구른 자리", "kind": "rule", "side": "main", "rare": true, "values": [0.3], "radius": 26.0, "duration": 120, "tick": 20, "text": ["구른 자리에 잠깐 장판, 주 공격의 정령을 따른다"] },
+	"double_roll": { "name": "두 번 구르기", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [2], "text": ["회피를 2번 연속으로 쓸 수 있다"] },
+	"first_strike": { "name": "첫 일격", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [0.5], "text": ["다치지 않은 적에게 피해 +50%"] },
+	"overflow": { "name": "넘치는 기운", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [0.4], "text": ["보조 기술 뒤 주 공격 3번 피해 +40%"] },
+	"cornered": { "name": "궁지", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [0.3], "text": ["체력 30% 이하일 때 공격 속도 +30%"] },
+	"charm_shield": { "name": "부적 방패", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [4.0], "text": ["4초마다 받는 피해를 한 번 막는다"] },
+	"counter_element": { "name": "상극 꿰뚫기", "kind": "rule", "side": "main", "rare": true, "locked": true, "values": [0.3], "text": ["약점 속성인 적에게 피해 +30%"] },
+	"riposte": { "name": "되받아치기", "kind": "build", "side": "main", "only": { "character": "swordsman" }, "values": [2.0], "within": 60, "text": ["회피 직후 베기 피해 2배"] },
+	"iai_chain": { "name": "발도 연계", "kind": "build", "side": "main", "only": { "character": "swordsman" }, "values": [1.0], "reach": 52.0, "text": ["돌진이 끝나면 넓은 베기가 한 번 공짜로"] },
+	"one_more": { "name": "한 발 더", "kind": "build", "side": "main", "only": { "character": "archer" }, "values": [1.0], "range": 110.0, "text": ["편전이 맞으면 옆 적에게 1발이 더 튄다"] },
+	"range": { "name": "거리 재기", "kind": "build", "side": "main", "only": { "character": "archer" }, "values": [0.4], "near": 60.0, "far": 260.0, "text": ["멀리 있는 적일수록 피해가 크다(최대 +40%)"] },
+	"charm_stack": { "name": "부적 겹치기", "kind": "build", "side": "main", "only": { "character": "dosa" }, "values": [0.5], "text": ["부적진 위에서 터진 부적은 피해 +50%"] },
+	"charm_store": { "name": "부적 비축", "kind": "build", "side": "main", "only": { "character": "dosa" }, "values": [2], "text": ["부적진을 2번까지 모아 둔다"] },
+	"wider": { "name": "더 넓게", "kind": "build", "side": "main", "only": { "form": "wide" }, "values": [0.2], "text": ["범위가 더 넓어지고 속도 손해는 절반"] },
+	"fork": { "name": "갈래 +1", "kind": "build", "side": "main", "only": { "form": "multi" }, "values": [1], "text": ["갈래가 하나 더"] },
+	"pierce_burst": { "name": "끝에서 터짐", "kind": "build", "side": "main", "only": { "form": "pierce" }, "values": [1.0], "radius": 30.0, "text": ["마지막으로 뚫은 적에게서 폭발"] },
+	"fifth_blow": { "name": "다섯 번째 강타", "kind": "build", "side": "main", "only": { "form": "fast" }, "values": [3.0], "every": 5, "text": ["5번째 공격마다 피해 3배"] },
+	"fire": { "name": "화", "kind": "build", "side": "main", "only": { "spirit": "fire" }, "values": [1.5], "stacks": 3, "radius": 30.0, "text": ["화상이 3번 겹치면 폭발"] },
+	"water": { "name": "수", "kind": "build", "side": "main", "only": { "spirit": "water" }, "values": [2.0], "text": ["얼어붙은 적을 치면 깨지며 피해 2배"] },
+	"wood": { "name": "목", "kind": "build", "side": "main", "only": { "spirit": "wood" }, "values": [0.6], "speed": 90.0, "text": ["밀려난 적이 벽이나 다른 적에 부딪히면 피해"] },
+	"metal": { "name": "금", "kind": "build", "side": "main", "only": { "spirit": "metal" }, "values": [1.0], "text": ["연쇄가 튈 때 피해가 줄지 않는다"] },
+	"in_step": { "name": "손발 맞추기", "kind": "support", "side": "support", "values": [0.2], "text": ["보조 캐릭터의 공격 속도 +20%"] },
+	"copycat": { "name": "따라 하기", "kind": "support", "side": "support", "values": [1], "text": ["보조 기술을 쓰면 보조 캐릭터도 한 번 공격"] },
+	"steady_friend": { "name": "든든한 동료", "kind": "support", "side": "support", "values": [7.0], "text": ["보조 캐릭터가 7초 뒤에 일어난다"] },
+	"flurry": { "name": "연격", "kind": "combo", "side": "main", "needs": ["edge", "quick_hand"], "values": [3], "text": ["주 공격 3번마다 한 번 더 나간다"] },
+	"flower_path": { "name": "꽃길", "kind": "combo", "side": "main", "needs": ["rolled_ground", "double_roll"], "values": [1], "text": ["구르며 지나간 길 전체가 장판"] },
+	"diamond_guard": { "name": "금강", "kind": "combo", "side": "main", "needs": ["sturdy", "charm_shield"], "values": [1], "text": ["피해를 막을 때 주변 적을 밀어낸다"] },
+	"second_wind": { "name": "기사회생", "kind": "combo", "side": "main", "needs": ["cornered", "herb_pouch"], "values": [1], "text": ["원정마다 한 번, 쓰러질 피해를 체력 1로 버틴다"] },
+}
+## What fills an offer when too few cards can come (era-game's fillers): each acts once, now, and takes no slot.
+const FILLERS := {
+	"rest": { "name": "숨 돌리기", "text": "체력 1 회복", "heal": 1 },
+	"whetstone": { "name": "숫돌", "text": "주 공격 피해 +5%", "damage": 0.05 },
+	"sandals": { "name": "짚신", "text": "이동속도 +3%", "speed": 0.03 },
+}

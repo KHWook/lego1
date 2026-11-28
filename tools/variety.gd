@@ -20,8 +20,9 @@ const Balance := preload("res://tools/balance.gd")
 const MAIN_SECONDS := 10
 const SKILL_SECONDS := 24
 const BOT_SEEDS := 3
-const DOMINANT := 1.5
-const UNUSED := 0.67
+static var held_last := 0.0 # enemy-seconds held a second in the last crowd measured (World.held)
+const DOMINANT := 1.2 # the target band is 0.8-1.2 (자는 동안 정한 것)
+const UNUSED := 0.8
 const SCENARIOS := ["single", "crowd", "spread", "line", "hard"]
 const NEAR := 30.0 # where a melee skill's user stands from its target
 const CROWD_RING := 26.0
@@ -81,6 +82,8 @@ static func dps(build: Dictionary, slot: int, scenario: String) -> float:
 			w.player.pos = at
 			w.player.face = Vector2.RIGHT
 		w.step(f)
+	if scenario == "crowd":
+		held_last = w.held / seconds
 	return w.dealt / seconds
 
 
@@ -93,7 +96,7 @@ static func _cell_build(character: String, slot: int, gear: String) -> Dictionar
 static func run() -> String:
 	var lines := []
 	for slot in [0, 1]:
-		lines.append("variety: %s slot. Damage a second: one target / crowd of 7 / spread 3 / line of 5 / hard; the bot's clears of %d seeds; score: against the same character with nothing in the slot (기본 = 1.00)" % ["main attack" if slot == 0 else "skill", BOT_SEEDS])
+		lines.append("variety: %s slot. Damage a second: one target / crowd of 7 / spread 3 / line of 5 / hard; held: crowd-enemy-seconds held a second; bot: the segment it reaches without cards (6 = won), mean of %d seeds; score: against the same character with nothing in the slot (기본 = 1.00), in the target band 0.8-1.2" % ["main attack" if slot == 0 else "skill", BOT_SEEDS])
 		var flagged := []
 		for c in Config.CHARACTERS:
 			var base := {}
@@ -102,15 +105,14 @@ static func run() -> String:
 				var row := {}
 				for sc in SCENARIOS:
 					row[sc] = dps(b, slot, sc)
+					if sc == "crowd":
+						row["held"] = held_last
 				if gear == "":
 					base = row
-				var cleared := 0
-				var hp := 0
+				var reached := 0.0
 				for seed_value in range(1, BOT_SEEDS + 1):
-					var r := Balance.play(seed_value, b)
-					if r.phase == "clear":
-						cleared += 1
-						hp += r.hp
+					var r := Balance.play(seed_value, b, false)
+					reached += (r.segment + (1 if r.phase == "won" else 0)) / float(BOT_SEEDS)
 				var score := 1.0
 				var best := ""
 				var best_ratio := 0.0
@@ -132,8 +134,8 @@ static func run() -> String:
 					flag = "  <- 안 쓰임"
 					flagged.append("%s %s" % [Config.CHARACTERS[c].name, form])
 				var vals := " / ".join(SCENARIOS.map(func(sc): return "%5.2f" % row[sc]))
-				lines.append("  %s %-6s %-5s %s  bot %d/%d (hp %.1f)  score %.2f%s%s" % [Config.CHARACTERS[c].name, gear_name,
-					form, vals, cleared, BOT_SEEDS, float(hp) / maxi(1, cleared), score,
+				lines.append("  %s %-6s %-5s %s  held %4.2f  bot %.1f  score %.2f%s%s" % [Config.CHARACTERS[c].name, gear_name,
+					form, vals, row.held, reached, score,
 					("  best at %s x%.2f" % [best, best_ratio]) if gear != "" else "", flag])
 		lines.append("variety: %s slot: %s" % ["main" if slot == 0 else "skill",
 			("flagged " + ", ".join(flagged)) if not flagged.is_empty() else "no cell outclasses its character's others or falls far behind"])
@@ -144,9 +146,10 @@ static func run() -> String:
 ## The four spirits at level 1 and 2 on each character's main attack with 방울 (fast stacks effects best), on the crowd
 ## (the metal chain needs a neighbour).
 static func _spirits() -> String:
-	var out := ["variety: spirits on the main attack with 방울, damage a second on the crowd of 7 (none / level 1 / level 2)"]
+	var out := ["variety: spirits on the main attack with 방울, damage a second on the crowd of 7, level 1 / level 2 (held: crowd-enemy-seconds held a second)"]
 	for c in Config.CHARACTERS:
 		var none := dps(_cell_build(c, 0, "bell"), 0, "crowd")
+		var none_held: float = held_last
 		var cells := []
 		for sp in Config.SPIRITS:
 			var vals := []
@@ -155,6 +158,7 @@ static func _spirits() -> String:
 				b.slots[0].spirit = sp
 				b.slots[0].level = lv
 				vals.append(dps(b, 0, "crowd"))
-			cells.append("%s %.2f/%.2f" % [Config.SPIRITS[sp].name, vals[0], vals[1]])
-		out.append("  %s: none %.2f; %s" % [Config.CHARACTERS[c].name, none, "; ".join(cells)])
+				vals.append(held_last)
+			cells.append("%s %.2f/%.2f (held %.2f/%.2f)" % [Config.SPIRITS[sp].name, vals[0], vals[2], vals[1], vals[3]])
+		out.append("  %s: none %.2f (held %.2f); %s" % [Config.CHARACTERS[c].name, none, none_held, "; ".join(cells)])
 	return "\n".join(out)

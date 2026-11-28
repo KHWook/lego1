@@ -20,22 +20,32 @@ const RANGED := 80.0 # a main attack reaching farther than this is ranged
 const KEEP_OFF := 60.0 # a ranged one backs off from an enemy closer than this
 const RUSH_FROM := 0.6 # it rushes at an enemy between this share of the rush's length and all of it
 const SKILL_NEAR := 0.8 # it rains or seals on an enemy within this share of the skill's reach
+const PROBE := 18.0 # how far ahead it looks before stepping toward a foe
+const TRIES := 16 # ways round it tries when the straight way out is blocked
+const ROLL_FROM := 36.0 # it rolls out of a danger this deep or deeper (px it must go; shallower, it walks out)
+## The cards it takes first, in this order (a combined one before all; build cards after these; fillers last).
+const PREFER := ["herb_pouch", "sturdy", "flurry", "edge", "quick_hand", "fire", "metal", "fifth_blow", "fork",
+	"wider", "pierce_burst", "riposte", "iai_chain", "one_more", "range", "charm_stack", "charm_store", "water", "wood",
+	"wide", "breath", "light_foot", "roll_master", "grudge_burst", "rolled_ground", "rest", "whetstone", "sandals"]
 const HOME := Vector2(480.0, 300.0)
 const HOME_NEAR := 40.0
 
 
 func frame(w) -> InputFrame:
 	var f := InputFrame.new()
+	if w.phase == "pick":
+		f.pressed["pick_%d" % (choose(w) + 1)] = true
+		return f
 	if w.phase != "fight":
 		return f
 	var p = w.player
 	var main: Dictionary = p.skills[0]
 	var sk: Dictionary = p.skills[1]
-	var threat = _threat(w, p)
-	if threat != null:
-		var away: Vector2 = p.pos - threat
-		_steer(f, away if away != Vector2.ZERO else Vector2.RIGHT)
-		if p.roll_cool == 0:
+	var away = _escape(w, p)
+	if away != null:
+		_steer(f, away)
+		var rooted: bool = p.action == "attack" and p.act_t <= main.lock
+		if p.roll_cool == 0 and (rooted or away.length() > ROLL_FROM):
 			f.pressed["dodge"] = true
 		return f
 	var near: Array = w.enemies.filter(func(e): return e.pos.distance_to(p.pos) <= CROWD_NEAR)
@@ -53,7 +63,7 @@ func frame(w) -> InputFrame:
 		return f
 	var to: Vector2 = foe.pos - p.pos
 	var d := to.length()
-	if p.skill_cool == 0 and p.action == "" and _skill_now(sk, d):
+	if p.charges > 0 and p.action == "" and _skill_now(sk, d) and (sk.kind != "rush" or _clear_path(w, p, to.normalized(), Skill.reach_of(sk))):
 		_steer(f, to)
 		f.pressed["skill"] = true
 		return f
@@ -70,7 +80,7 @@ func frame(w) -> InputFrame:
 		else:
 			f.held["attack"] = true
 		return f
-	if p.action != "attack" or p.act_t > main.lock:
+	if (p.action != "attack" or p.act_t > main.lock) and not _unsafe(w, p, p.pos + to.normalized() * PROBE):
 		_steer(f, to)
 	return f
 
@@ -82,13 +92,94 @@ func _skill_now(sk: Dictionary, d: float) -> bool:
 	return d <= sk.reach * SKILL_NEAR
 
 
-## The middle of a warning it stands in, or null.
-func _threat(w, p):
-	for e in w.enemies:
-		if e.state == "attack" and e.t < e.T.telegraph and e.frozen == 0:
-			if p.pos.distance_to(e.mark) <= e.T.smash_radius + p.P.radius + CLEAR_OF:
-				return e.mark
+## Which way to step out of danger, or null: out of an enemy's warning (a circle or a ring away from its middle, a
+## line sideways), a coal's landing mark or a burning patch it stands in, with CLEAR_OF to spare. The length is how
+## far it must go to be out (it rolls when that is far).
+func _escape(w, p, spare := CLEAR_OF):
+	var way = _way_out(w, p, spare)
+	if way == null:
+		return null
+	# the way out may run into the field's edge or another danger: of the ways round, the nearest to it that does not
+	var best: Vector2 = way
+	var best_turn := INF
+	for i in TRIES:
+		var dir: Vector2 = way.rotated(TAU * i / TRIES)
+		var to: Vector2 = p.pos + dir.normalized() * (dir.length() + 4.0)
+		if not Config.FIELD.grow(-4.0).has_point(to) or _unsafe(w, p, to):
+			continue
+		var turn: float = absf(angle_difference(0.0, TAU * i / TRIES))
+		if turn < best_turn:
+			best_turn = turn
+			best = dir
+	return best
+
+
+## The way straight out of the danger it stands in (see _escape), or null.
+func _way_out(w, p, spare: float):
+	var shapes := _dangers(w)
+	var reach: float = p.P.radius + spare
+	for z in shapes:
+		if not w.in_shape(z, p.pos, reach):
+			continue
+		var out: Vector2 = p.pos - z.pos
+		var away: Vector2 = out.normalized() if out != Vector2.ZERO else Vector2.RIGHT
+		match z.shape:
+			"line":
+				var side: Vector2 = z.dir.orthogonal()
+				var across: float = side.dot(out)
+				if across < 0.0:
+					side = -side
+				return side * (z.width / 2.0 + reach - absf(across))
+			"ring":
+				var hole: float = z.radius * z.inner
+				if out.length() < hole - p.P.radius - 2.0: # in the hole in its middle: stay
+					continue
+				if out.length() < (hole + z.radius) / 2.0: # nearer the hole than the outside: into it
+					return -away * (out.length() - hole + p.P.radius + 2.0)
+				return away * (z.radius + reach - out.length())
+		return away * (z.get("radius", 20.0) + reach - out.length())
 	return null
+
+
+## The shapes it keeps out of: the enemies' warnings (a charge's also while it rushes), the coals' marks, the burning
+## patches.
+func _dangers(w) -> Array:
+	var shapes := []
+	for e in w.enemies:
+		if e.warning() or (e.state == "attack" and e.attack.do == "charge" and e.t <= e.attack.telegraph + e.attack.move):
+			shapes.append_array(e.warns)
+	for c in w.coals:
+		shapes.append(c.warn)
+	shapes.append_array(w.hazards)
+	return shapes
+
+
+## Whether a step to at would put it into a warning, a coal's mark or a burning patch.
+func _unsafe(w, p, at: Vector2) -> bool:
+	var shapes := _dangers(w)
+	return shapes.any(func(z): return w.in_shape(z, at, p.P.radius + CLEAR_OF))
+
+
+## Whether a rush along dir for length px would cross no danger.
+func _clear_path(w, p, dir: Vector2, length: float) -> bool:
+	var n: int = maxi(1, int(length / PROBE))
+	for i in range(1, n + 1):
+		if _unsafe(w, p, p.pos + dir * length * i / n):
+			return false
+	return true
+
+
+## Which card of the offer it takes (from 0): the first by PREFER that is there, else the first one.
+func choose(w) -> int:
+	for id in PREFER:
+		var i: int = w.offer.find(id)
+		if i >= 0 and (id != "rest" or w.player.hp < w.player.max_hp):
+			return i
+	for i in w.offer.size():
+		var row: Dictionary = Config.CARDS.get(w.offer[i], {})
+		if row.get("kind", "") == "build":
+			return i
+	return 0
 
 
 func _nearest(from: Vector2, list: Array):

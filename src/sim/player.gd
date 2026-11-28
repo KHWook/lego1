@@ -8,6 +8,8 @@ extends RefCounted
 const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
 
+const FLURRY_AFTER := 8 # steps after a cut (or a shot) that 연격's second one comes
+
 var P: Dictionary # its numbers (Config.PLAYER)
 var character := "swordsman"
 var skills: Array = [] # [main attack, skill]: Skill.assemble results
@@ -27,16 +29,54 @@ var walk_steps := 0 # steps spent walking: the painter steps its feet by it
 var knock := Vector2.ZERO # where a hit pushes him, px/s, while hurt
 var haste := 0.0 # how much quicker he walks while haste_left lasts (the wood spirit)
 var haste_left := 0
-var speed_bonus := 0.0 # from the gear option 발걸음, both slots added
+var speed_bonus := 0.0 # from the gear option 발걸음 (both slots), the card 가벼운 발 and the filler 짚신
+var build: Dictionary
+var cards := {} # the cards he holds (World.cards), id -> level
+var max_hp: int
+var roll_every: int = Config.ROLL.cooldown # the roll's cooldown, shortened by 구르기 달인
+var charges := 1 # skill uses held (부적 비축 holds two)
+var charges_most := 1
+var riposte_left := 0 # steps the card 되받아치기 doubles his slash after a roll
+var attacks_made := 0 # main attacks started, for 다섯 번째 강타 and 연격
+var mighty := 1.0 # what this attack's blows are multiplied by (다섯 번째 강타)
+var last_struck = null # the last enemy his skill cut (끝에서 터짐)
 
 
-func _init(build: Dictionary, stats: Dictionary = Config.PLAYER) -> void:
+func _init(build_: Dictionary, stats: Dictionary = Config.PLAYER) -> void:
 	P = stats
 	pos = P.start
-	hp = P.hp
+	build = build_
 	character = build.character
-	skills = [Skill.assemble(character, "main", build.slots[0]), Skill.assemble(character, "skill", build.slots[1])]
-	speed_bonus = skills[0].step + skills[1].step
+	max_hp = P.hp
+	hp = P.hp
+	refit({}, {})
+
+
+## Puts his skills together again with the cards he holds and the fillers he took (Skill.assemble), and what
+## the cards change on him: speed, the roll, hp (the hp a bigger body gains comes with it), skill charges.
+func refit(cards_: Dictionary, filled: Dictionary) -> void:
+	cards = cards_
+	skills = [Skill.assemble(character, "main", build.slots[0], Config.RESONANCES, cards, filled),
+		Skill.assemble(character, "skill", build.slots[1], Config.RESONANCES, cards, filled)]
+	speed_bonus = skills[0].step + skills[1].step + _value("light_foot") + Config.FILLERS.sandals.speed * filled.get("sandals", 0)
+	roll_every = roundi(Config.ROLL.cooldown * (1.0 - _value("roll_master")))
+	var most: int = roundi(P.hp * (1.0 + _value("sturdy")))
+	hp += maxi(0, most - max_hp)
+	max_hp = most
+	charges_most = int(_value("charm_store")) if cards.has("charm_store") else 1
+	charges = mini(charges, charges_most)
+
+
+func _value(id: String) -> float:
+	var lv: int = cards.get(id, 0)
+	return Config.CARDS[id].values[lv - 1] if lv > 0 else 0.0
+
+
+## What his attack's blows are multiplied by now: 다섯 번째 강타 on every fifth, 되받아치기 just after a roll.
+func blow_mult(s: Dictionary) -> float:
+	if s.which != "main":
+		return 1.0
+	return mighty * (_value("riposte") if riposte_left > 0 and cards.has("riposte") else 1.0)
 
 
 func dead() -> bool:
@@ -63,7 +103,13 @@ func open() -> bool:
 
 func step(world, inp) -> void:
 	invuln = maxi(0, invuln - 1)
-	skill_cool = maxi(0, skill_cool - 1)
+	if charges < charges_most:
+		skill_cool = maxi(0, skill_cool - 1)
+		if skill_cool == 0:
+			charges += 1
+			if charges < charges_most:
+				skill_cool = skills[1].cooldown
+	riposte_left = maxi(0, riposte_left - 1)
 	roll_cool = maxi(0, roll_cool - 1)
 	haste_left = maxi(0, haste_left - 1)
 	if action == "dead":
@@ -84,18 +130,27 @@ func step(world, inp) -> void:
 		_start("roll")
 		aim = dir if dir != Vector2.ZERO else face
 		face = aim
-		roll_cool = Config.ROLL.cooldown
+		roll_cool = roll_every
 		world.tell("roll", { "pos": pos, "dir": aim })
-	elif inp.is_pressed("skill") and skill_cool == 0 and (action == "" or action == "attack" and act_t >= main.lock):
+		if cards.has("riposte"):
+			riposte_left = Config.CARDS.riposte.within
+		if cards.has("rolled_ground"):
+			world.rolled(self)
+	elif inp.is_pressed("skill") and charges > 0 and (action == "" or action == "attack" and act_t >= main.lock):
 		_start("skill")
 		aim = world.aim(pos, dir if dir != Vector2.ZERO else face, sk.aim_range)
 		face = aim
-		skill_cool = sk.cooldown
+		if charges == charges_most:
+			skill_cool = sk.cooldown
+		charges -= 1
 	elif (inp.is_held("attack") or inp.is_pressed("attack")) and (action == "" or action == "attack" and act_t >= main.ready):
 		_start("attack")
 		aim = world.aim(pos, dir if dir != Vector2.ZERO else face, main.aim_range)
 		face = aim
 		world.tell("swing", { "pos": pos, "dir": aim })
+		attacks_made += 1
+		var every: int = Config.CARDS.fifth_blow.every
+		mighty = _value("fifth_blow") if cards.has("fifth_blow") and attacks_made % every == 0 else 1.0
 	match action:
 		"roll":
 			act_t += 1
@@ -129,6 +184,10 @@ func _use(world, s: Dictionary, dir: Vector2) -> void:
 				var sw: Dictionary = s.sweeps[i]
 				if act_t > sw.from and act_t <= sw.until:
 					world.sweep(self, s, i)
+				if _flurry(s) and act_t > sw.from + FLURRY_AFTER and act_t <= sw.until + FLURRY_AFTER:
+					world.sweep(self, s, i, "again%d" % i) # 연격: the sweep comes again
+				if act_t == sw.until and s.pierce:
+					world.pierce_end(self, s, last_struck)
 		"rush":
 			var ph: Array = Skill.rush_phase(s, act_t)
 			if ph[0] == "move":
@@ -141,10 +200,15 @@ func _use(world, s: Dictionary, dir: Vector2) -> void:
 				aim = dir # between dashes he may turn
 				face = aim
 			var last_end: int = s.windup + s.dashes * s.move + (s.dashes - 1) * s.gap
-			if act_t == last_end + 1 and s.burst > 0.0:
-				world.burst(pos, s.burst, s.burst_damage, s, "rush")
+			if act_t == last_end + 1:
+				if s.burst > 0.0:
+					world.burst(pos, s.burst, s.burst_damage, s, "rush")
+				if cards.has("iai_chain"):
+					world.free_cut(self)
+				if s.pierce:
+					world.pierce_end(self, s, last_struck)
 		"shot":
-			if act_t == s.fire:
+			if act_t == s.fire or (_flurry(s) and act_t == s.fire + FLURRY_AFTER):
 				world.fire(self, s)
 		"rain":
 			if act_t == s.fire:
@@ -152,6 +216,11 @@ func _use(world, s: Dictionary, dir: Vector2) -> void:
 		"seal":
 			if act_t == s.fire:
 				world.seal(self, s)
+
+
+## Whether this main attack is the one 연격 doubles: every third, with the card held.
+func _flurry(s: Dictionary) -> bool:
+	return s.which == "main" and cards.has("flurry") and attacks_made % int(Config.CARDS.flurry.values[0]) == 0
 
 
 func _start(what: String) -> void:
@@ -180,7 +249,7 @@ func hurt(from_pos: Vector2) -> bool:
 
 func heal(amount: int) -> void:
 	if not dead():
-		hp = mini(P.hp, hp + amount)
+		hp = mini(max_hp, hp + amount)
 
 
 ## The way an InputFrame steers: a pushed stick at full speed whichever way it points, else the direction keys (two

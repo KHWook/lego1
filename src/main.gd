@@ -24,6 +24,7 @@ const KEYS := {
 	KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right",
 	KEY_UP: "up", KEY_W: "up", KEY_DOWN: "down", KEY_S: "down",
 	KEY_J: "attack", KEY_K: "skill", KEY_SPACE: "dodge",
+	KEY_1: "pick_1", KEY_2: "pick_2", KEY_3: "pick_3", KEY_R: "reroll",
 }
 const PAUSE_KEYS := [KEY_ESCAPE]
 ## The pad by position (Godot names the buttons as on an Xbox pad: A at the bottom, X at the left, Y at the top).
@@ -58,6 +59,14 @@ var effects
 var hud
 var ended := 0 # steps since the segment ended
 var build: Dictionary # --build=...: the character and what is in his two slots (src/sim/build.gd)
+## Dev flags for looking at the late expedition; the replay and the tools never pass through here. --segment=N starts
+## at segment N; --fast=K steps the demo bot's world K times a frame; --shot=path saves the screen to path once the
+## world has run --shot-at=S steps (or at the first offer: --shot-at=offer; while an elite or the boss warns: elite,
+## boss) and quits.
+var start_segment := 0
+var fast := 1
+var shot := ""
+var shot_at := ""
 
 
 func _ready() -> void:
@@ -80,7 +89,18 @@ func _ready() -> void:
 			if read.error != "":
 				push_warning("--build: %s; playing the plain swordsman" % read.error)
 			build = read.build
+	for a in args:
+		if a.begins_with("--segment="):
+			start_segment = clampi(int(a.substr(10)) - 1, 0, Config.SEGMENTS.size() - 1)
+		if a.begins_with("--fast="):
+			fast = maxi(1, int(a.substr(7)))
+		if a.begins_with("--shot="):
+			shot = a.substr(7)
+		if a.begins_with("--shot-at="):
+			shot_at = a.substr(10)
 	world = World.new(seed_value, build)
+	if start_segment > 0:
+		world.begin_segment(start_segment)
 	painter = Painter.new()
 	effects = Effects.new()
 	auto = args.has("--auto")
@@ -127,6 +147,8 @@ static func pad_steer(lean: Vector2, was: int) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if world.phase == "pick" and bot == null and _picking(event):
+		return
 	var k := event as InputEventKey
 	var b := event as InputEventJoypadButton
 	if k != null:
@@ -171,10 +193,11 @@ static func with_auto(f: InputFrame, on: bool) -> InputFrame:
 	return f
 
 
-## Whether the segment starts again now: an ending has shown long enough and a person pressed attack, skill or
+## Whether a new expedition starts now: its ending (won or fallen) has shown long enough and a person pressed attack,
+## skill or
 ## dodge, or the demo bot has watched it a while.
 static func asks_again(phase: String, ended_steps: int, pressed: Dictionary, is_bot: bool) -> bool:
-	if phase == "fight":
+	if phase != "won" and phase != "dead":
 		return false
 	if is_bot:
 		return ended_steps >= BOT_AGAIN_AFTER
@@ -198,14 +221,24 @@ func _physics_process(_delta: float) -> void:
 	if asks_again(world.phase, ended, f.pressed, bot != null):
 		_again()
 		return
-	world.step(bot.frame(world) if bot != null else with_auto(f, auto or touch.on))
+	if _shot_now(): # hold still for --shot
+		return
+	if bot != null:
+		for i in fast:
+			world.step(bot.frame(world))
+			if _shot_now():
+				break
+			if world.phase != "fight":
+				break
+	else:
+		world.step(with_auto(f, auto or touch.on))
 	effects.step(world)
 	position = effects.offset() # the field shakes; the HUD and the controls are on their own layer
 	hud.show_world(world)
 	queue_redraw()
 
 
-## A new segment: the bot's next seed, the same seed again with --seed=N, else a fresh one.
+## A new expedition: the bot's next seed, the same seed again with --seed=N, else a fresh one.
 func _again() -> void:
 	if bot != null:
 		seed_value += 1
@@ -218,6 +251,25 @@ func _again() -> void:
 
 func _process(_delta: float) -> void:
 	touch.frame()
+	if shot != "" and _shot_now():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(shot)
+		print("shot: saved ", shot)
+		get_tree().quit()
+		shot = ""
+
+
+## Whether --shot's moment has come.
+func _shot_now() -> bool:
+	if shot == "":
+		return false
+	if shot_at == "offer":
+		return world.phase == "pick"
+	if shot_at == "boss":
+		return world.enemies.any(func(e): return e.boss and e.warning())
+	if shot_at == "elite":
+		return world.enemies.any(func(e): return e.elite and e.warning())
+	return world.steps >= int(shot_at)
 
 
 func _draw() -> void:
@@ -225,3 +277,29 @@ func _draw() -> void:
 	effects.draw(self)
 	if paused:
 		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), PAUSED_DIM)
+
+
+## While the card screen is up: ← → (A D) move the focus, J, Space or Enter take the card in focus, a click takes the
+## card under it; each as the same pick_N a number key gives (the world, the bot and the replay know only that).
+## True when the event was one of these.
+func _picking(event: InputEvent) -> bool:
+	var k := event as InputEventKey
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		var i: int = hud.card_at(click.position)
+		if i >= 0:
+			pending["pick_%d" % (i + 1)] = true
+		return true
+	if k == null or not k.pressed or k.echo:
+		return false
+	match k.keycode:
+		KEY_LEFT, KEY_A:
+			hud.focus = posmod(hud.focus - 1, world.offer.size())
+		KEY_RIGHT, KEY_D:
+			hud.focus = posmod(hud.focus + 1, world.offer.size())
+		KEY_J, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			pending["pick_%d" % (hud.focus + 1)] = true
+		_:
+			return false
+	hud.queue_redraw()
+	return true

@@ -32,15 +32,23 @@ static func play(session: Dictionary, steps: int = ReplayScript.STEPS) -> Dictio
 	var bot = Bot.new()
 	var marks := []
 	var told := {} # how many events of each kind the world reported
+	var lost := 0 # hp lost to hits (heals do not count back)
+	var done := 0
 	for s in steps:
+		var hp_was: int = w.player.hp
 		w.step(bot.frame(w))
+		lost += maxi(0, hp_was - w.player.hp)
 		for ev in w.events:
 			told[ev.kind] = told.get(ev.kind, 0) + 1
 		if (s + 1) % 60 == 0:
 			marks.append(digest(w))
+		done = s + 1
+		if w.phase == "won" or w.phase == "dead":
+			marks.append(digest(w))
+			break
 	var p = w.player
-	return { "seed": seed_value, "build": session.build, "steps": steps, "summary": { "phase": w.phase, "time": snappedf(w.time, 0.01),
-		"hp": p.hp, "kills": w.kills, "came": w.came }, "events": told, "marks": marks }
+	return { "seed": seed_value, "build": session.build, "steps": done, "summary": { "phase": w.phase, "time": snappedf(w.time, 0.01),
+		"hp": p.hp, "kills": w.kills, "came": w.came, "segment": w.segment + 1, "lost": lost, "cards": w.taken }, "events": told, "marks": marks }
 
 
 ## E1: what is wrong with the events of a run, or "" when they are complete: every kill and every hit on the
@@ -48,7 +56,7 @@ static func play(session: Dictionary, steps: int = ReplayScript.STEPS) -> Dictio
 static func untold(run: Dictionary) -> String:
 	var kills: int = run.events.get("kill", 0)
 	var hurts: int = run.events.get("hurt", 0)
-	var lost: int = Config.PLAYER.hp - run.summary.hp
+	var lost: int = run.summary.lost
 	if kills == run.summary.kills and hurts == lost:
 		return ""
 	return "events: world.events told of %d kills and %d hits on him, but %d dokkaebi fell and he lost %d hp. Fix: tell() wherever a kill or a hit on him happens (E1)." % [kills, hurts, run.summary.kills, lost]
@@ -87,4 +95,4 @@ static func run(update: bool) -> Array:
 
 static func _say(r: Dictionary) -> String:
 	var m: Dictionary = r.summary
-	return "%s: %s at %.1fs, hp %d, %d of %d down" % [r.build, m.phase, m.time, m.hp, m.kills, m.came]
+	return "%s: %s in segment %d at %.1fs, hp %d, %d down, %d cards" % [r.build, m.phase, m.get("segment", 1), m.time, m.hp, m.kills, m.get("cards", []).size()]

@@ -220,7 +220,7 @@ static func _telegraph() -> Array:
 	var gap := (landed - told) * Config.STEP
 	if absf(gap - 0.4) > 0.001:
 		out.append("telegraph: the club landed %.3f s after its warning, not 0.4 (docs/CONCEPT.md)" % gap)
-	if w.player.hp != Config.PLAYER.hp - D.damage:
+	if w.player.hp != Config.PLAYER.hp - D.attacks[0].damage:
 		out.append("telegraph: standing in the warning did not hurt him (hp %d)" % w.player.hp)
 	return out
 
@@ -260,15 +260,15 @@ static func _commit() -> Array:
 	e.hp = 10.0
 	while e.state != "attack":
 		w.step(_frame())
-	var mark: Vector2 = e.mark
+	var mark: Vector2 = e.warns[0].pos
 	w.step(_frame([], -1, ["attack"]))
 	_run(w, SW.sweeps[0].until + Config.FREEZE.hit)
 	if e.hp >= 10.0:
 		out.append("commit: the cut did not land")
-	if e.state != "attack" or e.stagger > 0 or e.mark != mark:
+	if e.state != "attack" or e.stagger > 0 or e.warns[0].pos != mark:
 		out.append("commit: a cut after the warning broke or moved the dokkaebi's swing")
-	_run(w, D.attack)
-	if w.player.hp != Config.PLAYER.hp - D.damage:
+	_run(w, D.attacks[0].steps)
+	if w.player.hp != Config.PLAYER.hp - D.attacks[0].damage:
 		out.append("commit: the swing it was cut in did not land (hp %d)" % w.player.hp)
 	return out
 
@@ -335,9 +335,11 @@ static func _freeze() -> Array:
 	return out
 
 
-## The wave: the seed decides when and where dokkaebi come; never more than alive_most at once; none after length.
+## The wave: the seed decides when, where and what comes; never more than the segment's alive at once (the elite
+## besides); none after its length; one elite, at Config.WAVE.elite_at of the wave.
 static func _wave() -> Array:
 	var out := []
+	var seg: Dictionary = Config.SEGMENTS[0]
 	var a := World.new(3)
 	var b := World.new(3)
 	var c := World.new(4)
@@ -345,57 +347,64 @@ static func _wave() -> Array:
 		out.append("wave: the same seed planned different waves")
 	if JSON.stringify(a.plan) == JSON.stringify(c.plan):
 		out.append("wave: two seeds planned the same wave")
+	var elites: Array = a.plan.filter(func(p): return p.elite)
+	if elites.size() != 1 or not is_equal_approx(elites[0].at, seg.length * Config.WAVE.elite_at):
+		out.append("wave: the segment did not plan one elite at %.0f%% of its wave" % (Config.WAVE.elite_at * 100.0))
 	for p in a.plan:
-		if p.at >= Config.WAVE.length or not Config.FIELD.has_point(p.pos):
-			out.append("wave: a dokkaebi is due at %.1f s at %s, past the wave's end or off the field" % [p.at, p.pos])
+		if p.at >= seg.length or not Config.FIELD.has_point(p.pos):
+			out.append("wave: an enemy is due at %.1f s at %s, past the wave's end or off the field" % [p.at, p.pos])
 			break
 	var most := 0
 	var f := _frame()
 	a.player.invuln = 1 << 30 # he stands still and cannot fall: the field fills up
-	for i in roundi(Config.WAVE.length / Config.STEP):
+	a.cards_on = false
+	for i in roundi(seg.length / Config.STEP):
 		a.step(f)
-		most = maxi(most, a.enemies.size())
-	if most != Config.WAVE.alive_most:
-		out.append("wave: at most %d dokkaebi were on the field, not %d" % [most, Config.WAVE.alive_most])
+		most = maxi(most, a.enemies.filter(func(e): return not e.elite).size())
+	if most != seg.alive:
+		out.append("wave: at most %d enemies were on the field, not %d" % [most, seg.alive])
 	return out
 
 
-## The segment is clear once the wave has all come and is all down.
+## A segment is over once its wave has all come and is all down: the card offer, then the next segment.
 static func _clear() -> Array:
 	var out := []
 	var w := _scene(Vector2.RIGHT, [Vector2(28, 0)])
 	w.enemies[0].hp = 1
-	w.plan = [{ "at": 1.0, "pos": Vector2(900, 300) }]
+	w.plan = [{ "at": 1.0, "pos": Vector2(900, 300), "kind": "dokkaebi", "elite": false }]
 	w.step(_frame([], -1, ["attack"]))
 	_run(w, SW.steps)
 	if w.phase != "fight":
-		out.append("clear: the segment ended with a dokkaebi still to come")
+		out.append("clear: the segment ended with an enemy still to come")
 	w.enemies = []
 	w.plan = []
 	w.step(_frame())
-	if w.phase != "clear" or w.events.filter(func(ev): return ev.kind == "clear").size() != 1:
-		out.append("clear: with the wave all come and down the segment is not clear, or not told so once")
+	if w.phase != "pick" or w.offer_why != "segment" or w.offer.size() != Config.PICKS.offer:
+		out.append("clear: the segment's end did not put %d cards on the table (phase %s)" % [Config.PICKS.offer, w.phase])
+	w.step(_frame([], -1, ["pick_1"]))
+	if w.phase != "fight" or w.segment != 1:
+		out.append("clear: taking a card did not begin the next segment")
 	return out
 
 
-## The bot fights: on seed 1 it clears the segment, it never changes the world, and it plays the same both times.
+## The bot plays a whole expedition to its end, never changes the world, and plays it the same both times.
 static func _bot() -> Array:
 	var out := []
 	var ends := []
 	for r in 2:
-		var w := World.new(1)
+		var w := World.new(2)
 		var bot := Bot.new()
-		for i in 60 * 200:
+		for i in 60 * 60 * 20:
 			var before: Vector2 = w.player.pos
 			var f := bot.frame(w)
 			if w.player.pos != before:
 				return ["bot: reading the world changed it"]
 			w.step(f)
-			if w.phase != "fight":
+			if w.phase == "won" or w.phase == "dead":
 				break
-		ends.append([w.phase, w.steps, w.player.hp, w.kills])
+		ends.append([w.phase, w.steps, w.player.hp, w.kills, w.taken.size()])
 	if ends[0] != ends[1]:
-		out.append("bot: two runs of seed 1 ended differently: %s" % [ends])
-	if ends[0][0] != "clear":
-		out.append("bot: on seed 1 it did not clear the segment (%s)" % [ends[0]])
+		out.append("bot: two runs of seed 2 ended differently: %s" % [ends])
+	if ends[0][0] != "won" and ends[0][0] != "dead":
+		out.append("bot: on seed 2 the expedition did not end (%s)" % [ends[0]])
 	return out

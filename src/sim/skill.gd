@@ -10,6 +10,8 @@ const Config := preload("res://src/sim/config.gd")
 
 ## The damage numbers a spirit's level raises.
 const DAMAGE_KEYS := ["damage", "burst_damage", "end_damage", "thorn_damage"]
+const WIDER_TIME := 0.9 # 더 넓게: a wide form's x1.25 slowness halved (1.125 / 1.25)
+const FORK_GAP := 6 # steps between the last sweep and the one 갈래 +1 adds
 ## What "long" (긴손) lengthens, and what a form's mul "reach" means, for each kind.
 const LONG_KEYS := {
 	"melee": ["sweep_reach"], "rush": ["radius", "burst"], "shot": ["range", "burst", "end_burst"],
@@ -22,7 +24,7 @@ static func empty_slot() -> Dictionary:
 
 
 ## The skill of one slot ("main" or "skill") of a character wearing slot. resonances is for tests to hand one in.
-static func assemble(character: String, which: String, slot: Dictionary, resonances: Dictionary = Config.RESONANCES) -> Dictionary:
+static func assemble(character: String, which: String, slot: Dictionary, resonances: Dictionary = Config.RESONANCES, cards: Dictionary = {}, filled: Dictionary = {}) -> Dictionary:
 	var s: Dictionary = Config.CHARACTERS[character][which].duplicate(true)
 	s["character"] = character
 	s["which"] = which
@@ -37,6 +39,7 @@ static func assemble(character: String, which: String, slot: Dictionary, resonan
 		s.resonance = key
 	_option(s, slot.option, slot.grade)
 	_spirit(s, slot)
+	_cards(s, cards, filled)
 	if s.kind == "rush":
 		s.steps = rush_steps(s)
 	return s
@@ -109,7 +112,7 @@ static func _option(s: Dictionary, id: String, grade: float) -> void:
 		"step":
 			s.step = v
 		"vigor":
-			s.vigor = roundi(v)
+			s.vigor = roundi(v) # kills per heal
 
 
 static func _spirit(s: Dictionary, slot: Dictionary) -> void:
@@ -162,3 +165,54 @@ static func reach_of(s: Dictionary) -> float:
 		"shot":
 			return s.range
 	return s.reach
+
+
+## The cards he holds (Config.CARDS, id -> level) and the fillers he took, on this skill: 날 세우기 and 숫돌 (main
+## damage), 숨 고르기 (skill cooldown), 빠른 손 (main speed), 넓은 품 (reach), 더 넓게 (a wide form: half its slowness
+## back, wider still), 갈래 +1 (a multi form: one more part).
+static func _cards(s: Dictionary, cards: Dictionary, filled: Dictionary) -> void:
+	var main: bool = s.which == "main"
+	if main:
+		var more: float = _card(cards, "edge") + Config.FILLERS.whetstone.damage * filled.get("whetstone", 0)
+		for k in DAMAGE_KEYS:
+			if s.has(k):
+				s[k] *= 1.0 + more
+		if cards.has("quick_hand"):
+			retime(s, 1.0 / (1.0 + _card(cards, "quick_hand")))
+	elif cards.has("breath") and s.has("cooldown"):
+		s.cooldown = maxi(1, roundi(s.cooldown * (1.0 - _card(cards, "breath"))))
+	if cards.has("wide"):
+		_lengthen(s, LONG_KEYS[s.kind], 1.0 + _card(cards, "wide"))
+	if cards.has("wider") and s.form == "wide":
+		if main:
+			retime(s, WIDER_TIME)
+		elif s.has("cooldown"):
+			s.cooldown = roundi(s.cooldown * WIDER_TIME)
+		_lengthen(s, LONG_KEYS[s.kind], 1.0 + _card(cards, "wider"))
+	if cards.has("fork") and s.form == "multi":
+		_fork(s)
+	if s.kind == "rush":
+		s.steps = rush_steps(s)
+
+
+## The card 갈래 +1: one more sweep (a mirror of the first, after the last), dash, shot, rain or seal.
+static func _fork(s: Dictionary) -> void:
+	match s.kind:
+		"melee":
+			var first: Dictionary = s.sweeps[0].duplicate()
+			var last: Dictionary = s.sweeps.back()
+			first.angle = -first.angle
+			first.from = last.until + FORK_GAP
+			first.until = first.from + (s.sweeps[0].until - s.sweeps[0].from)
+			s.sweeps.append(first)
+			for k in ["steps", "lock", "ready"]:
+				s[k] += first.until - last.until
+		"rush":
+			s.dashes += 1
+		_:
+			s.count += 1
+
+
+static func _card(cards: Dictionary, id: String) -> float:
+	var lv: int = cards.get(id, 0)
+	return Config.CARDS[id].values[lv - 1] if lv > 0 else 0.0
