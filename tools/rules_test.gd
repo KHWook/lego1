@@ -9,10 +9,12 @@ const Config := preload("res://src/sim/config.gd")
 const Bot := preload("res://src/bot.gd")
 
 const D := Config.DOKKAEBI
+const SW: Dictionary = Config.CHARACTERS.swordsman.main
+const RUSH: Dictionary = Config.CHARACTERS.swordsman.skill
 
 ## Every scene, in the order they run.
 static func scenes() -> Array:
-	return [_slash, _slash_once, _held_attack, _walk_out, _aim, _dash, _roll, _telegraph, _rolled_out, _stagger,
+	return [_slash, _slash_once, _held_attack, _walk_out, _aim, _dash, _roll, _telegraph, _rolled_out, _stagger, _commit,
 		_flee, _fall, _freeze, _wave, _clear, _bot]
 
 
@@ -50,16 +52,16 @@ static func _run(w: World, steps: int, f: InputFrame = null) -> void:
 ## The slash cuts the half circle in front, not behind, and not past its reach.
 static func _slash() -> Array:
 	var out := []
-	var w := _scene(Vector2.RIGHT, [Vector2(30, 0), Vector2(0, 30), Vector2(-30, 0), Vector2(Config.SLASH.reach + D.radius + 30, 0)])
+	var w := _scene(Vector2.RIGHT, [Vector2(30, 0), Vector2(0, 30), Vector2(-30, 0), Vector2(SW.sweeps[0].reach + D.radius + 30, 0)])
 	var front = w.enemies[0]
 	var side = w.enemies[1]
 	var back = w.enemies[2]
 	var far = w.enemies[3]
 	w.step(_frame([], -1, ["attack"]))
-	_run(w, Config.SLASH.hit_until + Config.FREEZE.hit * 3) # the cut, and the hit-stops it makes
-	if front.hp != D.hp - Config.SLASH.damage:
-		out.append("slash: the dokkaebi in front has %d hp, not %d" % [front.hp, D.hp - Config.SLASH.damage])
-	if side.hp != D.hp - Config.SLASH.damage:
+	_run(w, SW.sweeps[0].until + Config.FREEZE.hit * 3) # the cut, and the hit-stops it makes
+	if front.hp != D.hp - SW.damage:
+		out.append("slash: the dokkaebi in front has %d hp, not %d" % [front.hp, D.hp - SW.damage])
+	if side.hp != D.hp - SW.damage:
 		out.append("slash: the dokkaebi at his side (the edge of the half circle) was not cut")
 	if back.hp != D.hp:
 		out.append("slash: the dokkaebi behind him was cut")
@@ -76,27 +78,27 @@ static func _slash_once() -> Array:
 	e.hp = 10
 	w.step(_frame([], -1, ["attack"]))
 	var first_hit := -1
-	for i in Config.SLASH.steps + 10:
+	for i in SW.steps + 10:
 		w.step(_frame())
 		if e.hp < 10 and first_hit < 0:
 			first_hit = w.player.act_t
-	if e.hp != 10 - Config.SLASH.damage:
-		out.append("slash: one swing took %d hp, not %d: each dokkaebi is cut once a swing" % [10 - e.hp, Config.SLASH.damage])
-	if first_hit <= Config.SLASH.hit_from or first_hit > Config.SLASH.hit_until:
-		out.append("slash: it cut at step %d of the swing, outside the cut (%d to %d)" % [first_hit, Config.SLASH.hit_from + 1, Config.SLASH.hit_until])
+	if e.hp != 10 - SW.damage:
+		out.append("slash: one swing took %d hp, not %d: each dokkaebi is cut once a swing" % [10 - e.hp, SW.damage])
+	if first_hit <= SW.sweeps[0].from or first_hit > SW.sweeps[0].until:
+		out.append("slash: it cut at step %d of the swing, outside the cut (%d to %d)" % [first_hit, SW.sweeps[0].from + 1, SW.sweeps[0].until])
 	return out
 
 
-## Holding attack swings again at Config.SLASH.ready (J held, docs/CONCEPT.md); a press during a swing does not.
+## Holding attack swings again at SW.ready (J held, docs/CONCEPT.md); a press during a swing does not.
 static func _held_attack() -> Array:
 	var out := []
 	var w := _scene(Vector2.RIGHT, [])
 	var starts := 0
-	for i in Config.SLASH.ready * 3:
+	for i in SW.ready * 3:
 		w.step(_frame(["attack"]))
 		starts += w.events.filter(func(ev): return ev.kind == "swing").size()
 	if starts != 3:
-		out.append("held attack: %d swings in %d steps, not 3 (one every %d)" % [starts, Config.SLASH.ready * 3, Config.SLASH.ready])
+		out.append("held attack: %d swings in %d steps, not 3 (one every %d)" % [starts, SW.ready * 3, SW.ready])
 	var p := _scene(Vector2.RIGHT, [])
 	p.step(_frame([], -1, ["attack"]))
 	p.step(_frame([], -1, ["attack"]))
@@ -111,9 +113,9 @@ static func _walk_out() -> Array:
 	var w := _scene(Vector2.RIGHT, [])
 	var from: Vector2 = w.player.pos
 	w.step(_frame([], -1, ["attack"]))
-	_run(w, Config.SLASH.lock - 2, _frame(["down"]))
+	_run(w, SW.lock - 2, _frame(["down"]))
 	if w.player.pos != from:
-		out.append("he walked during the swing's wind-up and cut (before step %d)" % Config.SLASH.lock)
+		out.append("he walked during the swing's wind-up and cut (before step %d)" % SW.lock)
 	_run(w, 4, _frame(["down"]))
 	if w.player.action != "" or w.player.pos.y <= from.y:
 		out.append("walking after the follow-through did not end the swing")
@@ -124,18 +126,18 @@ static func _walk_out() -> Array:
 static func _aim() -> Array:
 	var out := []
 	var w := _scene(Vector2.RIGHT, [Vector2(60, 60)]) # 45 degrees off: inside the cone, past the bend
-	var a: Vector2 = w.aim(w.player.pos, Vector2.RIGHT, Config.AIM.range)
+	var a: Vector2 = w.aim(w.player.pos, Vector2.RIGHT, SW.aim_range)
 	if not is_equal_approx(a.angle(), Config.AIM.bend):
 		out.append("aim: a dokkaebi 45 degrees off turned the aim %.1f degrees, not the bend's %.1f" % [rad_to_deg(a.angle()), rad_to_deg(Config.AIM.bend)])
 	w.enemies[0].pos = w.player.pos + Vector2(80, 10)
-	a = w.aim(w.player.pos, Vector2.RIGHT, Config.AIM.range)
+	a = w.aim(w.player.pos, Vector2.RIGHT, SW.aim_range)
 	if not a.is_equal_approx((w.enemies[0].pos - w.player.pos).normalized()):
 		out.append("aim: a dokkaebi a little off was not aimed at straight")
 	w.enemies[0].pos = w.player.pos + Vector2(0, 60) # 90 degrees off
-	if w.aim(w.player.pos, Vector2.RIGHT, Config.AIM.range) != Vector2.RIGHT:
+	if w.aim(w.player.pos, Vector2.RIGHT, SW.aim_range) != Vector2.RIGHT:
 		out.append("aim: a dokkaebi outside the cone pulled the aim")
-	w.enemies[0].pos = w.player.pos + Vector2(Config.AIM.range + 10, 0)
-	if w.aim(w.player.pos, Vector2.UP, Config.AIM.range) != Vector2.UP:
+	w.enemies[0].pos = w.player.pos + Vector2(SW.aim_range + 10, 0)
+	if w.aim(w.player.pos, Vector2.UP, SW.aim_range) != Vector2.UP:
 		out.append("aim: a dokkaebi out of range pulled the aim")
 	return out
 
@@ -148,27 +150,28 @@ static func _dash() -> Array:
 	var behind = w.enemies[1]
 	var from: Vector2 = w.player.pos
 	w.step(_frame([], -1, ["skill"]))
-	_run(w, Config.DASH.windup - 1)
+	_run(w, RUSH.windup - 1)
 	if w.player.pos != from:
 		out.append("dash: he moved while crouching")
 	_run(w, 3)
 	if w.player.open():
 		out.append("dash: he can be hit while rushing")
-	_run(w, Config.DASH.move + Config.DASH.recover)
+	_run(w, RUSH.move + RUSH.recover)
 	var went: float = w.player.pos.x - from.x
-	var want: float = Config.DASH.speed * Config.STEP * Config.DASH.move
+	var want: float = RUSH.speed * Config.STEP * RUSH.move
 	if absf(went - want) > 1.0:
 		out.append("dash: he went %.1f px, not %.1f" % [went, want])
-	if ahead.hp != D.hp - Config.DASH.damage and not ahead.dead:
-		out.append("dash: the dokkaebi in his way has %d hp, not %d" % [ahead.hp, D.hp - Config.DASH.damage])
+	if ahead.hp != D.hp - RUSH.damage and not ahead.dead:
+		out.append("dash: the dokkaebi in his way has %d hp, not %d" % [ahead.hp, D.hp - RUSH.damage])
 	if behind.hp != D.hp:
 		out.append("dash: a dokkaebi behind him was cut")
+	w.enemies = [] # nothing left to hit him while he waits
 	w.step(_frame([], -1, ["skill"]))
-	if w.player.action == "dash":
+	if w.player.action == "skill":
 		out.append("dash: it went again before its cooldown")
-	_run(w, Config.DASH.cooldown)
+	_run(w, RUSH.cooldown)
 	w.step(_frame([], -1, ["skill"]))
-	if w.player.action != "dash":
+	if w.player.action != "skill":
 		out.append("dash: it did not go again after its cooldown")
 	return out
 
@@ -235,22 +238,38 @@ static func _rolled_out() -> Array:
 	return out
 
 
-## A blow breaks a dokkaebi's swing and pushes it back.
+## A blow before the warning shows breaks off what a dokkaebi was about and pushes it back.
 static func _stagger() -> Array:
+	var out := []
+	var w := _scene(Vector2.RIGHT, [Vector2(SW.sweeps[0].reach + D.radius - 4, 0)]) # in his reach, not yet in its own
+	var e = w.enemies[0]
+	var from: Vector2 = e.pos
+	w.step(_frame([], -1, ["attack"]))
+	_run(w, SW.sweeps[0].until + Config.FREEZE.hit)
+	if e.stagger == 0 and e.pos.x <= from.x:
+		out.append("stagger: a cut before its warning did not stagger the dokkaebi or push it back")
+	return out
+
+
+## Once the warning shows, the attack goes through: a cut does not break it, and the blow lands
+## (docs/CONCEPT.md, 자는 동안 정한 것).
+static func _commit() -> Array:
 	var out := []
 	var w := _scene(Vector2.RIGHT, [Vector2(D.reach - 4, 0)])
 	var e = w.enemies[0]
+	e.hp = 10.0
 	while e.state != "attack":
 		w.step(_frame())
-	var from: Vector2 = e.pos
+	var mark: Vector2 = e.mark
 	w.step(_frame([], -1, ["attack"]))
-	_run(w, Config.SLASH.hit_until)
-	if e.state == "attack":
-		out.append("stagger: the cut did not break the dokkaebi's swing")
-	if e.pos.x <= from.x:
-		out.append("stagger: the cut did not push it back")
-	if w.player.hp != Config.PLAYER.hp:
-		out.append("stagger: the broken swing still landed")
+	_run(w, SW.sweeps[0].until + Config.FREEZE.hit)
+	if e.hp >= 10.0:
+		out.append("commit: the cut did not land")
+	if e.state != "attack" or e.stagger > 0 or e.mark != mark:
+		out.append("commit: a cut after the warning broke or moved the dokkaebi's swing")
+	_run(w, D.attack)
+	if w.player.hp != Config.PLAYER.hp - D.damage:
+		out.append("commit: the swing it was cut in did not land (hp %d)" % w.player.hp)
 	return out
 
 
@@ -259,11 +278,12 @@ static func _flee() -> Array:
 	var out := []
 	var w := _scene(Vector2.RIGHT, [Vector2(28, 0)])
 	var e = w.enemies[0]
-	e.hp = D.flee_at + Config.SLASH.damage
+	e.cool = 1 << 20 # it does not swing: the scene is about running
+	e.hp = D.flee_at + SW.damage
 	w.step(_frame([], -1, ["attack"]))
-	_run(w, Config.SLASH.steps)
+	_run(w, SW.steps)
 	if e.state != "flee":
-		return ["flee: at %d hp it did not run" % e.hp]
+		return ["flee: at %.1f hp it did not run" % e.hp]
 	var d0: float = e.pos.distance_to(w.player.pos)
 	_run(w, 60)
 	if e.pos.distance_to(w.player.pos) <= d0:
@@ -347,7 +367,7 @@ static func _clear() -> Array:
 	w.enemies[0].hp = 1
 	w.plan = [{ "at": 1.0, "pos": Vector2(900, 300) }]
 	w.step(_frame([], -1, ["attack"]))
-	_run(w, Config.SLASH.steps)
+	_run(w, SW.steps)
 	if w.phase != "fight":
 		out.append("clear: the segment ended with a dokkaebi still to come")
 	w.enemies = []

@@ -9,7 +9,10 @@ const Replay := preload("res://tools/replay_test.gd")
 const WalkTest := preload("res://tools/walk_test.gd")
 const TouchTest := preload("res://tools/touch_test.gd")
 const RulesTest := preload("res://tools/rules_test.gd")
+const PartsTest := preload("res://tools/parts_test.gd")
 const Balance := preload("res://tools/balance.gd")
+const Build := preload("res://src/sim/build.gd")
+const Variety := preload("res://tools/variety.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Painter := preload("res://src/art/painter.gd")
 
@@ -37,7 +40,21 @@ func _initialize() -> void:
 	OS.add_logger(errors)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--balance"):
-		print(Balance.run())
+		var b := {}
+		for a in args:
+			if a.begins_with("--build="):
+				var read := Build.parse(a.substr(8))
+				if read.error != "":
+					printerr("balance: --build: " + read.error)
+					quit(1)
+					return
+				b = read.build
+		print(Balance.run(b))
+		print("verify: PASS")
+		quit(0)
+		return
+	if args.has("--variety"):
+		print(Variety.run())
 		print("verify: PASS")
 		quit(0)
 		return
@@ -78,6 +95,13 @@ func _initialize() -> void:
 		printerr("rules: " + line)
 	if rules.is_empty():
 		print("rules: every scene holds (%d scenes)" % RulesTest.scenes().size())
+	else:
+		failed = true
+	var parts: Array = PartsTest.run()
+	for line in parts:
+		printerr("parts: " + line)
+	if parts.is_empty():
+		print("parts: forms, spirits, levels, traits, options, hardness, builds and the resonance slot do what they say (%d tests)" % PartsTest.parts().size())
 	else:
 		failed = true
 	if not args.has("--check"):

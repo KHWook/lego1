@@ -1,0 +1,160 @@
+## How the 12 cells (character × form, both slots) compare, to find a cell that outclasses the rest and one nobody
+## would pick (docs/CONCEPT.md: 숫자는 첫 값이다. --variety로 압도적인 칸과 아무도 쓰지 않는 칸을 찾아 맞춘다).
+## For each cell (and the bare character, "-"): damage a second on one still target, a tight crowd of seven, a line of
+## five, three spread round him and one hard target (the bulgasari), each with him standing where his skill reaches;
+## and the bot playing
+## the segment with that gear in that slot. A cell's score is the geometric mean of its damages, each over the
+## same character's with nothing in the slot (the forms are balanced within a character: docs/CONCEPT.md, 장비 형태:
+## 공통 규칙); above DOMINANT it is flagged 압도적, below UNUSED 안 쓰임. A tuning aid: ./verify --variety.
+extends RefCounted
+
+const World := preload("res://src/sim/world.gd")
+const Enemy := preload("res://src/sim/enemy.gd")
+const InputFrame := preload("res://src/sim/input_frame.gd")
+const Config := preload("res://src/sim/config.gd")
+const Skill := preload("res://src/sim/skill.gd")
+const Build := preload("res://src/sim/build.gd")
+const Bot := preload("res://src/bot.gd")
+const Balance := preload("res://tools/balance.gd")
+
+const MAIN_SECONDS := 10
+const SKILL_SECONDS := 24
+const BOT_SEEDS := 3
+const DOMINANT := 1.5
+const UNUSED := 0.67
+const SCENARIOS := ["single", "crowd", "spread", "line", "hard"]
+const NEAR := 30.0 # where a melee skill's user stands from its target
+const CROWD_RING := 26.0
+const SPREAD := deg_to_rad(15.0) # the spread three stand this far apart round him
+const LINE_GAP := 24.0
+
+
+## The targets of a scenario, as offsets from him (he faces right), and their kind.
+static func targets(scenario: String, d: float) -> Array:
+	match scenario:
+		"crowd":
+			var out := [Vector2(d, 0)]
+			for i in 6:
+				out.append(Vector2(d, 0) + Vector2.from_angle(TAU * i / 6.0) * CROWD_RING)
+			return out
+		"spread":
+			return [Vector2(d, 0), Vector2(d, 0).rotated(SPREAD), Vector2(d, 0).rotated(-SPREAD)]
+		"line":
+			var out2 := []
+			for i in 5:
+				out2.append(Vector2(d - LINE_GAP * 2.0 + LINE_GAP * i, 0))
+			return out2
+	return [Vector2(d, 0)]
+
+
+## Where he stands from his target for a skill: in reach, as a player would.
+static func stand(s: Dictionary) -> float:
+	match s.kind:
+		"melee":
+			return NEAR
+		"rush":
+			return Skill.reach_of(s) * 0.7
+		"shot":
+			return minf(120.0, s.range * 0.6)
+	return minf(120.0, s.reach * 0.6)
+
+
+## Damage a second that slot's skill does in a scenario, him standing still and using it whenever he can.
+static func dps(build: Dictionary, slot: int, scenario: String) -> float:
+	var w := World.new(1, build)
+	w.plan = [{ "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi" }]
+	var s: Dictionary = w.player.skills[slot]
+	var at: Vector2 = w.player.pos
+	for i in targets(scenario, stand(s)).size():
+		var e := Enemy.new(at + targets(scenario, stand(s))[i], i + 1, "bulgasari" if scenario == "hard" else "dokkaebi")
+		e.dummy = true
+		w.enemies.append(e)
+	w.player.face = Vector2.RIGHT
+	var seconds := MAIN_SECONDS if slot == 0 else SKILL_SECONDS
+	for i in seconds * 60:
+		var f := InputFrame.new()
+		if slot == 0:
+			f.held["attack"] = true
+		else:
+			f.pressed["skill"] = true
+		if w.player.action == "": # a rush carries him off: each use starts from his place
+			w.player.pos = at
+			w.player.face = Vector2.RIGHT
+		w.step(f)
+	return w.dealt / seconds
+
+
+static func _cell_build(character: String, slot: int, gear: String) -> Dictionary:
+	var b := Build.basic(character)
+	b.slots[slot].gear = gear
+	return b
+
+
+static func run() -> String:
+	var lines := []
+	for slot in [0, 1]:
+		lines.append("variety: %s slot. Damage a second: one target / crowd of 7 / spread 3 / line of 5 / hard; the bot's clears of %d seeds; score: against the same character with nothing in the slot (기본 = 1.00)" % ["main attack" if slot == 0 else "skill", BOT_SEEDS])
+		var flagged := []
+		for c in Config.CHARACTERS:
+			var base := {}
+			for gear in [""] + Config.GEAR.keys():
+				var b := _cell_build(c, slot, gear)
+				var row := {}
+				for sc in SCENARIOS:
+					row[sc] = dps(b, slot, sc)
+				if gear == "":
+					base = row
+				var cleared := 0
+				var hp := 0
+				for seed_value in range(1, BOT_SEEDS + 1):
+					var r := Balance.play(seed_value, b)
+					if r.phase == "clear":
+						cleared += 1
+						hp += r.hp
+				var score := 1.0
+				var best := ""
+				var best_ratio := 0.0
+				for sc in SCENARIOS:
+					var floor_dps: float = maxf(0.05, base[sc] * 0.05)
+					var ratio: float = maxf(row[sc], floor_dps) / maxf(base[sc], floor_dps)
+					score *= ratio
+					if ratio > best_ratio:
+						best_ratio = ratio
+						best = sc
+				score = pow(score, 1.0 / SCENARIOS.size())
+				var gear_name: String = Config.GEAR[gear].name if gear != "" else "-"
+				var form: String = Config.FORMS[Config.GEAR[gear].form].name if gear != "" else "기본"
+				var flag := ""
+				if gear != "" and score >= DOMINANT:
+					flag = "  <- 압도적"
+					flagged.append("%s %s" % [Config.CHARACTERS[c].name, form])
+				elif gear != "" and score <= UNUSED:
+					flag = "  <- 안 쓰임"
+					flagged.append("%s %s" % [Config.CHARACTERS[c].name, form])
+				var vals := " / ".join(SCENARIOS.map(func(sc): return "%5.2f" % row[sc]))
+				lines.append("  %s %-6s %-5s %s  bot %d/%d (hp %.1f)  score %.2f%s%s" % [Config.CHARACTERS[c].name, gear_name,
+					form, vals, cleared, BOT_SEEDS, float(hp) / maxi(1, cleared), score,
+					("  best at %s x%.2f" % [best, best_ratio]) if gear != "" else "", flag])
+		lines.append("variety: %s slot: %s" % ["main" if slot == 0 else "skill",
+			("flagged " + ", ".join(flagged)) if not flagged.is_empty() else "no cell outclasses its character's others or falls far behind"])
+	lines.append(_spirits())
+	return "\n".join(lines)
+
+
+## The four spirits at level 1 and 2 on each character's main attack with 방울 (fast stacks effects best), on the crowd
+## (the metal chain needs a neighbour).
+static func _spirits() -> String:
+	var out := ["variety: spirits on the main attack with 방울, damage a second on the crowd of 7 (none / level 1 / level 2)"]
+	for c in Config.CHARACTERS:
+		var none := dps(_cell_build(c, 0, "bell"), 0, "crowd")
+		var cells := []
+		for sp in Config.SPIRITS:
+			var vals := []
+			for lv in [1, 2]:
+				var b := _cell_build(c, 0, "bell")
+				b.slots[0].spirit = sp
+				b.slots[0].level = lv
+				vals.append(dps(b, 0, "crowd"))
+			cells.append("%s %.2f/%.2f" % [Config.SPIRITS[sp].name, vals[0], vals[1]])
+		out.append("  %s: none %.2f; %s" % [Config.CHARACTERS[c].name, none, "; ".join(cells)])
+	return "\n".join(out)
