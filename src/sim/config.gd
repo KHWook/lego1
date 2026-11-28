@@ -505,10 +505,12 @@ const DEEP := [
 	{ "depth": 2, "length": 70.0, "gap": [3.8, 2.4], "alive": 7, "hp": 1.2, "eod": 0.25, "boss": "chasa" },
 ]
 ## What falls in 저승 어귀 (보상의 질): spirit levels drawn from levels (2-3 far likelier), gear with two options.
-const DEEP_LOOT := { "levels": [0.3, 0.5, 0.2], "options": 2 }
-## 저승차사 first downed in each place gives that place's resonance secret (공명 비결): the codex shows the parts of
-## this resonance. The resonance goes with what falls there most (Config.PLACE_LIST: its spirit or its gear).
-const SECRETS := { "sutgamagol": "swordsman/fan/fire", "mulangae": "dosa/fan/water", "soebu": "archer/norigae/metal" }
+const DEEP_LOOT := { "levels": [0.5, 0.4, 0.1], "options": 2 }
+## 저승차사 downed through a place the first time gives that place's first resonance secret (공명 비결: the codex
+## shows that resonance's parts), the second time its second. Each goes with what falls there most (Config.PLACE_LIST):
+## its spirit or its gear. All six resonances have a secret.
+const SECRETS := { "sutgamagol": ["swordsman/fan/fire", "dosa/norigae/fire"], "mulangae": ["dosa/fan/water", "archer/knife/water"],
+	"soebu": ["archer/norigae/metal", "swordsman/bell/wood"] }
 
 const WAVE := { "first": 1.5, "jitter": 0.3, "edge": 12.0, "pack": 3, "elite_at": 0.5, "pack_spread": 18.0 }
 
@@ -591,7 +593,7 @@ const PLACE_LIST := {
 ## 인연 points an expedition earns (인연 포인트 버는 방법): each segment passed, the boss, each new codex entry (a
 ## spirit or a gear form first brought home), each resonance (or co-op resonance) first set off. Kills earn nothing. A
 ## fall keeps what was earned until then.
-const INYEON := { "segment": 10, "boss": 30, "codex": 20, "resonance": 50, "deep": 2 } # deep: what 저승 어귀 multiplies it by
+const INYEON := { "segment": 10, "boss": 30, "codex": 20, "resonance": 50, "deep": 1.5 } # deep: what 저승 어귀 multiplies it by (rounded)
 ## What is open before anything is earned (해금): the swordsman and the archer, 숯가마골, spirits up to level 2.
 const STARTING := { "characters": ["swordsman", "archer"], "places": ["sutgamagol"], "spirit_cap": 2 }
 ## The inn's people and their lines (해금: 주막 사람들과의 인연): art names their drawings, spot their place in the
@@ -604,9 +606,9 @@ const FOLK := {
 ## The unlocks: who sells it, its place in that person's line (order: a line opens in order), its cost in 인연, what
 ## it opens: a place, a character, the spirit cap, or ★ cards (CARDS locked).
 const UNLOCKS := {
-	"mulangae": { "name": "물안개 나루", "who": "bob", "order": 0, "cost": 140, "place": "mulangae" },
-	"soebu": { "name": "쇠부리터", "who": "bob", "order": 1, "cost": 280, "place": "soebu" },
-	"card_tier1": { "name": "카드 풀 1단계", "who": "jumo", "order": 0, "cost": 110, "cards": ["double_roll", "first_strike"] },
+	"mulangae": { "name": "물안개 나루", "who": "bob", "order": 0, "cost": 125, "place": "mulangae" },
+	"soebu": { "name": "쇠부리터", "who": "bob", "order": 1, "cost": 260, "place": "soebu" },
+	"card_tier1": { "name": "카드 풀 1단계", "who": "jumo", "order": 0, "cost": 120, "cards": ["double_roll", "first_strike"] },
 	"card_tier2": { "name": "카드 풀 2단계", "who": "jumo", "order": 1, "cost": 220, "cards": ["overflow", "cornered"] },
 	"card_tier3": { "name": "카드 풀 3단계", "who": "jumo", "order": 2, "cost": 360, "cards": ["charm_shield", "counter_element"] },
 	"dosa": { "name": "도사", "who": "old", "order": 0, "cost": 280, "character": "dosa" },

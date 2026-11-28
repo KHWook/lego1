@@ -19,6 +19,7 @@ var next_id := 1
 var codex := { "spirit": [], "form": [], "resonance": [], "yokai": [] } # what has been brought home (spirit ids, gear forms) and set off (resonance keys, "coop:main/support"); yokai: kinds downed (their codex words, src/story.gd)
 var deep_open: Array = [] # places whose boss has fallen: 저승 어귀 opens through them (더 깊이 가기)
 var chasa_down: Array = [] # places through which 저승차사 has fallen
+var chasa_twice: Array = [] # places through which it has fallen a second time (their second secret)
 var secrets: Array = [] # resonance keys whose parts the codex shows (공명 비결, Config.SECRETS)
 var talks_read: Array = [] # the inn talks read (src/story.gd ids)
 var runs := 0
@@ -156,16 +157,16 @@ func return_from(w) -> Dictionary:
 		kept = [loot[rng.index(loot.size())]]
 	elif not won:
 		kept = []
-	var x: int = Config.INYEON.deep # 저승 어귀 pays this many times over
-	var parts := { "segment": (w.passed + w.deep_passed * x) * Config.INYEON.segment,
-		"boss": (Config.INYEON.boss if w.bosses >= 1 else 0) + (Config.INYEON.boss * x if w.bosses >= 2 else 0), "codex": 0 }
+	var x: float = Config.INYEON.deep # 저승 어귀 pays this many times over
+	var parts := { "segment": w.passed * Config.INYEON.segment + roundi(w.deep_passed * Config.INYEON.segment * x),
+		"boss": (Config.INYEON.boss if w.bosses >= 1 else 0) + (roundi(Config.INYEON.boss * x) if w.bosses >= 2 else 0), "codex": 0 }
 	var new := []
 	for it in kept:
 		var entry := codex_entry(it)
 		if not codex[entry[0]].has(entry[1]):
 			codex[entry[0]].append(entry[1])
 			new.append(entry)
-			parts.codex += Config.INYEON.codex * (x if it.get("deep", false) else 1)
+			parts.codex += roundi(Config.INYEON.codex * (x if it.get("deep", false) else 1.0))
 		add(it)
 	parts["resonance"] = 0
 	for key in w.resonated:
@@ -179,11 +180,18 @@ func return_from(w) -> Dictionary:
 	var place: String = w.options.place
 	if w.bosses >= 1 and not deep_open.has(place):
 		deep_open.append(place)
-	if w.deep and w.bosses >= 2 and not chasa_down.has(place): # 저승차사 first downed through this place: its secret
-		chasa_down.append(place)
-		if not secrets.has(Config.SECRETS[place]):
-			secrets.append(Config.SECRETS[place])
-			new.append(["secret", Config.SECRETS[place]])
+	if w.deep and w.bosses >= 2: # 저승차사 downed through this place: its first secret, the second time its second
+		var nth := 0
+		if not chasa_down.has(place):
+			chasa_down.append(place)
+		elif not chasa_twice.has(place):
+			chasa_twice.append(place)
+			nth = 1
+		else:
+			nth = -1
+		if nth >= 0 and not secrets.has(Config.SECRETS[place][nth]):
+			secrets.append(Config.SECRETS[place][nth])
+			new.append(["secret", Config.SECRETS[place][nth]])
 	var earned: int = parts.segment + parts.boss + parts.codex + parts.resonance
 	inyeon += earned
 	runs += 1
@@ -359,7 +367,7 @@ func to_dict() -> Dictionary:
 	return { "seed": seed_value, "rng": str(rng.state()), "inyeon": inyeon, "unlocked": unlocked.duplicate(),
 		"bag": bag.duplicate(true), "next_id": next_id, "codex": codex.duplicate(true), "runs": runs, "wins": wins,
 		"settings": settings.duplicate(), "loadout": loadout.duplicate(true), "deep_open": deep_open.duplicate(),
-		"chasa_down": chasa_down.duplicate(), "secrets": secrets.duplicate(), "talks_read": talks_read.duplicate() }
+		"chasa_down": chasa_down.duplicate(), "chasa_twice": chasa_twice.duplicate(), "secrets": secrets.duplicate(), "talks_read": talks_read.duplicate() }
 
 
 ## A profile from what to_dict gave (src/save.gd has checked its types). Unknown unlocks, items of kinds this
@@ -387,7 +395,7 @@ static func from_dict(d: Dictionary):
 	if typeof(cx) == TYPE_DICTIONARY:
 		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate(), "resonance": cx.get("resonance", []).duplicate(),
 			"yokai": cx.get("yokai", []).duplicate() }
-	for k in ["deep_open", "chasa_down", "secrets", "talks_read"]: # stage 6 (version 3); an older file has none
+	for k in ["deep_open", "chasa_down", "chasa_twice", "secrets", "talks_read"]: # stage 6 (version 3); an older file has none
 		var v = d.get(k, [])
 		p.set(k, v.filter(func(x): return typeof(x) == TYPE_STRING) if typeof(v) == TYPE_ARRAY else [])
 	p.runs = int(d.get("runs", 0))

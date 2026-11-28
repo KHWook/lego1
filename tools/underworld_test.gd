@@ -265,7 +265,7 @@ static func _cast() -> Array:
 	return out
 
 
-## What falls in 저승 어귀: spirits mostly level 2-3, gear with a second option unlike its first.
+## What falls in 저승 어귀: spirits level 2-3 half the time (Config.DEEP_LOOT), gear with a second option unlike its first.
 static func _deep_loot() -> Array:
 	var out := []
 	var r := SimRng.new(5)
@@ -283,7 +283,7 @@ static func _deep_loot() -> Array:
 			elif not deep and it.has("option2"):
 				out.append("deep loot: gear outside 저승 어귀 had a second option")
 				break
-	if float(high[1]) / n[1] < 0.5 or float(high[0]) / n[0] > 0.3:
+	if float(high[1]) / n[1] < 0.4 or float(high[1]) / n[1] < float(high[0]) / n[0] * 1.5:
 		out.append("deep loot: level 2-3 spirits %d%% in 저승 어귀 against %d%% outside" % [100 * high[1] / n[1], 100 * high[0] / n[0]])
 	return out
 
@@ -304,7 +304,7 @@ static func _two_options() -> Array:
 
 
 ## Home from 저승 어귀 with 저승차사 down: its segments and boss pay double, what fell there doubles its codex 인연, the
-## place's secret is given, and the place's 저승 어귀 is open.
+## place's secret is given (its second the second time), and the place's 저승 어귀 is open.
 static func _deep_home() -> Array:
 	var out := []
 	var p := Profile.new(1)
@@ -316,13 +316,22 @@ static func _deep_home() -> Array:
 	w.phase = "won"
 	w.loot = [{ "type": "spirit", "kind": "metal", "level": 2, "trait": "spread", "option": "", "grade": 0.0, "deep": true }]
 	var r: Dictionary = p.return_from(w)
-	var x: int = Config.INYEON.deep
-	if r.parts.segment != (5 + 3 * x) * Config.INYEON.segment or r.parts.boss != Config.INYEON.boss * (1 + x):
+	var x: float = Config.INYEON.deep
+	if r.parts.segment != 5 * Config.INYEON.segment + roundi(3 * Config.INYEON.segment * x) or r.parts.boss != Config.INYEON.boss + roundi(Config.INYEON.boss * x):
 		out.append("deep home: segments %d, bosses %d" % [r.parts.segment, r.parts.boss])
-	if r.parts.codex != Config.INYEON.codex * x:
+	if r.parts.codex != roundi(Config.INYEON.codex * x):
 		out.append("deep home: a new codex entry from 저승 어귀 gave %d" % r.parts.codex)
-	if not p.secrets.has(Config.SECRETS.soebu) or not p.chasa_down.has("soebu") or not p.deep_open.has("soebu"):
+	if not p.secrets.has(Config.SECRETS.soebu[0]) or not p.chasa_down.has("soebu") or not p.deep_open.has("soebu"):
 		out.append("deep home: the secret, 저승차사 down or 저승 어귀 open was not kept")
+	var again: Array = []
+	for i in 2: # the second time through 쇠부리터 its second secret, the third nothing more
+		var w2 := World.new(2 + i, p.build(), true, { "place": "soebu" })
+		w2.deep = true
+		w2.bosses = 2
+		w2.phase = "won"
+		again.append(p.return_from(w2).new.filter(func(n): return n[0] == "secret").size())
+	if again != [1, 0] or not p.secrets.has(Config.SECRETS.soebu[1]):
+		out.append("deep home: the second 저승차사 did not give the second secret, or a third gave more (%s)" % [again])
 	return out
 
 
@@ -392,7 +401,7 @@ static func _file() -> Array:
 	var p := Profile.new(3)
 	p.deep_open = ["sutgamagol"]
 	p.chasa_down = ["sutgamagol"]
-	p.secrets = [Config.SECRETS.sutgamagol]
+	p.secrets = [Config.SECRETS.sutgamagol[0]]
 	p.talks_read = ["first_return"]
 	p.codex.yokai = ["dokkaebi"]
 	var back = Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
