@@ -16,6 +16,7 @@ const PALETTE := {
 	"i": Color("#f3ecdc"), "I": Color("#cfc4ab"), "p": Color("#fffaf0"), "T": Color("#9c8f78"), # ivory robe
 	"w": Color("#fde3cc"), "U": Color("#5a4470"), "m": Color("#9a78b8"), "9": Color("#b8675c"),
 	"P": Color("#93c9b4"), "+": Color("#5b9b8c"), "=": Color("#3a6a66"), # dokkaebi skin
+	"^": Color("#efc191"), "%": Color("#d89a6a"), "&": Color("#b0704a"), "*": Color("#7a4634"), # folklore dokkaebi skin, ochre
 	"4": Color("#7a8194"), "5": Color("#565c70"), "6": Color("#3a3e4f"), "7": Color("#24262f"), # roof tiles
 	"8": Color("#9a4530"), "d": Color("#62291f"), "t": Color("#3f8f6b"), # pillar and dancheong
 	"<": Color("#a3c86a"), ">": Color("#6e9c48"), "~": Color("#46703a"), # goblin skin
@@ -193,6 +194,25 @@ const SPRITES := {
 		".kAk.",
 		".kAk.",
 		".kQk.",
+	],
+	# The folklore dokkaebi's knobbly club with gold studs ("금 나와라 뚝딱"), held upright in its right hand.
+	"dok2_club": [
+		"..kkkk..",
+		".klllLk.",
+		"kllylLnk",
+		"klllLLnk",
+		"klyllLyk",
+		"kllLlLnk",
+		"kLllyLnk",
+		".kLLLnk.",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
+		"..kLnk..",
 	],
 	# The dokkaebi's wooden club, in its right hand.
 	"dok_club": [
@@ -751,6 +771,41 @@ const HALVES := {
 		".......k+++=k...",
 		"......__________",
 	],
+	# A folklore dokkaebi (28x31): no horns. A shaggy mane that makes the head tall, heavy brows, a big round nose, a
+	# wide grin with two fangs, a pot belly, arms that hang to the knees, hemp shorts, big bare feet. Left half, lit.
+	"dok2_down": [
+		".....k..k..k..",
+		"....k1kk1kk1k.",
+		"..k.k111111111",
+		".k1k1111111111",
+		"..k11111111111",
+		".k111111111111",
+		".k111111k1%1%%",
+		"k11111k%%%%%%%",
+		".k1111k%We%%%%",
+		"k11111k%ee%%&&",
+		".k1111k%%%&^^^",
+		"k1111k&%%%&^*&",
+		".k111k1kkkkkkk",
+		"..k11k1kxxxxxx",
+		"...k1k1%kkWxxx",
+		"....kk1k&%kkkk",
+		"...kk&%%%%%%%%",
+		"..k%&%%%%%%%%%",
+		".k%&&k%%%%%%%%",
+		".k%&k.k%%%%%%%",
+		".k%&k.k&%%%%%%",
+		".k%&k.kYlYlYlY",
+		".k%&k.kiiiiiii",
+		".k%&k.kiIiiiii",
+		"k%%&&kkiiiiiii",
+		"k%&&*k.kIiiiIk",
+		".kkkk..k&%%k..",
+		"......k&%%%k..",
+		".....k&%%%%%k.",
+		".....kkkkkkkk.",
+		"....__________",
+	],
 	# A goblin (32x32 sample): pointed ears, a hooked nose, a toothy grin, a leather tunic. Left half, lit from the left.
 	"gob_down": [
 		"................",
@@ -844,13 +899,14 @@ const HALVES := {
 }
 
 ## Halves drawn with light from the left (_lit) instead of plain mirroring.
-const LIT := ["hd_swd_down", "md_gat", "md_down_body", "md_up_body", "kn_down", "dok_down", "gob_down"]
+const LIT := ["hd_swd_down", "md_gat", "md_down_body", "md_up_body", "kn_down", "dok_down", "gob_down", "dok2_down"]
 const EDGES := "._kTEzX"
 const SHADE := {
 	"p": "i", "i": "I", "I": "T", "w": "s", "s": "S", "S": "z", "c": "C", "C": "D", "D": "E",
 	"v": "V", "K": "V", "r": "R", "R": "X", "1": "2", "2": "3", "q": "V", "P": "+", "+": "=", "l": "L", "L": "n", "<": ">", ">": "~",
+	"%": "&", "&": "*",
 }
-const LIGHT := { "i": "p", "I": "i", "s": "w", "C": "c", "D": "C", "V": "K", "R": "r", "2": "1", "+": "P", "L": "l", ">": "<" }
+const LIGHT := { "i": "p", "I": "i", "s": "w", "C": "c", "D": "C", "V": "K", "R": "r", "2": "1", "+": "P", "L": "l", ">": "<", "&": "%" }
 
 const MD_SIZE := Vector2i(40, 44)
 const MD_SIDE_POSES := {
@@ -908,6 +964,7 @@ static func frames() -> Dictionary:
 			["swd_hip_side", 20, 31 + q[1], false],
 		] }
 	out["dokkaebi_down"] = { "size": Vector2i(32, 32), "layers": [["dok_down", 0, 0, false], ["dok_club", 1, 14, false]] }
+	out["dokkaebi2_down"] = { "size": Vector2i(34, 33), "layers": [["dok2_down", 4, 1, false], ["dok2_club", 2, 10, false]] }
 	out["goblin_down"] = { "size": Vector2i(32, 32), "layers": [["gob_down", 0, 0, false], ["gob_dagger", 5, 19, false]] }
 	out["knight_down"] = { "size": Vector2i(40, 44), "layers": [["kn_down", 0, 0, false], ["kn_sword", 34, 26, false]] }
 	out["hd_swordsman_down"] = { "size": Vector2i(48, 52), "layers": [["hd_swd_down", 0, 0, false], ["hd_sword", 36, 29, false], ["hd_knot", 17, 34, false]] }
