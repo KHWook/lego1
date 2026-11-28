@@ -24,6 +24,7 @@
 - `src/sim/profile.gd`: 원정 사이에 남는 것(인연, 해금, 가방, 도감, 준비한 빌드, 설정, 드롭 rng). 순수 데이터다. 원정마다 드롭 시드를 World에 주고, 귀환(`return_from`)과 합치기·녹이기·다시 뽑기·해금의 규칙을 갖는다. `src/save.gd`가 그것을 `user://profile.json`에 쓰고 읽는다(버전, 옆에 쓰고 이름 바꾸기, 모르는 항목 지키기, 못 읽는 파일 옮겨 두기: era-game의 records.gd를 따름). 시뮬레이션 밖이다.
 - `src/menu.gd`: 원정 사이의 화면(주막, 원정 준비, 가방, 도감, 설정). Profile의 규칙으로만 바꾸고, 바뀔 때마다 main.gd가 저장한다.
 - `src/art/`: 그림. `sprites.gd`는 글자 격자로 그린 스프라이트(글자 하나가 픽셀 하나, 그림 세션이 고친다), `painter.gd`는 월드를 읽어서 어떤 그림을 어디에 그릴지 정한다(8방향, 프레임마다 다른 길이, 조준 각도로 돌린 칼 궤적, 하얀 번쩍임, 바닥 예고). `effects.gd`는 `world.events`를 읽어 불꽃·먼지 입자와 화면 흔들림을 만든다(자기 생성기를 쓰고 월드 rng를 쓰지 않는다).
+- `src/audio/`: 소리. `synth.gd`는 코드로 만든 악기, `music.gd`는 상황별 곡(장단과 음계의 글자 줄, 상황 → 곡을 고르는 한 곳 `SOURCES`, 박에 맞춰 넘어가기, 겹, 물러나기), `sfx.gd`는 효과음과 `world.events`를 듣는 `Ears`, `sound.gd`는 플레이어들(`main.gd`가 `after_step`과 `frame`만 부른다). 월드를 읽기만 한다(D4).
 - `tools/`: 검사, 테스트, 리플레이. `./verify`가 입구다.
 
 ## 2. 게임 결정론 (D)
@@ -57,7 +58,7 @@ Godot 내장 물리(`CharacterBody2D`, `move_and_slide`)는 게임 규칙에 쓰
 예외는 그 줄 끝에 `# check-ok: <이유>`. 이유 없는 예외는 받지 않는다.
 
 ## 4. 완료의 정의 (G)
-- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
+- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 소리 장면(`tools/sound_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
 - G2. 게임플레이가 바뀌면 `./verify --update-golden`으로 일부러 다시 기록하고 DECISIONS에 남긴다. 골든 직접 편집은 막혀 있다(`.claude/settings.json`의 deny).
 - G3. 말이 아니라 증거. 검사 출력, 렌더한 프레임, 리플레이 결과를 보여준다.
 - G4. 검사도 검사한다. 규칙마다 `bad`/`good` 줄이 있고 `./verify`가 매번 자체 테스트를 돌린다. B1만 예외다(깨진 스크립트를 부르면 통과하는 실행에도 오류 줄이 찍힌다). B1은 심어 본 오류로 확인했다(`docs/DECISIONS.md`).
