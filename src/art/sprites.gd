@@ -14,7 +14,12 @@ const PALETTE := {
 	"1": Color("#5a5470"), "2": Color("#2f2b40"), "3": Color("#1e1b2a"), # hair
 	"v": Color("#4d4862"), "V": Color("#24212f"), "u": Color(0.1, 0.09, 0.15, 0.62), # gat: the brim is horsehair, half see-through
 	"i": Color("#f3ecdc"), "I": Color("#cfc4ab"), "p": Color("#fffaf0"), "T": Color("#9c8f78"), # ivory robe
-	"w": Color("#fde3cc"), "U": Color("#5a4470"), "m": Color("#9a78b8"), "9": Color("#b8675c"), "E": Color("#1a2442"), "K": Color("#3a3550"), "q": Color("#55506a"), # the 48x56 test
+	"w": Color("#fde3cc"), "U": Color("#5a4470"), "m": Color("#9a78b8"), "9": Color("#b8675c"),
+	"P": Color("#93c9b4"), "+": Color("#5b9b8c"), "=": Color("#3a6a66"), # dokkaebi skin
+	"4": Color("#7a8194"), "5": Color("#565c70"), "6": Color("#3a3e4f"), "7": Color("#24262f"), # roof tiles
+	"8": Color("#9a4530"), "d": Color("#62291f"), "t": Color("#3f8f6b"), # pillar and dancheong
+	"<": Color("#a3c86a"), ">": Color("#6e9c48"), "~": Color("#46703a"), # goblin skin
+	"E": Color("#1a2442"), "K": Color("#3a3550"), "q": Color("#55506a"), # the 48x56 test
 	"a": Color("#eef2f7"), "A": Color("#b4bfcd"), "Z": Color("#7a849b"), "Q": Color("#4b5170"), # steel
 	"c": Color("#5a70a3"), "C": Color("#384d7e"), "D": Color("#24345a"), # vest
 	"r": Color("#f2735a"), "R": Color("#c8403f"), "X": Color("#82263a"), # scarf and cape
@@ -188,6 +193,132 @@ const SPRITES := {
 		".kAk.",
 		".kAk.",
 		".kQk.",
+	],
+	# The dokkaebi's wooden club, in its right hand.
+	"dok_club": [
+		"..kkk.",
+		".klLLk",
+		"klLLnk",
+		"kLLnLk",
+		"klLLnk",
+		".kLnk.",
+		".kLnk.",
+		"..kLk.",
+		"..kLk.",
+		"..kLk.",
+		"..kLk.",
+	],
+	# A corner of a giwa house (48x48 sample): tiled roof, eave tile ends, rafters, a dancheong band, pillar, wall, window, stone base.
+	"hanok_corner": [
+		"..........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+		"..........k7777777777777777777777777777777777777",
+		".........kiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+		".........k66666666666666666666666666666666666666",
+		".........ki6456645664566456645664566456645664566",
+		"........ki66456645664566456645664566456645664566",
+		"........ki66456645664566456645664566456645664566",
+		".......ki677567756775677567756775677567756775677",
+		"......ki4566456645664566456645664566456645664566",
+		"......ki4566456645664566456645664566456645664566",
+		".....ki64566456645664566456645664566456645664566",
+		".....ki75677567756775677567756775677567756775677",
+		"....ki664566456645664566456645664566456645664566",
+		"...ki5664566456645664566456645664566456645664566",
+		"...ki5664566456645664566456645664566456645664566",
+		"..ki56775677567756775677567756775677567756775677",
+		"..ki45664566456645664566456645664566456645664566",
+		".ki645664566456645664566456645664566456645664566",
+		"ki6645664566456645664566456645664566456645664566",
+		".k66i466i466i466i466i466i466i466i466i466i466i466",
+		"...k77777777777777777777777777777777777777777777",
+		".....klnnlnnlnnlnnlnnlnnlnnlnnlnnlnnlnnlnnlnnlnn",
+		"......ktCRRCttCRRCttCRRCttCRRCttCRRCttCRRCttCRRC",
+		"......k77777777777777777777777777777777777777777",
+		"......k88dk8888888888888888888888888888888888888",
+		"......k88dkddddddddddddddddddddddddddddddddddddd",
+		"......k88dkIIIIIIIIIIIIIIILnIIIIIIIIIIIIIIIIIIII",
+		"......k88dkiiiiiiiiiiiiiiiLniiLLLLLLLLLLLLLLLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLlllllllllllllLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLlllllllllllllLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLpplpplpplpplpLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiLLLLLLLLLLLLLLLiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiiiiiiiiiiiiiiiiiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiiiiiiiiiiiiiiiiiii",
+		"......k88dkiiiiiiiiiiiiiiiLniiiiiiiiiiiiiiiiiiii",
+		"......k88dkLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+		"....kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		"....kBBBkBBBBBBBkBBBBBBBkBBBBBBBkBBBBBBBkBBBBBBB",
+		"....kNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+		"....____________________________________________",
+	],
+	# The goblin's dagger, in its right hand.
+	"gob_dagger": [
+		".k..",
+		"kak.",
+		"kak.",
+		"kak.",
+		"kYYk",
+		".kn.",
+		".kn.",
+	],
+	# A corner of a half-timbered house (48x48 sample): tiled roof, timber frame, plaster, braces, a glass window, stone base.
+	"timber_corner": [
+		"............knkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+		"............knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"...........knrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrr",
+		"...........knRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRR",
+		"..........knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"..........knrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrr",
+		".........knRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRR",
+		".........knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"........knrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrr",
+		"........knRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRR",
+		".......knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		".......knXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrr",
+		"......knRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRR",
+		"......knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		".....knrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrr",
+		".....knRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRR",
+		"....knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"....knrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrrrrrXrr",
+		"...knRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRRRRRXRR",
+		"...knXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+		"....77777777777777777777777777777777777777777777",
+		"......nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+		"......nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+		"......nLIIIIIIIIIInLIIIIIIIIIInLIIIIIIIIIInLIIII",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinnnnnnnninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinccnnDDninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinnnnnnnninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinDDnnccninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinDDnnDDninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLinnnnnnnninLiiii",
+		"......nLiiiiiiiiiinLiiiiiiiiiinLiiiiiiiiiinLiiii",
+		"......nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+		"......nLnniiiiiiiinLnniiiiiiiinLnniiiiiiiinLnnii",
+		"......nLinniiiiiiinLinniiiiiiinLinniiiiiiinLinni",
+		"......nLiinniiiiiinLiinniiiiiinLiinniiiiiinLiinn",
+		"......nLiiinniiiiinLiiinniiiiinLiiinniiiiinLiiin",
+		"......nLiiiinniiiinLiiiinniiiinLiiiinniiiinLiiii",
+		"......nLiiiiinniiinLiiiiinniiinLiiiiinniiinLiiii",
+		"......nLiiiiiinniinLiiiiiinniinLiiiiiinniinLiiii",
+		"......nLiiiiiiinninLiiiiiiinninLiiiiiiinninLiiii",
+		"......nLiiiiiiiinnnLiiiiiiiinnnLiiiiiiiinnnLiiii",
+		"......nLiiiiiiiiinnLiiiiiiiiinnLiiiiiiiiinnLiiii",
+		"......nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+		"....kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		"....kBBBkBBBBBBBkBBBBBBBkBBBBBBBkBBBBBBBkBBBBBBB",
+		"....kNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+		"....____________________________________________",
 	],
 	# The sash's knot and tassel, left of centre (48x56 test).
 	"hd_knot": [
@@ -585,6 +716,76 @@ const HALVES := {
 		"..........TIiIIiIIiI",
 		"..........TTTTTTTTTT",
 	],
+	# A dokkaebi (32x32 sample): one horn, a wild mane, a grin, a straw cape. Left half, lit from the left.
+	"dok_down": [
+		"................",
+		"...............k",
+		"..............ki",
+		"..............kI",
+		".....k...k...kiI",
+		"....kDk.kDk.kDiI",
+		"....kDDkDDDkDDDi",
+		"...kDDDDDDDDDDDD",
+		"..kDDDDDDDDDDDDD",
+		"..kDDD+PPPPPPPPP",
+		"..kDD+PPPPPPPPPP",
+		"..kD+PPkkkkkPPPP",
+		"..kD+PPkWyek+PPP",
+		"..kD+PPkyeek+PPP",
+		"..kD+PPPkkkPPPPP",
+		"..kD++kkkkkkkkkk",
+		"..kD+kppXpppXppp",
+		"...kD+=kXXXXXXXX",
+		"....kD=+kkkkkkkk",
+		"......k=++++++++",
+		".......kk=======",
+		"....kP+klLlLlLlL",
+		"...kP++klLlLlLlL",
+		"...kP+=knLlLlLlL",
+		"...k+==knLnLlLnL",
+		"...kPPkknLnLnLnL",
+		"...kkk.kCCCCCCCC",
+		".......kCCCCCCDD",
+		"........kCCDk...",
+		"........k++=k...",
+		".......k+++=k...",
+		"......__________",
+	],
+	# A goblin (32x32 sample): pointed ears, a hooked nose, a toothy grin, a leather tunic. Left half, lit from the left.
+	"gob_down": [
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"..........kkkkkk",
+		"........kk<<<<<<",
+		".......k<<<<>>>>",
+		"kk....k<<>>>>>>>",
+		"k<k...k<>>>>>>>>",
+		".k<kk.k>>kkkk>>>",
+		"..k<<kk>kyyek>>>",
+		"...k<>>>kyeek>><",
+		"....k>>>>kkk>>~<",
+		"....k>>>>>>>>~~<",
+		"....k>>>>>>>>>kk",
+		".....k>kkkkkkkkk",
+		".....k>kpXpXXXXX",
+		"......kk>kkkkkkk",
+		"........kk>>>>>>",
+		".........k~~~~~~",
+		"......kk<klllllL",
+		".....k<<>klLLLLL",
+		".....k<>>kLLLLLL",
+		".....k>>~knnnnny",
+		".....k<>kkLlLLLL",
+		".....kkk.kLLLLLL",
+		".........kkkkkkk",
+		"..........k>>k..",
+		"..........k>~k..",
+		".........knnnk..",
+		"......__________",
+	],
 	# The swordsman at 48x56 (a style test): taller, outlines in each material's own dark, more shades. Left half.
 	"hd_swd_down": [
 		"........................",
@@ -643,13 +844,13 @@ const HALVES := {
 }
 
 ## Halves drawn with light from the left (_lit) instead of plain mirroring.
-const LIT := ["hd_swd_down", "md_gat", "md_down_body", "md_up_body", "kn_down"]
+const LIT := ["hd_swd_down", "md_gat", "md_down_body", "md_up_body", "kn_down", "dok_down", "gob_down"]
 const EDGES := "._kTEzX"
 const SHADE := {
 	"p": "i", "i": "I", "I": "T", "w": "s", "s": "S", "S": "z", "c": "C", "C": "D", "D": "E",
-	"v": "V", "K": "V", "r": "R", "R": "X", "1": "2", "2": "3", "q": "V",
+	"v": "V", "K": "V", "r": "R", "R": "X", "1": "2", "2": "3", "q": "V", "P": "+", "+": "=", "l": "L", "L": "n", "<": ">", ">": "~",
 }
-const LIGHT := { "i": "p", "I": "i", "s": "w", "C": "c", "D": "C", "V": "K", "R": "r", "2": "1" }
+const LIGHT := { "i": "p", "I": "i", "s": "w", "C": "c", "D": "C", "V": "K", "R": "r", "2": "1", "+": "P", "L": "l", ">": "<" }
 
 const MD_SIZE := Vector2i(40, 44)
 const MD_SIDE_POSES := {
@@ -706,6 +907,8 @@ static func frames() -> Dictionary:
 			["md_side_legs_%s" % q[0], 0, 38, false], ["md_side_body", 0, 10 + q[1], false], ["md_gat", 0, q[1], false],
 			["swd_hip_side", 20, 31 + q[1], false],
 		] }
+	out["dokkaebi_down"] = { "size": Vector2i(32, 32), "layers": [["dok_down", 0, 0, false], ["dok_club", 1, 14, false]] }
+	out["goblin_down"] = { "size": Vector2i(32, 32), "layers": [["gob_down", 0, 0, false], ["gob_dagger", 5, 19, false]] }
 	out["knight_down"] = { "size": Vector2i(40, 44), "layers": [["kn_down", 0, 0, false], ["kn_sword", 34, 26, false]] }
 	out["hd_swordsman_down"] = { "size": Vector2i(48, 52), "layers": [["hd_swd_down", 0, 0, false], ["hd_sword", 36, 29, false], ["hd_knot", 17, 34, false]] }
 	return out
