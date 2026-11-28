@@ -1,19 +1,30 @@
 ## Decides what is painted where, by reading the world (D4): the ground, then the swordsman in the view and pose his
 ## facing and walking call for. The pictures are src/art/sprites.gd's frames, made into textures once.
+## The body faces 8 ways (docs/CONCEPT.md, 방향과 모션): five drawn views (front, front diagonal, side, back
+## diagonal, back), the side and the diagonals drawn facing right and flipped for the left. Until a diagonal view is
+## drawn, its way shows the nearest view that is: the front or the back.
 extends RefCounted
 
 const Sprites := preload("res://src/art/sprites.gd")
 const Config := preload("res://src/sim/config.gd")
 
-const VIEWS := ["down", "up", "side"]
+const VIEWS := ["down", "up", "side"] # drawn now; A2 holds that they stay drawn
+## The diagonal views and the drawn view each falls back to while it is missing. Their names are provisional until
+## the art session writes them in docs/shots/art-1.md: change them here, nothing else reads them.
+const DIAGONALS := { "downdiag": "down", "updiag": "up" }
+## The view for each of the 8 ways, counted clockwise on the screen from right (y is down), and whether it is
+## flipped: right, down-right, down, down-left, left, up-left, up, up-right.
+const WAYS := [
+	["side", false], ["downdiag", false], ["down", false], ["downdiag", true],
+	["side", true], ["updiag", true], ["up", false], ["updiag", false],
+]
 const IDLE := ["idle0", "idle1"]
 const WALK := ["walk0", "walk1", "walk2", "walk3"]
-const BODY := "md_swordsman_%s_%s" # view, pose: the 40x44 swordsman (Sprites.frames); side faces right
+const BODY := "md_swordsman_%s_%s" # view, pose: the 40x44 swordsman (Sprites.frames); side and diagonals face right
 const BODY_SIZE := Vector2(40.0, 44.0)
 const FEET := Vector2(20.0, 42.0) # where in the picture the feet are: World.player.pos is drawn there
 const STRIDE := 24.0 # pixels walked per walking frame: two frames are a step, so at speed 160 about 3 steps a second
 const BREATHE := 30 # steps per idle frame
-const SIDE_SLACK := 0.01 # a facing turns the side view on only when it is this much more across than up or down
 const SHADOW := Color(0.04, 0.02, 0.06, 0.32)
 const SHADOW_SIZE := Vector2(13.0, 4.0) # half the ground shadow's width and height
 const GROUND := Color("#5d6b4a") # a field of grass until the places are drawn (stage 3)
@@ -22,27 +33,42 @@ const PEBBLE := Color("#4d5a3d")
 const TUFT_EVERY := 23 # one grid cell in this many has a tuft or a pebble
 const CELL := 16
 
-var textures := {} # frame name -> ImageTexture; a side frame's "_left" is flipped
+var textures := {} # frame name -> ImageTexture; "<name>_left" is the same frame flipped
+var drawn := {} # the body frames Sprites draws, of names() and the diagonals: body_frame picks among them
 var ground: ImageTexture
 
 
 func _init() -> void:
-	for name in names():
+	drawn = drawn_frames()
+	for name in drawn:
 		var img := Sprites.image(name)
 		textures[name] = ImageTexture.create_from_image(img)
-		if name.contains("_side_"):
-			var left := img.duplicate()
-			left.flip_x()
-			textures[name + "_left"] = ImageTexture.create_from_image(left)
+		var left := img.duplicate()
+		left.flip_x()
+		textures[name + "_left"] = ImageTexture.create_from_image(left)
 	ground = ImageTexture.create_from_image(ground_image())
 
 
-## Every frame name the painter looks up in Sprites (A2 holds that each is drawn).
+## Every frame name the painter needs from Sprites (A2 holds that each is drawn).
 static func names() -> Array:
+	return _frames(VIEWS)
+
+
+static func _frames(views: Array) -> Array:
 	var out := []
-	for view in VIEWS:
+	for view in views:
 		for pose in IDLE + WALK:
 			out.append(BODY % [view, pose])
+	return out
+
+
+## The body frames Sprites draws now, as a set: the needed ones and whichever diagonal ones exist.
+static func drawn_frames() -> Dictionary:
+	var have := Sprites.frames()
+	var out := {}
+	for name in _frames(VIEWS + DIAGONALS.keys()):
+		if have.has(name):
+			out[name] = true
 	return out
 
 
@@ -56,18 +82,23 @@ static func problems() -> Array:
 	return out
 
 
-## The frame the swordsman shows: [name, flipped]. The view follows his facing (across shows the side, flipped
-## when he faces left); the pose steps with the distance walked while he walks, and breathes while he stands.
-static func body_frame(p, steps: int) -> Array:
-	var view := "down"
-	if absf(p.face.x) > absf(p.face.y) + SIDE_SLACK:
-		view = "side"
-	elif p.face.y < 0.0:
-		view = "up"
+## Which of the 8 ways (WAYS) a facing is: the nearest, counted clockwise from right.
+static func way(face: Vector2) -> int:
+	return posmod(roundi(face.angle() / (TAU / WAYS.size())), WAYS.size())
+
+
+## The frame the swordsman shows: [name, flipped], among the frames in have (drawn_frames()). The view follows his
+## facing (WAYS; a diagonal not drawn yet shows the front or the back, unflipped); the pose steps with the distance
+## walked while he walks, and breathes while he stands.
+static func body_frame(p, steps: int, have: Dictionary) -> Array:
 	var pose: String = IDLE[(steps / BREATHE) % IDLE.size()]
 	if p.vel != Vector2.ZERO:
 		pose = WALK[int(p.walked / STRIDE) % WALK.size()]
-	return [BODY % [view, pose], view == "side" and p.face.x < 0.0]
+	var w: Array = WAYS[way(p.face)]
+	var name: String = BODY % [w[0], pose]
+	if not have.has(name):
+		return [BODY % [DIAGONALS[w[0]], pose], false]
+	return [name, w[1]]
 
 
 func draw(canvas: CanvasItem, world) -> void:
@@ -77,7 +108,7 @@ func draw(canvas: CanvasItem, world) -> void:
 	canvas.draw_set_transform(feet, 0.0, SHADOW_SIZE / SHADOW_SIZE.x)
 	canvas.draw_circle(Vector2.ZERO, SHADOW_SIZE.x, SHADOW)
 	canvas.draw_set_transform(Vector2.ZERO)
-	var f := body_frame(p, world.steps)
+	var f := body_frame(p, world.steps, drawn)
 	canvas.draw_texture(textures[f[0] + ("_left" if f[1] else "")], feet - FEET)
 
 

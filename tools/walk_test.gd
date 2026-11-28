@@ -1,8 +1,9 @@
 ## Walking does what it says: each key walks its way at Config.PLAYER.speed, two keys go diagonally no faster,
 ## opposite keys cancel, the stick steers at full speed whichever way it points and wins over the keys, the field's
 ## edge stops the feet, facing stays when you stop, and attack, skill and dodge change nothing yet. The painter shows
-## the view the facing calls for (the side flipped for left), steps while walking and breathes while standing. The bot
-## walks its whole route inside the field, the same every time.
+## the view each of the 8 ways calls for (the side and the diagonals flipped for left; the front or the back for a
+## diagonal not drawn yet), steps while walking and breathes while standing. The bot walks its whole route inside the
+## field, the same every time.
 extends RefCounted
 
 const World := preload("res://src/sim/world.gd")
@@ -109,19 +110,36 @@ static func _idle_actions() -> Array:
 	return out
 
 
+## The 8 ways: with only the drawn views (front, back, side), and with the diagonals drawn too (a set that has them).
 static func _views() -> Array:
 	var out := []
-	var w = World.new()
-	var want := { "down": ["md_swordsman_down", false], "up": ["md_swordsman_up", false],
-		"right": ["md_swordsman_side", false], "left": ["md_swordsman_side", true] }
-	for key in want:
-		w.step(_frame([key]))
-		var f := Painter.body_frame(w.player, w.steps)
-		if not f[0].begins_with(want[key][0]) or f[1] != want[key][1]:
-			out.append("walking %s shows %s (flipped %s), not %s (flipped %s)" % [key, f[0], f[1], want[key][0], want[key][1]])
-	w.step(_frame(["down", "left"]))
-	if not Painter.body_frame(w.player, w.steps)[0].begins_with("md_swordsman_down"):
-		out.append("walking down and left shows %s; a diagonal shows the front or the back" % Painter.body_frame(w.player, w.steps)[0])
+	var now := Painter.drawn_frames()
+	var all := now.duplicate()
+	for view in Painter.DIAGONALS:
+		for pose in Painter.IDLE + Painter.WALK:
+			all[Painter.BODY % [view, pose]] = true
+	# held keys, then [view, flipped] with the diagonals missing, then with them drawn
+	var cases := [
+		[["down"], ["down", false], ["down", false]], [["up"], ["up", false], ["up", false]],
+		[["right"], ["side", false], ["side", false]], [["left"], ["side", true], ["side", true]],
+		[["down", "right"], ["down", false], ["downdiag", false]], [["down", "left"], ["down", false], ["downdiag", true]],
+		[["up", "right"], ["up", false], ["updiag", false]], [["up", "left"], ["up", false], ["updiag", true]],
+	]
+	for c in cases:
+		var w = World.new()
+		w.step(_frame(c[0]))
+		for i in 2:
+			var have: Dictionary = [now, all][i]
+			var f := Painter.body_frame(w.player, w.steps, have)
+			var want: Array = c[1 + i]
+			if not f[0].begins_with("md_swordsman_%s_" % want[0]) or f[1] != want[1] or not have.has(f[0]):
+				out.append("walking %s %s shows %s (flipped %s), not the %s view (flipped %s)" % ["+".join(c[0]),
+					["before the diagonals are drawn", "with the diagonals drawn"][i], f[0], f[1], want[0], want[1]])
+	var seen := {}
+	for d in Config.STICK_DIRECTIONS:
+		seen[Painter.way(Vector2.from_angle(TAU * d / Config.STICK_DIRECTIONS))] = true
+	if seen.size() != Painter.WAYS.size():
+		out.append("the stick turned all the way round faced %d ways, not %d" % [seen.size(), Painter.WAYS.size()])
 	return out
 
 
@@ -131,14 +149,14 @@ static func _poses() -> Array:
 	var seen := {}
 	for i in 120:
 		w.step(_frame(["right"]))
-		seen[Painter.body_frame(w.player, w.steps)[0]] = true
+		seen[Painter.body_frame(w.player, w.steps, Painter.drawn_frames())[0]] = true
 	for pose in Painter.WALK:
 		if not seen.has("md_swordsman_side_" + pose):
 			out.append("two seconds of walking right never showed md_swordsman_side_%s" % pose)
 	seen = {}
 	for i in 120:
 		w.step(_frame([]))
-		seen[Painter.body_frame(w.player, w.steps)[0]] = true
+		seen[Painter.body_frame(w.player, w.steps, Painter.drawn_frames())[0]] = true
 	for pose in Painter.IDLE:
 		if not seen.has("md_swordsman_side_" + pose):
 			out.append("two seconds of standing never showed md_swordsman_side_%s" % pose)
