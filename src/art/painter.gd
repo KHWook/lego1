@@ -45,7 +45,7 @@ const ENEMY_ART := {
 }
 ## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
 const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
-	"imu_seg0", "imu_seg1", "imu_seg_small", "imu_tail", "fx_dive0", "fx_dive1", "fx_dive2", "fx_burst0", "fx_burst1",
+	"imu_seg0", "imu_seg1", "imu_seg_mid", "imu_seg_small", "imu_tail", "fx_dive0", "fx_dive1", "fx_dive2", "fx_burst0", "fx_burst1",
 	"fx_burst2", "fx_jet_seg", "fx_jet_tip"]
 ## The rest of art-5's pieces it draws: the grabbing hand, sprays, gusts, hardening rings, molten pools, broken
 ## armour, flying scraps.
@@ -605,7 +605,9 @@ func _hazard(canvas: CanvasItem, h: Dictionary, steps: int) -> void:
 		var n := 18
 		for i in n:
 			var at: Vector2 = h.pos + Vector2.from_angle(TAU * i / n + steps * 0.01) * h.radius * (1.0 + h.inner) / 2.0
-			canvas.draw_texture(seg, (at - seg.get_size() / 2.0).round())
+			canvas.draw_set_transform(at.round(), TAU * i / n + steps * 0.01 + PI / 2.0) # along the ring
+			canvas.draw_texture(seg, -seg.get_size() / 2.0)
+			canvas.draw_set_transform(Vector2.ZERO)
 		return
 	if h.what == "molten":
 		var pool := texture("fx_molten%d" % flicker)
@@ -688,9 +690,12 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		return
 	var parts: Array = e.parts()
 	for i in range(parts.size() - 1, 0, -1):
-		var name := "imu_seg_small" if i > parts.size() * 2 / 3 else "imu_seg%d" % (i % 2)
-		var seg := texture(name)
-		canvas.draw_texture(seg, (parts[i][0] - seg.get_size() / 2.0 - Vector2(0.0, 6.0)).round())
+		var third: int = (i - 1) * 3 / maxi(1, parts.size() - 1) # thinning head to tail (art-6.md): seg0/1, seg_mid, seg_small
+		var seg := texture(["imu_seg%d" % (i % 2), "imu_seg_mid", "imu_seg_small"][mini(third, 2)])
+		var toward: Vector2 = parts[i - 1][0] - parts[i][0] # turned along the chain, about its middle
+		canvas.draw_set_transform(parts[i][0].round() - Vector2(0.0, 6.0), toward.angle() if toward != Vector2.ZERO else 0.0)
+		canvas.draw_texture(seg, -seg.get_size() / 2.0)
+		canvas.draw_set_transform(Vector2.ZERO)
 	var tail := texture("imu_tail")
 	var last: Vector2 = parts.back()[0]
 	var before: Vector2 = parts[parts.size() - 2][0] if parts.size() > 1 else e.pos
