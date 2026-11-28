@@ -12,6 +12,7 @@ const Config := preload("res://src/sim/config.gd")
 const Painter := preload("res://src/art/painter.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Hud := preload("res://src/hud.gd")
+const Enemy := preload("res://src/sim/enemy.gd")
 
 const EPS := 0.001
 
@@ -30,6 +31,7 @@ static func run() -> Array:
 	out.append_array(_ground())
 	out.append_array(_wrap())
 	out.append_array(_hud_label())
+	out.append_array(_bodies())
 	return out
 
 
@@ -242,3 +244,24 @@ static func _hud_label() -> Array:
 	var shown: String = hud.labels[0].text if not hud.labels.is_empty() else ""
 	hud.free()
 	return [] if shown.contains("\n") and shown.replace("\n", " ") == "보상의 질과 인연 2배 · 쓰러지면 1개만 남는다" else ["the HUD's label does not show its words broken between words: '%s'" % shown]
+
+
+## An enemy's radius follows the body it is drawn with (Config.BODY): BODY.share of half its width, the mean of its
+## front and its side at rest, within BODY.slack px. So art that redraws one bigger or thinner fails here until its
+## row's radius is set again. Those that grow by stage (그슨대, 어둑시니) and 이무기 (parts) have their own radii.
+static func _bodies() -> Array:
+	var out := []
+	for k in Config.ENEMIES:
+		var en: Dictionary = Config.ENEMIES[k]
+		if not Painter.ENEMY_ART.has(en.art) or en.has("stages") or Painter.ENEMY_ART[en.art].get("float", false):
+			continue
+		var row: Dictionary = Painter.ENEMY_ART[en.art]
+		var prefix: String = row.get("prefixes", [en.art]).back()
+		var wide := 0.0
+		for view in ["down", "side"]:
+			wide += Sprites.image(Painter.BODY % [prefix, view, "idle", 0]).get_used_rect().size.x / 2.0
+		var want: float = Config.BODY.share * wide / 2.0
+		var have: float = Enemy.size_radius(en)
+		if absf(have - want) > Config.BODY.slack:
+			out.append("%s's radius is %.1f but its drawn body asks for %.1f (%.0f%% of half its width, front and side). Fix: set its radius in Config.ENEMIES, then ./verify --update-golden." % [k, have, want, Config.BODY.share * 100.0])
+	return out

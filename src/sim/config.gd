@@ -249,6 +249,11 @@ const ROLL := {
 	"steps": 26, "slide_from": 3, "slide_until": 16, "speed": 330.0, "invuln": 18, "cooldown": 90,
 }
 
+## An enemy's radius is share of half the width of the body it is drawn with (the mean of its front and its side at
+## rest), give or take slack px: tools/walk_test.gd's _bodies holds every row to it, so a redrawn body asks for its
+## radius again. The radius is the circle at its feet: a taller drawing does not widen it.
+const BODY := { "share": 0.8, "slack": 3.0 }
+
 ## The enemies (docs/CONCEPT.md, 요괴 15종). Each moves by move: "walk" up to him until reach px, "keep" (stays
 ## about keep px off and throws), "float" (drifts at him). art and ways name its drawings (Painter): 4 ways from three
 ## views, or 8 from five. armor: an elite or a boss, which never staggers and which ice only slows (자는 동안 정한 것).
@@ -301,7 +306,7 @@ const ENEMIES := {
 		],
 	},
 	"hwama": {
-		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 22.0, "hard": 1.0, "element": "fire",
+		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 20.0, "hard": 1.0, "element": "fire",
 		"armor": true, "boss": true, "move": "walk", "reach": 90.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
 		"attacks": [
@@ -338,7 +343,7 @@ const ENEMIES := {
 			"cooldown": 0, "damage": 1, "ahead": 0.0, "radius": 18.0 }],
 	},
 	"jara": {
-		"name": "자라 장군", "art": "jara", "ways": 8, "hp": 22.0, "speed": 32.0, "radius": 20.0, "hard": 1.0, "element": "water",
+		"name": "자라 장군", "art": "jara", "ways": 8, "hp": 22.0, "speed": 32.0, "radius": 17.0, "hard": 1.0, "element": "water",
 		"armor": true, "move": "walk", "reach": 70.0, "keep": 0.0, "cooldown": 60, "stagger": 0, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 34.0, "apart_push": 4.0,
 		## its shell takes front blows: one that is not pierce from within shell radians of its facing does shell_damage
@@ -373,7 +378,7 @@ const ENEMIES := {
 			"cooldown": 0, "damage": 1, "count": 5, "length": 150.0, "width": 14.0 }],
 	},
 	"pul": {
-		"name": "풀무 귀신", "art": "pul", "ways": 8, "hp": 18.0, "speed": 40.0, "radius": 16.0, "hard": 1.0, "element": "metal",
+		"name": "풀무 귀신", "art": "pul", "ways": 8, "hp": 18.0, "speed": 40.0, "radius": 21.0, "hard": 1.0, "element": "metal",
 		"armor": true, "move": "keep", "reach": 0.0, "keep": 140.0, "cooldown": 60, "stagger": 0, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 30.0, "apart_push": 4.0,
 		"attacks": [
