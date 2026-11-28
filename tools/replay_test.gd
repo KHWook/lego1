@@ -42,6 +42,8 @@ static func play(session: Dictionary, steps: int = ReplayScript.STEPS) -> Dictio
 		lost += maxi(0, hp_was - w.player.hp)
 		for ev in w.events:
 			told[ev.kind] = told.get(ev.kind, 0) + 1
+			if ev.kind == "hurt": # a blow can take more than one (저승차사's name, a grown 어둑시니)
+				told["hurt_hp"] = told.get("hurt_hp", 0) + ev.get("amount", 1)
 		if (s + 1) % 60 == 0:
 			marks.append(digest(w))
 		done = s + 1
@@ -57,11 +59,11 @@ static func play(session: Dictionary, steps: int = ReplayScript.STEPS) -> Dictio
 ## swordsman must be told, or an effect (and later a sound) goes missing.
 static func untold(run: Dictionary) -> String:
 	var kills: int = run.events.get("kill", 0)
-	var hurts: int = run.events.get("hurt", 0)
+	var hurts: int = run.events.get("hurt_hp", 0)
 	var lost: int = run.summary.lost
 	if kills == run.summary.kills and hurts == lost:
 		return ""
-	return "events: world.events told of %d kills and %d hits on him, but %d dokkaebi fell and he lost %d hp. Fix: tell() wherever a kill or a hit on him happens (E1)." % [kills, hurts, run.summary.kills, lost]
+	return "events: world.events told of %d kills and %d hp of hits on him, but %d dokkaebi fell and he lost %d hp. Fix: tell() wherever a kill or a hit on him happens (E1)." % [kills, hurts, run.summary.kills, lost]
 
 
 ## Returns [ok: bool, message: String].

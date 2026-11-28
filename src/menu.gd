@@ -8,6 +8,7 @@ extends Node2D
 
 const Config := preload("res://src/sim/config.gd")
 const Sprites := preload("res://src/art/sprites.gd")
+const Story := preload("res://src/story.gd")
 const Hud := preload("res://src/hud.gd")
 
 signal changed # the profile changed: save it
@@ -30,6 +31,9 @@ const TOP_NAMES := { "codex": "도감", "bag": "가방", "settings": "설정" }
 const BUTTON := Vector2(64.0, 22.0)
 const DEPART := Rect2(400.0, 486.0, 160.0, 32.0)
 const LINE_PANEL := Rect2(470.0, 60.0, 460.0, 226.0) # right of the yard, clear of the people's spots (A5)
+const TALK_BOX := Rect2(470.0, 300.0, 460.0, 120.0) # under the line: the talk
+const CODEX_PAGES := ["신령과 신물", "요괴"]
+const CODEX_SAY := Rect2(120.0, 420.0, 720.0, 56.0) # what the codex says of the entry tapped
 const BACK := Rect2(20.0, 500.0, 90.0, 24.0)
 const RESON_BOX := Rect2(600.0, 300.0, 340.0, 170.0) # the prep screen's resonance box: the nearest resonances and the co-op
 const SLOT := 40.0 # a slot box on the prep and bag screens (ui_slot drawn 2x)
@@ -51,6 +55,8 @@ var selected := 0 # the bag item tapped, or 0
 var mode := "" # the bag's: "" or "merge" or "reroll" (waiting for the second item), "trait" (choosing a trait)
 var second := 0 # the second item of a merge, while its trait is chosen
 var note := "" # a line the bag shows after an action
+var codex_page := 0 # 0: spirits, gear forms and resonances; 1: yokai
+var codex_pick := "" # the codex entry tapped: a spirit, gear or yokai id (src/story.gd CODEX)
 var bag_filter := "all" # the bag's: which type it shows
 var bag_kind := "" # and which kind of it ("" for all)
 var bag_sort := "old"
@@ -99,7 +105,10 @@ static func icon(it: Dictionary, frame := 0) -> String:
 static func describe(it: Dictionary) -> String:
 	if it.type == "spirit":
 		return "%s령 %d레벨 · %s" % [Config.SPIRITS[it.kind].name, it.level, Config.TRAITS[it.trait].name]
-	return "%s · %s %s" % [Config.GEAR[it.kind].name, Config.OPTIONS[it.option].name, GRADE_NAMES.get(it.grade, "하")]
+	var line := "%s · %s %s" % [Config.GEAR[it.kind].name, Config.OPTIONS[it.option].name, GRADE_NAMES.get(it.grade, "하")]
+	if it.get("option2", "") != "": # from 저승 어귀: two options
+		line += " · %s %s" % [Config.OPTIONS[it.option2].name, GRADE_NAMES.get(it.get("grade2", 0.0), "하")]
+	return line
 
 
 func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0, centre := false) -> void:
@@ -261,6 +270,10 @@ func _tap_inn(pos: Vector2) -> void:
 	for who in Config.FOLK:
 		if folk_rect(who).has_point(pos):
 			person = who
+			var talk = talk_of(profile, who)
+			if talk != null and not profile.talks_read.has(talk.id): # opening it reads it
+				profile.talks_read.append(talk.id)
+				changed.emit()
 			return
 
 
@@ -398,6 +411,9 @@ func _tap_other(pos: Vector2) -> void:
 	if BACK.has_point(pos):
 		screen = "inn"
 		return
+	if screen == "codex":
+		_tap_codex(pos)
+		return
 	if screen == "settings":
 		var keys: Array = profile.settings.keys()
 		for i in keys.size():
@@ -455,6 +471,13 @@ func _inn() -> void:
 		_button(top_button(i), TOP_NAMES[TOP_BUTTONS[i]])
 	_button(DEPART, "원정 떠나기", true, true)
 	_label("원정 %d번 · 성공 %d번" % [profile.runs, profile.wins], Vector2(20.0, 46.0), SMALL, PAPER)
+	var fresh: Array = talks_ready(profile).map(func(t): return Config.FOLK[t.who].name)
+	if not fresh.is_empty(): # 새 대화 알림 (화면 구성): who has something to say
+		var names := []
+		for n in fresh:
+			if not names.has(n):
+				names.append(n)
+		_label("새 이야기: " + " · ".join(names), Vector2(0.0, 438.0), BIG, GOLD, Config.VIEW.x, true)
 	if note != "":
 		_label(note, Vector2(0.0, 456.0), SMALL, GOLD, Config.VIEW.x, true)
 	if person != "":
@@ -462,7 +485,7 @@ func _inn() -> void:
 
 
 ## A person's line: their unlocks in order, on a rope of beads (open, or not yet), each with its cost and, for the
-## next one, a button to buy it. The talk is a place kept for stage 6.
+## next one, a button to buy it; under it, the newest talk they have opened (src/story.gd).
 func _line(who: String) -> void:
 	draw_rect(LINE_PANEL.grow(2.0), GOLD)
 	draw_rect(LINE_PANEL, PANEL)
@@ -480,12 +503,15 @@ func _line(who: String) -> void:
 		draw_texture_rect(_texture("ui_bead_open" if open else "ui_bead_locked"), Rect2(LINE_PANEL.position.x + 16.0, y, 16.0, 16.0), false)
 		_label(row.name, Vector2(LINE_PANEL.position.x + 42.0, y), BIG, PAPER if open else GREY)
 		var what: String = "열림" if open else "인연 %d" % row.cost
-		if row.has("place") and open:
-			what = "열림 · 갈 수 있는 것은 5단계부터"
 		_label(what, Vector2(LINE_PANEL.position.x + 180.0, y + 2.0), SMALL, GOLD if open else PAPER)
 		if not open and profile.next_in_line(who) == ids[i]:
 			_button(unlock_button(i), "열기", profile.can_unlock(ids[i]), profile.can_unlock(ids[i]))
-	_label("이야기 (6단계)", Vector2(LINE_PANEL.position.x, LINE_PANEL.end.y - 22.0), SMALL, GREY, LINE_PANEL.size.x, true)
+	var talk = talk_of(profile, who)
+	if talk != null: # the talk this person has opened (the newest), under the line
+		draw_rect(TALK_BOX.grow(2.0), GOLD)
+		draw_rect(TALK_BOX, PANEL)
+		_label("
+".join(talk.lines), TALK_BOX.position + Vector2(16.0, 12.0), SMALL, PAPER, TALK_BOX.size.x - 32.0)
 
 
 func _prep() -> void:
@@ -504,6 +530,8 @@ func _prep() -> void:
 		draw_rect(r, PANEL if can else Color(PANEL, 0.5))
 		_label(Config.PLACE_LIST[id].name, r.position + Vector2(10.0, 4.0), BIG, PAPER if can else GREY)
 		var sub := "잘 나오는 것: %s령, %s" % [Config.SPIRITS[Config.PLACE_LIST[id].spirit].name, Config.GEAR[Config.PLACE_LIST[id].gear].name]
+		if profile.deep_open.has(id): # its boss has fallen: 저승 어귀 opens through it
+			sub += " · 저승 어귀" + (" (비결)" if profile.chasa_down.has(id) else "")
 		_label(sub if can else ("열림 · 5단계부터 갈 수 있다" if known else "보부상에게서 연다"), r.position + Vector2(10.0, 24.0), SMALL, PAPER if can else GREY)
 		if not known:
 			draw_texture_rect(_texture("ui_lock"), Rect2(r.end.x - 26.0, r.position.y + 10.0, 20.0, 22.0), false)
@@ -625,6 +653,15 @@ func _codex() -> void:
 	draw_texture(inn, Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
 	_label("도감", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
+	for i in CODEX_PAGES.size():
+		_button(codex_tab(i), CODEX_PAGES[i], true, codex_page == i)
+	if codex_pick != "":
+		draw_rect(CODEX_SAY, Color(PANEL, 0.9))
+		_label(Story.CODEX.get(codex_pick, ""), CODEX_SAY.position + Vector2(12.0, 8.0), SMALL, PAPER, CODEX_SAY.size.x - 24.0)
+	if codex_page == 1:
+		_yokai()
+		_button(BACK, "돌아가기")
+		return
 	var rows := [["정령", "spirit", Config.SPIRITS.keys()], ["장비 형태", "form", Config.FORMS.keys()], ["공명", "", []]]
 	for r in rows.size():
 		var y := 100.0 + r * 120.0
@@ -643,12 +680,12 @@ func _codex() -> void:
 		var seen: bool = profile.codex.resonance.has(key)
 		var nm: String = (Config.COOPS[key.trim_prefix("coop:")].name if key.begins_with("coop:") else Config.RESONANCES[key].name)
 		var at := Vector2(280.0 + (i % 5) * 130.0, 330.0 + (i / 5) * 26.0)
-		_label(("협공 " if key.begins_with("coop:") else "") + nm if seen else "?", at, SMALL, GOLD if seen else GREY, 124.0)
+		var shown: String = ("협공 " if key.begins_with("coop:") else "") + nm if seen else ("비결: " + _parts(key) if profile.secrets.has(key) else "?")
+		_label(shown, at, SMALL, GOLD if seen else (PAPER if profile.secrets.has(key) else GREY), 124.0)
 	_button(BACK, "돌아가기")
 
 
-static func _gear_of(
-form: String) -> String:
+static func _gear_of(form: String) -> String:
 	for g in Config.GEAR:
 		if Config.GEAR[g].form == form:
 			return g
@@ -713,3 +750,83 @@ func _bag_bar() -> void:
 		kname = Config.SPIRITS[bag_kind].name + "령" if bag_filter == "spirit" else Config.GEAR[bag_kind].name
 	_button(kind_rect(), "종류: " + kname, bag_filter != "all")
 	_button(sort_rect(), "정렬: " + SORT_NAMES[bag_sort])
+
+
+# --- The story (stage 6: src/story.gd) ------------------------------------------------------------------------
+
+## The talks that have opened (Story.TALKS: their when is met) and not been read yet, in their order.
+static func talks_ready(p) -> Array:
+	return Story.TALKS.filter(func(t): return opened(p, t) and not p.talks_read.has(t.id))
+
+
+## Whether a talk's when is met: its unlock bought, that many expeditions home, 저승차사 downed through that many places.
+static func opened(p, t: Dictionary) -> bool:
+	var w: Dictionary = t.when
+	if w.has("unlock") and not p.unlocked.has(w.unlock):
+		return false
+	if p.runs < w.get("runs", 0) or p.chasa_down.size() < w.get("chasa", 0):
+		return false
+	return true
+
+
+## The talk a person shows when tapped: their first unread one that has opened, else the last they have read, or null.
+static func talk_of(p, who: String):
+	var mine: Array = Story.TALKS.filter(func(t): return t.who == who and opened(p, t))
+	for t in mine:
+		if not p.talks_read.has(t.id):
+			return t
+	return mine.back() if not mine.is_empty() else null
+
+
+static func codex_tab(i: int) -> Rect2:
+	return Rect2(330.0 + i * 156.0, 50.0, 140.0, 24.0)
+
+
+## A codex entry's box: on the first page the spirit (row 0) or gear form (row 1) at i; on the yokai page the i-th.
+static func codex_rect(row: int, i: int) -> Rect2:
+	if row == 2:
+		return Rect2(140.0 + (i % 5) * 140.0, 100.0 + (i / 5) * 100.0, 120.0, 80.0)
+	return Rect2(Vector2(280.0 + i * 120.0, 90.0 + row * 120.0), Vector2(48.0, 48.0))
+
+
+## The yokai in the codex's order (Config.ENEMIES, the 혼 aside).
+static func yokai() -> Array:
+	return Config.ENEMIES.keys().filter(func(k): return k != "hon")
+
+
+func _tap_codex(pos: Vector2) -> void:
+	for i in CODEX_PAGES.size():
+		if codex_tab(i).has_point(pos):
+			codex_page = i
+			codex_pick = ""
+			return
+	if codex_page == 1:
+		var ks := yokai()
+		for i in ks.size():
+			if codex_rect(2, i).has_point(pos) and profile.codex.yokai.has(ks[i]):
+				codex_pick = ks[i]
+		return
+	for i in Config.SPIRITS.size():
+		var id: String = Config.SPIRITS.keys()[i]
+		if codex_rect(0, i).has_point(pos) and profile.codex.spirit.has(id):
+			codex_pick = id
+	for i in Config.FORMS.size():
+		var form: String = Config.FORMS.keys()[i]
+		if codex_rect(1, i).has_point(pos) and profile.codex.form.has(form):
+			codex_pick = _gear_of(form)
+
+
+## The codex's yokai page: each yokai met (downed and brought home) by name, the rest "?"; one tapped says its line.
+func _yokai() -> void:
+	var ks := yokai()
+	for i in ks.size():
+		var r := codex_rect(2, i)
+		var seen: bool = profile.codex.yokai.has(ks[i])
+		draw_rect(r, Color(PANEL, 0.7) if seen else Color(INK, 0.5))
+		_label(Config.ENEMIES[ks[i]].name if seen else "?", r.position + Vector2(0.0, 30.0), BIG, GOLD if codex_pick == ks[i] else (PAPER if seen else GREY), r.size.x, true)
+
+
+## A resonance's parts in words, for its secret (공명 비결): character · gear · spirit.
+static func _parts(key: String) -> String:
+	var p: PackedStringArray = key.split("/")
+	return "%s·%s·%s" % [Config.CHARACTERS[p[0]].name, Config.GEAR[p[1]].name, Config.SPIRITS[p[2]].name]

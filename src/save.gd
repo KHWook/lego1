@@ -12,8 +12,8 @@ const Profile := preload("res://src/sim/profile.gd")
 
 ## Bump when the file's shape changes. 1: the first draft's shape (인연 as "points", unlocks as "open", bag items
 ## without ids); no build wrote it, it is kept so the path from an older file is exercised. 2: Profile.to_dict.
-const VERSION := 2
-const READS := [1, 2]
+const VERSION := 3
+const READS := [1, 2, 3]
 const FILE := "user://profile.json"
 const PART := "%s.part"
 const ASIDE := "%s.unread%s.%s" # where a file that could not be read goes: its name, a number from the second on, its extension
@@ -64,6 +64,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 		d.erase("points")
 		d.erase("open")
 		d.version = 2
+	if int(d.version) == 2: # stage 6 added 저승 어귀, the secrets and the talks read: none yet
+		d.version = 3
 	return d
 
 

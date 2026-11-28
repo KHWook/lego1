@@ -295,10 +295,10 @@ func _move() -> void:
 
 
 ## Takes a hit from something at from_pos. False when it cannot land (open()). A hit breaks whatever he was doing.
-func hurt(from_pos: Vector2) -> bool:
+func hurt(from_pos: Vector2, amount := 1) -> bool:
 	if not open():
 		return false
-	hp -= 1
+	hp -= amount
 	if hp <= 0 and cards.has("second_wind") and not second_wind_used: # 기사회생: once, the fall is held at 1
 		hp = 1
 		second_wind_used = true

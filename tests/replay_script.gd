@@ -14,4 +14,4 @@ const SESSIONS := [
 	{ "seed": 4, "build": "검객,큰부채,화1", "options": { "place": "soebu", "support": { "character": "archer", "slot": { "gear": "bell" } } } },
 	{ "seed": 5, "build": "검객,방울,화2,큰부채,수1", "options": { "place": "mulangae", "support": { "character": "dosa", "slot": {} } } },
 ]
-const STEPS := 60 * 60 * 15
+const STEPS := 60 * 60 * 25 # an expedition and 저승 어귀 after it (about 15 min) with room

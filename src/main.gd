@@ -180,7 +180,7 @@ static func pad_steer(lean: Vector2, was: int) -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	if in_menu:
 		return
-	if world.phase == "pick" and bot == null and _picking(event):
+	if (world.phase == "pick" or world.phase == "choice") and bot == null and _picking(event):
 		return
 	var k := event as InputEventKey
 	var b := event as InputEventJoypadButton
@@ -343,6 +343,19 @@ func _shot_now() -> bool:
 		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
+	if shot_at == "choice":
+		return world.phase == "choice"
+	if shot_at.begins_with("deep:"): # some way into 저승 어귀's Nth segment
+		return world.deep and world.segment == int(shot_at.substr(5)) - 1 and world.seg_time > 25.0 and world.enemies.size() >= 3
+	if shot_at == "hon":
+		return world.enemies.filter(func(e): return e.kind == "hon").size() >= 2
+	if shot_at == "eod": # an 어둑시니 grown to its third stage or more
+		return world.enemies.any(func(e): return e.kind == "eod" and e.stage >= 3)
+	if shot_at.begins_with("chasa:"): # 저승차사 in that attack: chain (flying or holding), write (the mark up), or the place's cast
+		var id := shot_at.substr(6)
+		if id == "write":
+			return not world.marks.is_empty() and world.marks[0].left < world.marks[0].total - 40
+		return world.enemies.any(func(e): return e.kind == "chasa" and e.state == "attack" and (e.attack.id == id or (id == "cast" and e.attack.motion == "cast")) and e.t > e.attack.telegraph - 6 and e.t < e.attack.telegraph + 8)
 	if shot_at == "resonance": # 들불's flames burning in several places at once
 		return world.zones.filter(func(z): return z.what == "fire_trail").size() >= 4
 	var who := shot_at.split(":")[0]
@@ -379,9 +392,9 @@ func _picking(event: InputEvent) -> bool:
 		return false
 	match k.keycode:
 		KEY_LEFT, KEY_A:
-			hud.focus = posmod(hud.focus - 1, world.offer.size())
+			hud.focus = posmod(hud.focus - 1, 2 if world.phase == "choice" else world.offer.size())
 		KEY_RIGHT, KEY_D:
-			hud.focus = posmod(hud.focus + 1, world.offer.size())
+			hud.focus = posmod(hud.focus + 1, 2 if world.phase == "choice" else world.offer.size())
 		KEY_J, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			pending["pick_%d" % (hud.focus + 1)] = true
 		_:

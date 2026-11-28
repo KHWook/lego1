@@ -20,7 +20,7 @@ const LONG_KEYS := {
 
 
 static func empty_slot() -> Dictionary:
-	return { "gear": "", "option": "", "grade": 0.0, "spirit": "", "level": 1, "trait": "" }
+	return { "gear": "", "option": "", "grade": 0.0, "option2": "", "grade2": 0.0, "spirit": "", "level": 1, "trait": "" }
 
 
 ## The skill of one slot ("main" or "skill") of a character wearing slot. resonances is for tests to hand one in.
@@ -37,7 +37,8 @@ static func assemble(character: String, which: String, slot: Dictionary, resonan
 	if resonances.has(key) and resonances[key].get("slot", which) == which:
 		lay(s, resonances[key])
 		s.resonance = key
-	_option(s, slot.option, slot.grade)
+	_option(s, slot.option, slot.grade, true)
+	_option(s, slot.get("option2", ""), slot.get("grade2", 0.0)) # gear from 저승 어귀 has a second (DEEP_LOOT)
 	_spirit(s, slot)
 	_cards(s, cards, filled)
 	if s.kind == "rush":
@@ -83,21 +84,22 @@ static func _lengthen(s: Dictionary, keys: Array, factor: float) -> void:
 			s[k] *= factor
 
 
-## The gear's option: numbers only (docs/CONCEPT.md, 장비 무작위 옵션). Those that act on him (step, vigor) or on
+## The gear's option (first: the first of its one or two, which clears the last skill's): numbers only (docs/CONCEPT.md, 장비 무작위 옵션). Those that act on him (step, vigor) or on
 ## each blow (sharp, vital, finish) are kept on the skill for Player and World to read.
-static func _option(s: Dictionary, id: String, grade: float) -> void:
-	s["sharp"] = 0.0
-	s["crit"] = 0.0
-	s["finish"] = 0.0
-	s["step"] = 0.0
-	s["vigor"] = 0
+static func _option(s: Dictionary, id: String, grade: float, first := false) -> void:
+	if first:
+		s["sharp"] = 0.0
+		s["crit"] = 0.0
+		s["finish"] = 0.0
+		s["step"] = 0.0
+		s["vigor"] = 0
 	if id == "":
 		return
 	var o: Dictionary = Config.OPTIONS[id]
 	var v: float = lerpf(o.low, o.high, grade)
 	match id:
 		"sharp":
-			s.sharp = v
+			s.sharp += v
 		"light":
 			retime(s, 1.0 / (1.0 + v))
 		"long":
@@ -106,13 +108,13 @@ static func _option(s: Dictionary, id: String, grade: float) -> void:
 			if s.has("cooldown"):
 				s.cooldown = maxi(1, roundi(s.cooldown * (1.0 - v)))
 		"vital":
-			s.crit = v
+			s.crit += v
 		"finish":
-			s.finish = v
+			s.finish += v
 		"step":
-			s.step = v
+			s.step += v
 		"vigor":
-			s.vigor = roundi(v) # kills per heal
+			s.vigor = roundi(v) if s.vigor == 0 else mini(s.vigor, roundi(v)) # kills per heal
 
 
 static func _spirit(s: Dictionary, slot: Dictionary) -> void:

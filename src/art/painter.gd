@@ -42,6 +42,8 @@ const ENEMY_ART := {
 	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
 	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(16.0, 42.0), "ways": 8 },
 	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] },
+	"eod": { "timing": Sprites.EOD_TIMING, "feet": null, "ways": 4, "prefixes": ["eod1", "eod2", "eod3", "eod4"], "rest": "approach" },
+	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(32.0, 63.0), "ways": 8 },
 }
 ## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
 const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
@@ -56,7 +58,7 @@ const PLACE_FX := ["mul_hand", "mul_reach", "fx_spray0", "fx_spray1", "fx_spray2
 ## to pre + the frames before it.
 const WARN_FRAMES := { "dokkaebi/attack": 3, "sut/attack": 2, "gama/slam": 3, "gama/charge": 1, "hwama/charge": 1,
 	"hwama/pillars": 1, "hwama/summon": 1, "mul/pull": 2, "jara/spit": 2, "gsr/roll": 2, "soe/spin": 2, "pul/blow": 2,
-	"pul/harden": 2, "gb/roll": 2 }
+	"pul/harden": 2, "gb/roll": 2, "eod/pounce": 2, "chasa/chain": 2, "chasa/write": 1, "chasa/cast": 2 }
 const WARN_SHAPES := ["circle", "ring", "cone", "line"] # warn_<shape>_fill and _rim (art-3.md)
 const WARN_ART := { "circle": Vector2(32, 32), "ring": Vector2(32, 32), "cone": Vector2(32, 46), "line": Vector2(32, 8) }
 const ELITE_RING := Vector2(1.0, 0.45) # the elite marker's ring under its feet, squashed onto the ground
@@ -70,6 +72,15 @@ const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
 const ALLY_RING := Color(0.75, 0.95, 1.0, 0.7)
 const FOG_BANDS := [[140.0, 0, 0.15], [330.0, 1, -0.1], [470.0, 0, 0.08]] # 물안개 나루's mist: [y, strip, px a step]
 const BODY := "%s_%s_%s%d" # art, view, motion, frame
+## 저승 어귀's pieces (art-6.md): the 혼 and its scattering, 저승차사's chain, weight and the name mark over his head,
+## its cast of each place, the rift on the choice screen.
+const UNDERWORLD_FX := ["hon_float0", "hon_float1", "hon_float2", "hon_float3", "hon_scatter0", "hon_scatter1", "hon_scatter2",
+	"chasa_chain", "chasa_weight", "chasa_mark0", "chasa_mark1", "chasa_mark2", "fx_chasa_fire0", "fx_chasa_fire1",
+	"fx_chasa_fire2", "fx_chasa_water0", "fx_chasa_water1", "fx_chasa_water2", "fx_chasa_metal0", "fx_chasa_metal1",
+	"fx_chasa_metal2", "rift0", "rift1", "rift2"]
+const CHASA_FX := { "sutgamagol": "fire", "mulangae": "water", "soebu": "metal" } # its cast's look, by the place it came through
+const CHASA_FX_AT := Vector2(8.0, 4.0) # where on its 64 px frame the cast's look goes
+const RIM := Color(0.72, 0.85, 1.0, 0.55) # 저승차사's faint rim (자는 동안 정한 것, A6): pale blue, one pixel
 const FEET := Vector2(20.0, 42.0) # where the feet are in a 40x44 character frame: World.player.pos is drawn there
 const WAIST := Vector2(0.0, -12.0) # from his feet to his waist, where a slash's arc turns (art-1.md: (20, 30))
 const SLASH_PIVOT := Vector2(0.0, 16.0) # the point of fx_slash* that sits on the waist (art-1.md)
@@ -128,6 +139,7 @@ static func names() -> Array:
 						out.append(BODY % [prefix, view, motion, i])
 	out.append_array(IMUGI_PARTS)
 	out.append_array(PLACE_FX)
+	out.append_array(UNDERWORLD_FX)
 	for shape in WARN_SHAPES:
 		out.append_array(["warn_%s_fill" % shape, "warn_%s_rim" % shape])
 	for place in Config.PLACES:
@@ -293,6 +305,8 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 	var prefix: String = art
 	if art == "gsd":
 		prefix = "gsd%d" % e.stage
+	elif art == "eod":
+		prefix = "eod%d" % e.stage
 	elif art == "gb":
 		prefix = "gb%d" % e.layers
 	var view := "side"
@@ -316,6 +330,10 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 		ticks = maxi(0, e.walk_steps - 1)
 	if row.get("float", false):
 		motion = "float"
+		loop = true
+	if not timing.has(motion): # 어둑시니 has no idle or walk: its approach stands for both
+		motion = row.rest
+		ticks = steps + e.id * 7
 		loop = true
 	var i := frame_at(timing[motion], ticks, loop)
 	var name: String = BODY % [prefix, view, motion, i]
@@ -353,10 +371,12 @@ static func look(e) -> Color:
 
 
 ## The texture of a frame, flipped and as a white silhouette if asked: made once, then kept.
-func texture(name: String, flipped := false, white := false) -> ImageTexture:
-	var key := "%s|%s|%s" % [name, flipped, white]
+func texture(name: String, flipped := false, white := false, faded := false) -> ImageTexture:
+	var key := "%s|%s|%s|%s" % [name, flipped, white, faded]
 	if not textures.has(key):
 		var img := Sprites.image(name)
+		if faded: # 저승 물든 (art-6.md): the one formula for every frame
+			img = Sprites.underworld(img)
 		if flipped:
 			img.flip_x()
 		if white:
@@ -371,7 +391,7 @@ func texture(name: String, flipped := false, white := false) -> ImageTexture:
 
 func draw(canvas: CanvasItem, world) -> void:
 	var depth: int = world.segs()[world.segment].depth
-	var place: String = world.options.place
+	var place: String = world.ground_place()
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
 	canvas.draw_texture(ground_texture(place, depth), Vector2.ZERO)
 	for s in world.scraps:
@@ -419,13 +439,23 @@ func draw(canvas: CanvasItem, world) -> void:
 	for fl in world.flying:
 		_flying(canvas, fl, world.steps)
 	if p.grab_left > 0 and p.grabbed_by != null:
-		_grab(canvas, p.grabbed_by.pos, p.pos)
+		if p.grabbed_by.kind == "chasa":
+			_chain(canvas, p.grabbed_by.pos, p.pos)
+		else:
+			_grab(canvas, p.grabbed_by.pos, p.pos)
+	for m in world.marks: # 저승차사's name over his head, pulsing
+		var mk := texture("chasa_mark%d" % frame_at(Sprites.CHASA_MARK_TIMING, world.steps, true))
+		canvas.draw_texture(mk, (p.pos + Vector2(0.0, -58.0) - mk.get_size() / 2.0).round())
 	var fog: String = Config.PLACES[place].fog
 	if fog != "":
 		_fog(canvas, fog, world.steps)
 
 
 func _enemy(canvas: CanvasItem, e, steps: int) -> void:
+	if e.kind == "hon":
+		var hon := texture("hon_float%d" % frame_at(Sprites.HON_TIMING.float, steps + e.id * 5, true))
+		canvas.draw_texture(hon, (e.pos - Vector2(hon.get_width() / 2.0, hon.get_height())).round())
+		return
 	if e.hardened > 0: # a 풀무 귀신 hardened it: a ring under its feet
 		var ring := texture("fx_harden%d" % ((steps / 8) % 3))
 		canvas.draw_texture(ring, (e.pos - Vector2(ring.get_width() / 2.0, ring.get_height() * 0.6)).round())
@@ -434,13 +464,20 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		return
 	var f := enemy_frame(e, steps)
 	var at: Vector2 = (e.pos - f.feet).round()
+	if e.kind == "chasa": # a faint pale rim, so it shows on 저승 어귀's dark ground
+		var rim := texture(f.name, f.flipped, true)
+		for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			canvas.draw_texture(rim, at + off, RIM)
 	var white: bool = e.T.stagger > 0 and e.stagger > e.T.stagger - FLASH
 	if (e.elite or e.boss) and (steps + e.id * 13) % ELITE_FLASH[0] < ELITE_FLASH[1]:
 		var glow := texture(f.name, f.flipped, true)
 		var c := Color(Config.PLACES[Config.PLACE].colour, 0.8)
 		for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			canvas.draw_texture(glow, at + off, c)
-	canvas.draw_texture(texture(f.name, f.flipped, white), at, Color.WHITE if white else look(e))
+	canvas.draw_texture(texture(f.name, f.flipped, white, e.underworld and not white), at, Color.WHITE if white else look(e))
+	if e.kind == "chasa" and e.state == "attack" and e.attack.motion == "cast" and f.index >= 1 and f.index <= 2:
+		var fx := texture("fx_chasa_%s%d" % [CHASA_FX.get(e.attack.place, "fire"), mini(2, (steps / 6) % 3)], f.flipped)
+		canvas.draw_texture(fx, at + CHASA_FX_AT)
 
 
 ## The marker every elite (and the boss) wears (자는 동안 정한 것): a ring of the place's colour under its feet.
@@ -720,6 +757,11 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 func _flying(canvas: CanvasItem, fl: Dictionary, steps: int) -> void:
 	var done: float = 1.0 - float(fl.left) / fl.total
 	match fl.what:
+		"chain": # 저승차사's chain flying out along its line
+			_chain(canvas, fl.from, fl.from + fl.dir * fl.length * minf(1.0, done * 2.0))
+		"hon":
+			var sc := texture("hon_scatter%d" % frame_at(Sprites.HON_TIMING.scatter, fl.total - fl.left, false))
+			canvas.draw_texture(sc, (fl.from - Vector2(sc.get_width() / 2.0, sc.get_height())).round())
 		"jet":
 			var seg := texture("fx_jet_seg")
 			var n: int = maxi(1, int(fl.length * minf(1.0, done * 2.0) / seg.get_width()))
@@ -759,3 +801,17 @@ func _fog(canvas: CanvasItem, fog: String, steps: int) -> void:
 		var x: float = fposmod(steps * band[2], tex.get_width())
 		for i in range(-1, int(Config.VIEW.x / tex.get_width()) + 1):
 			canvas.draw_texture(tex, Vector2(i * tex.get_width() + x, band[0]).round())
+
+
+## 저승차사's chain from its hand to to: links of chasa_chain turned along it, the weight at the end.
+func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var link := texture("chasa_chain")
+	var a: Vector2 = from + Vector2(0.0, -30.0)
+	var b: Vector2 = to + Vector2(0.0, -16.0)
+	var n: int = maxi(1, int(a.distance_to(b) / link.get_width()))
+	canvas.draw_set_transform(a.round(), (b - a).angle())
+	for i in n:
+		canvas.draw_texture(link, Vector2(i * link.get_width(), -link.get_height() / 2.0))
+	canvas.draw_set_transform(Vector2.ZERO)
+	var weight := texture("chasa_weight")
+	canvas.draw_texture(weight, (b - weight.get_size() / 2.0).round())

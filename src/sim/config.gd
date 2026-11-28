@@ -396,6 +396,45 @@ const ENEMIES := {
 				"cooldown": 200, "damage": 1, "length": 260.0, "width": 46.0, "move": 12, "trail": 150, "trail_what": "molten" },
 		],
 	},
+	## 저승 어귀 (stage 6). 혼: what a 저승 물든 enemy leaves; not struck within revive steps, it gets up again (World._hons).
+	"hon": {
+		"name": "혼", "art": "hon", "ways": 4, "hp": 0.01, "speed": 0.0, "radius": 8.0, "hard": 1.0, "element": "",
+		"armor": false, "move": "walk", "reach": 9999.0, "keep": 0.0, "cooldown": 9999, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 0.0, "apart_push": 0.0, "revive": 180, "revive_hp": 0.5, "attacks": [],
+	},
+	## 어둑시니: it grows a stage for every grow steps it stands within gaze radians of his facing, and shrinks back
+	## a stage for every shrink steps it does not (stages 1-4: radius, hp share, speed, its pounce's radius and damage).
+	## Its pounce warns through both raised-arm frames (0.6 s, art-6.md): longer than a plain one's (special).
+	"eod": {
+		"name": "어둑시니", "art": "eod", "ways": 4, "hp": 3.0, "speed": 40.0, "radius": 8.0, "hard": 1.0, "element": "",
+		"armor": false, "special": true, "move": "walk", "reach": 34.0, "keep": 0.0, "cooldown": 50, "stagger": 12, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 22.0, "apart_push": 4.0,
+		"gaze": deg_to_rad(60.0), "grow": 120, "shrink": 90,
+		"stages": [{ "radius": 8.0, "hp": 1.0, "speed": 40.0, "blow": 22.0, "damage": 1 }, { "radius": 11.0, "hp": 1.6, "speed": 48.0, "blow": 28.0, "damage": 1 },
+			{ "radius": 15.0, "hp": 2.4, "speed": 56.0, "blow": 36.0, "damage": 2 }, { "radius": 20.0, "hp": 3.2, "speed": 62.0, "blow": 46.0, "damage": 2 }],
+		"attacks": [{ "id": "pounce", "do": "pounce", "motion": "pounce", "steps": 40, "telegraph": 36, "within": 60.0,
+			"cooldown": 0, "damage": 1, "ahead": 18.0, "radius": 22.0 }],
+	},
+	## 저승차사: the chain (a line; caught, he is pulled to it until he rolls), the name in its book (a mark over his
+	## head; mark steps later it lands for mark_damage unless he is unhurtable then, as in a roll), and one skill of the
+	## place it came through (place): 숯가마골 fire pillars, 물안개 나루 a water jet, 쇠부리터 scrap.
+	"chasa": {
+		"name": "저승차사", "art": "chasa", "ways": 8, "hp": 300.0, "speed": 42.0, "radius": 20.0, "hard": 1.0, "element": "",
+		"armor": true, "boss": true, "move": "walk", "reach": 120.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
+		"attacks": [
+			{ "id": "chain", "do": "chain", "motion": "chain", "steps": 79, "telegraph": 48, "pre": 12, "within": 240.0, "cooldown": 110,
+				"damage": 2, "length": 250.0, "width": 18.0, "grab": 80, "pull": 120.0, "slow": 0.5 },
+			{ "id": "write", "do": "write", "motion": "write", "steps": 52, "telegraph": 12, "within": 2000.0, "cooldown": 240,
+				"damage": 0, "mark": 180, "mark_damage": 3, "radius": 30.0 },
+			{ "id": "fire", "do": "pillars", "motion": "cast", "place": "sutgamagol", "steps": 62, "telegraph": 48, "pre": 6, "within": 160.0,
+				"cooldown": 170, "damage": 2, "count": 5, "ahead": 80.0, "radius": 22.0, "burn": 40 },
+			{ "id": "water", "do": "jet", "motion": "cast", "place": "mulangae", "steps": 62, "telegraph": 48, "pre": 6, "within": 300.0,
+				"cooldown": 150, "damage": 2, "length": 300.0, "width": 24.0 },
+			{ "id": "metal", "do": "spin", "motion": "cast", "place": "soebu", "steps": 62, "telegraph": 48, "pre": 6, "within": 200.0,
+				"cooldown": 160, "damage": 2, "count": 6, "length": 170.0, "width": 14.0 },
+		],
+	},
 }
 const DOKKAEBI := ENEMIES.dokkaebi
 ## What ice does to an elite or a boss instead of freezing it (자는 동안 정한 것): it slows it this much for as long.
@@ -415,10 +454,15 @@ const PLACES := {
 	"soebu": { "name": "쇠부리터", "strong": "metal", "weak": "fire", "resist": 0.75, "suffer": 1.25,
 		"colour": Color("#d8dce6"), "tier": 3, "ground": "sbr", "decals": ["sbr_scrap", "sbr_crucible", "sbr_bellows"],
 		"props": ["sbr_furnace"], "fog": "" },
+	## 저승 어귀: the deep place every place leads to (더 깊이 가기), its own ground; its affinity is the place he came from.
+	"jeo": { "name": "저승 어귀", "strong": "", "weak": "", "resist": 1.0, "suffer": 1.0,
+		"colour": Color("#b8a6ff"), "tier": 4, "ground": "jeo", "decals": ["jeo_reeds", "jeo_crack", "jeo_grit"],
+		"props": ["jeo_jangseung", "jeo_sotdae"], "fog": "jeo_fog" },
 }
 ## What each tier does to a place's waves: the enemies' hp, the gaps between them (shorter is more), how many more
 ## can be up at once.
-const TIERS := { 1: { "hp": 1.0, "gap": 1.0, "alive": 0 }, 2: { "hp": 1.4, "gap": 0.9, "alive": 1 }, 3: { "hp": 1.4, "gap": 0.88, "alive": 1 } }
+const TIERS := { 1: { "hp": 1.0, "gap": 1.0, "alive": 0 }, 2: { "hp": 1.4, "gap": 0.9, "alive": 1 }, 3: { "hp": 1.4, "gap": 0.88, "alive": 1 },
+	4: { "hp": 1.8, "gap": 0.72, "alive": 3 } }
 
 ## One expedition (docs/CONCEPT.md, 원정의 구조): 5 segments, the last with the boss. Each segment's wave: enemies
 ## come from the field's edges at times drawn from the seed, the first at WAVE.first s, then gaps from gap[0] s
@@ -452,6 +496,20 @@ const EXPEDITIONS := {
 		{ "depth": 2, "length": 70.0, "gap": [3.9, 2.4], "alive": 6, "hp": 1.4, "mix": { "dokkaebi": 0.35, "bulgasari": 0.3, "soe": 0.35 }, "elite": "pul", "boss": "gb" },
 	],
 }
+## 저승 어귀 (더 깊이 가기): three segments after the first boss, 저승차사 at the end of the last. Their yokai are
+## the place's (its last segment's mix, 저승 물든: they leave 혼) with 어둑시니 among them at eod of the weight;
+## the elite is the place's.
+const DEEP := [
+	{ "depth": 0, "length": 80.0, "gap": [4.2, 2.6], "alive": 6, "hp": 1.0, "eod": 0.15, "boss": "" },
+	{ "depth": 1, "length": 85.0, "gap": [4.0, 2.5], "alive": 6, "hp": 1.1, "eod": 0.2, "boss": "" },
+	{ "depth": 2, "length": 70.0, "gap": [3.8, 2.4], "alive": 7, "hp": 1.2, "eod": 0.25, "boss": "chasa" },
+]
+## What falls in 저승 어귀 (보상의 질): spirit levels drawn from levels (2-3 far likelier), gear with two options.
+const DEEP_LOOT := { "levels": [0.3, 0.5, 0.2], "options": 2 }
+## 저승차사 first downed in each place gives that place's resonance secret (공명 비결): the codex shows the parts of
+## this resonance. The resonance goes with what falls there most (Config.PLACE_LIST: its spirit or its gear).
+const SECRETS := { "sutgamagol": "swordsman/fan/fire", "mulangae": "dosa/fan/water", "soebu": "archer/norigae/metal" }
+
 const WAVE := { "first": 1.5, "jitter": 0.3, "edge": 12.0, "pack": 3, "elite_at": 0.5, "pack_spread": 18.0 }
 
 ## Hit-stop: the world stands still for this many steps when a blow lands (hit), when it kills (kill) and when he is
@@ -533,7 +591,7 @@ const PLACE_LIST := {
 ## 인연 points an expedition earns (인연 포인트 버는 방법): each segment passed, the boss, each new codex entry (a
 ## spirit or a gear form first brought home), each resonance (or co-op resonance) first set off. Kills earn nothing. A
 ## fall keeps what was earned until then.
-const INYEON := { "segment": 10, "boss": 30, "codex": 20, "resonance": 50 }
+const INYEON := { "segment": 10, "boss": 30, "codex": 20, "resonance": 50, "deep": 2 } # deep: what 저승 어귀 multiplies it by
 ## What is open before anything is earned (해금): the swordsman and the archer, 숯가마골, spirits up to level 2.
 const STARTING := { "characters": ["swordsman", "archer"], "places": ["sutgamagol"], "spirit_cap": 2 }
 ## The inn's people and their lines (해금: 주막 사람들과의 인연): art names their drawings, spot their place in the
@@ -546,11 +604,11 @@ const FOLK := {
 ## The unlocks: who sells it, its place in that person's line (order: a line opens in order), its cost in 인연, what
 ## it opens: a place, a character, the spirit cap, or ★ cards (CARDS locked).
 const UNLOCKS := {
-	"mulangae": { "name": "물안개 나루", "who": "bob", "order": 0, "cost": 100, "place": "mulangae" },
-	"soebu": { "name": "쇠부리터", "who": "bob", "order": 1, "cost": 200, "place": "soebu" },
-	"card_tier1": { "name": "카드 풀 1단계", "who": "jumo", "order": 0, "cost": 80, "cards": ["double_roll", "first_strike"] },
-	"card_tier2": { "name": "카드 풀 2단계", "who": "jumo", "order": 1, "cost": 160, "cards": ["overflow", "cornered"] },
-	"card_tier3": { "name": "카드 풀 3단계", "who": "jumo", "order": 2, "cost": 260, "cards": ["charm_shield", "counter_element"] },
-	"dosa": { "name": "도사", "who": "old", "order": 0, "cost": 200, "character": "dosa" },
-	"spirit_cap3": { "name": "정령 상한 3레벨", "who": "old", "order": 1, "cost": 260, "cap": 3 },
+	"mulangae": { "name": "물안개 나루", "who": "bob", "order": 0, "cost": 140, "place": "mulangae" },
+	"soebu": { "name": "쇠부리터", "who": "bob", "order": 1, "cost": 280, "place": "soebu" },
+	"card_tier1": { "name": "카드 풀 1단계", "who": "jumo", "order": 0, "cost": 110, "cards": ["double_roll", "first_strike"] },
+	"card_tier2": { "name": "카드 풀 2단계", "who": "jumo", "order": 1, "cost": 220, "cards": ["overflow", "cornered"] },
+	"card_tier3": { "name": "카드 풀 3단계", "who": "jumo", "order": 2, "cost": 360, "cards": ["charm_shield", "counter_element"] },
+	"dosa": { "name": "도사", "who": "old", "order": 0, "cost": 280, "character": "dosa" },
+	"spirit_cap3": { "name": "정령 상한 3레벨", "who": "old", "order": 1, "cost": 360, "cap": 3 },
 }

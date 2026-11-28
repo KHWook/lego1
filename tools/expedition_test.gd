@@ -110,7 +110,8 @@ static func _elite_offer() -> Array:
 	return []
 
 
-## The last segment's boss comes once its wave has; its fall ends the expedition, won.
+## The last segment's boss comes once its wave has; its fall clears the field and asks 돌아가기 or 더 깊이 가기
+## (stage 6: the choice), and pick_1 goes home, won.
 static func _boss() -> Array:
 	var w := World.new(1)
 	w.begin_segment(4)
@@ -120,8 +121,11 @@ static func _boss() -> Array:
 	if bosses.size() != 1 or bosses[0].kind != "hwama":
 		return ["boss: the last segment's done wave did not bring 화마"]
 	w.strike(bosses[0], 1000.0, w.player.skills[0], w.player.pos, 0.0, "test", false)
-	if w.phase != "won" or not w.enemies.all(func(e): return e.dead):
-		return ["boss: its fall did not end the expedition, won"]
+	if w.phase != "choice" or not w.enemies.all(func(e): return e.dead):
+		return ["boss: its fall did not clear the field and ask 돌아가기 or 더 깊이 가기 (%s)" % w.phase]
+	w.step(_frame([], -1, ["pick_1"]))
+	if w.phase != "won":
+		return ["boss: pick_1 at the choice did not go home, won"]
 	return []
 
 
@@ -131,7 +135,7 @@ static func _telegraphs() -> Array:
 	for k in Config.ENEMIES:
 		var en: Dictionary = Config.ENEMIES[k]
 		for a in en.attacks:
-			if a.damage == 0:
+			if a.damage == 0 or en.get("special", false):
 				continue
 			var least: int = 48 if en.get("boss", false) else (25 if en.armor else 24)
 			if a.telegraph < least or (not en.armor and a.telegraph != 24):
