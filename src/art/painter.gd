@@ -60,12 +60,19 @@ const WARN_FRAMES := { "dokkaebi/attack": 3, "sut/attack": 2, "gama/slam": 3, "g
 	"hwama/pillars": 1, "hwama/summon": 1, "mul/pull": 2, "jara/spit": 2, "gsr/roll": 2, "soe/spin": 2, "pul/blow": 2,
 	"pul/harden": 2, "gb/roll": 2, "eod/pounce": 2, "chasa/chain": 2, "chasa/write": 1, "chasa/cast": 2 }
 const WARN_SHAPES := ["circle", "ring", "cone", "line"] # warn_<shape>_fill and _rim (art-3.md)
-const WARN_ART := { "circle": Vector2(32, 32), "ring": Vector2(32, 32), "cone": Vector2(32, 46), "line": Vector2(32, 8) }
+
 const ELITE_RING := Vector2(1.0, 0.45) # the elite marker's ring under its feet, squashed onto the ground
 const ELITE_FLASH := [150, 10] # every [0] steps its outline shows for [1]
-const PROP_SPOTS := [Vector2(70, 80), Vector2(880, 90), Vector2(60, 470), Vector2(890, 480), Vector2(470, 70), Vector2(300, 500), Vector2(700, 60)]
+const PROPS := 7 # props on a segment's ground
+const PROP_BAND := [44.0, 130.0] # how far in from the field's edge a prop stands: clear of where the waves come in
+const PROP_CLEAR := 150.0 # none this near where he starts
+const PROP_APART := 110.0 # nor this near another
 const TILE := 64
-const DECAL_EVERY := 7 # one 16 px cell in this many has a decal
+const TILE_VARIANTS := ["", "_b", "_c"] # a ground tile's other drawings, mixed in where they are drawn (art-7)
+const DECAL_EVERY := 14 # one 16 px cell in this many has a decal
+const BLOTCH := 4 # the ground's big faint patches are reckoned in cells of this many pixels
+const BLOTCH_SPANS := [256.0, 96.0] # the patches' size, and the smaller wobble on their edges
+const BLOTCH_SHADES := [Color(0, 0, 0, 0.09), Color(0, 0, 0, 0.04), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.035), Color(1, 1, 1, 0.07)]
 const COAL_ARC := 46.0 # how high a thrown coal flies at its top
 const PROP_DIM := [1.0, 0.85, 0.7] # props darkened in the deeper segments
 const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
@@ -81,6 +88,14 @@ const UNDERWORLD_FX := ["hon_float0", "hon_float1", "hon_float2", "hon_float3", 
 const CHASA_FX := { "sutgamagol": "fire", "mulangae": "water", "soebu": "metal" } # its cast's look, by the place it came through
 const CHASA_FX_AT := Vector2(8.0, 4.0) # where on its 64 px frame the cast's look goes
 const RIM := Color(0.72, 0.85, 1.0, 0.55) # 저승차사's faint rim (자는 동안 정한 것, A6): pale blue, one pixel
+const UNDER_RIM := Color(0.5, 0.74, 1.0, 0.7) # a 저승 물든 one's: colder and plainer, so it reads as of that side
+const AROUND := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+const WARN_RIM := 2.0 # a warning's rim, in pixels, whatever its size
+const MARK_SCALE := [2, 2, 3] # the name mark's size on each frame of its pulse: whole multiples
+const MARK_AT := Vector2(0.0, -70.0) # its middle, from his feet
+const MARK_CLOCK := [24.0, 3.0] # the ring round it that runs out with its time: radius, width
+const MARK_INK := Color(0.86, 0.16, 0.12)
+const INK_UNDER := Color(0.1, 0.08, 0.13) # the dark under the ring
 const FEET := Vector2(20.0, 42.0) # where the feet are in a 40x44 character frame: World.player.pos is drawn there
 const WAIST := Vector2(0.0, -12.0) # from his feet to his waist, where a slash's arc turns (art-1.md: (20, 30))
 const SLASH_PIVOT := Vector2(0.0, 16.0) # the point of fx_slash* that sits on the waist (art-1.md)
@@ -110,13 +125,13 @@ const SHAKE_MARGIN := 16.0
 const GROUND_EDGE := [Color("#5a4636"), Color("#4a4448"), Color("#3e3a48")] # beyond the field, by depth, under the shake
 
 var textures := {} # "<frame>|<flipped>|<white>" -> ImageTexture, made on first use
-var grounds := {} # depth -> the ground's ImageTexture, made on first use
+var grounds := {} # the ground now: its key -> its ImageTexture (one kept: each segment of each run has its own)
 
 
-func ground_texture(place: String, depth: int) -> ImageTexture:
-	var key := "%s/%d" % [place, depth]
+func ground_texture(place: String, depth: int, seed_value := 0, segment := 0) -> ImageTexture:
+	var key := "%s/%d/%d/%d" % [place, depth, seed_value, segment]
 	if not grounds.has(key):
-		grounds[key] = ImageTexture.create_from_image(ground_image(place, depth))
+		grounds = { key: ImageTexture.create_from_image(ground_image(place, depth, seed_value, segment)) }
 	return grounds[key]
 
 
@@ -393,7 +408,7 @@ func draw(canvas: CanvasItem, world) -> void:
 	var depth: int = world.segs()[world.segment].depth
 	var place: String = world.ground_place()
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
-	canvas.draw_texture(ground_texture(place, depth), Vector2.ZERO)
+	canvas.draw_texture(ground_texture(place, depth, world.seed_value, world.segment + (100 if world.deep else 0)), Vector2.ZERO)
 	for s in world.scraps:
 		var sc := texture("fx_shards2")
 		canvas.draw_texture(sc, (s - sc.get_size() / 2.0).round())
@@ -443,9 +458,8 @@ func draw(canvas: CanvasItem, world) -> void:
 			_chain(canvas, p.grabbed_by.pos, p.pos)
 		else:
 			_grab(canvas, p.grabbed_by.pos, p.pos)
-	for m in world.marks: # 저승차사's name over his head, pulsing
-		var mk := texture("chasa_mark%d" % frame_at(Sprites.CHASA_MARK_TIMING, world.steps, true))
-		canvas.draw_texture(mk, (p.pos + Vector2(0.0, -58.0) - mk.get_size() / 2.0).round())
+	for m in world.marks:
+		_mark(canvas, p.pos, m, world.steps)
 	var fog: String = Config.PLACES[place].fog
 	if fog != "":
 		_fog(canvas, fog, world.steps)
@@ -464,10 +478,10 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		return
 	var f := enemy_frame(e, steps)
 	var at: Vector2 = (e.pos - f.feet).round()
-	if e.kind == "chasa": # a faint pale rim, so it shows on 저승 어귀's dark ground
+	if e.kind == "chasa" or e.underworld: # a pale rim: 저승차사 shows on 저승 어귀's dark ground, a 저승 물든 one is told from a living one
 		var rim := texture(f.name, f.flipped, true)
-		for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-			canvas.draw_texture(rim, at + off, RIM)
+		for off in AROUND:
+			canvas.draw_texture(rim, at + off, RIM if e.kind == "chasa" else UNDER_RIM)
 	var white: bool = e.T.stagger > 0 and e.stagger > e.T.stagger - FLASH
 	if (e.elite or e.boss) and (steps + e.id * 13) % ELITE_FLASH[0] < ELITE_FLASH[1]:
 		var glow := texture(f.name, f.flipped, true)
@@ -605,32 +619,80 @@ func _shadow(canvas: CanvasItem, at: Vector2, size: Vector2) -> void:
 
 ## An enemy's ground warning (World.in_shape's shapes), done of 1: art-3.md's red fill growing inside its rim, sized
 ## and turned by the shape's numbers. Drawn flat to match the ground the blow is reckoned on.
+## Every shape is drawn as a shape, in art-3's two colours (the fill's and the rim's, read from warn_circle_*), so a
+## big circle is as sharp as a long line: a drawing stretched to the size showed its pixels many times over. The rim
+## is WARN_RIM wide whatever the size; a ring's fill stays between its two radii (the middle is safe).
 func _warning(canvas: CanvasItem, w: Dictionary, done: float) -> void:
-	var shape: String = w.shape
-	var art: Vector2 = WARN_ART[shape]
-	var fill := texture("warn_%s_fill" % shape)
-	var rim := texture("warn_%s_rim" % shape)
-	match shape:
+	var ink := warn_inks()
+	var soft := Color(ink[0], ink[0].a * lerpf(0.35, 1.0, done))
+	var grown := Color(ink[0], ink[0].a * 0.7)
+	match w.shape:
 		"line":
-			var k := Vector2(w.length / art.x, w.width / art.y)
-			canvas.draw_set_transform(w.pos.round(), w.dir.angle(), k)
-			canvas.draw_texture(fill, Vector2(0.0, -art.y / 2.0), Color(1, 1, 1, lerpf(0.35, 1.0, done)))
-			canvas.draw_texture(rim, Vector2(0.0, -art.y / 2.0))
-			canvas.draw_set_transform(w.pos.round(), w.dir.angle(), Vector2(k.x * done, k.y))
-			canvas.draw_texture(fill, Vector2(0.0, -art.y / 2.0))
+			canvas.draw_set_transform(w.pos.round(), w.dir.angle())
+			var r := Rect2(0.0, -w.width / 2.0, w.length, w.width)
+			canvas.draw_rect(r, soft)
+			canvas.draw_rect(Rect2(r.position, Vector2(r.size.x * done, r.size.y)), ink[0])
+			canvas.draw_rect(r.grow(-WARN_RIM / 2.0), ink[1], false, WARN_RIM)
 		"cone":
-			var kc: float = w.radius / art.x
-			canvas.draw_set_transform(w.pos.round(), w.dir.angle(), Vector2(kc, kc))
-			canvas.draw_texture(fill, Vector2(0.0, -art.y / 2.0), Color(1, 1, 1, lerpf(0.35, 1.0, done)))
-			canvas.draw_texture(rim, Vector2(0.0, -art.y / 2.0))
+			canvas.draw_set_transform(w.pos.round(), w.dir.angle())
+			canvas.draw_colored_polygon(_fan(w.radius), soft)
+			canvas.draw_colored_polygon(_fan(w.radius * maxf(done, 0.05)), grown)
+			var edge := _fan(w.radius - WARN_RIM / 2.0)
+			edge.append(edge[0])
+			canvas.draw_polyline(edge, ink[1], WARN_RIM)
+		"ring":
+			var inner: float = w.radius * w.inner
+			canvas.draw_set_transform(w.pos.round())
+			canvas.draw_arc(Vector2.ZERO, (w.radius + inner) / 2.0, 0.0, TAU, 96, soft, w.radius - inner)
+			var reach: float = (w.radius - inner) * maxf(done, 0.05)
+			canvas.draw_arc(Vector2.ZERO, inner + reach / 2.0, 0.0, TAU, 96, grown, reach)
+			canvas.draw_arc(Vector2.ZERO, w.radius - WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
+			canvas.draw_arc(Vector2.ZERO, inner + WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
 		_:
-			var k2: float = w.radius / (art.x / 2.0)
-			canvas.draw_set_transform(w.pos.round(), 0.0, Vector2(k2, k2))
-			canvas.draw_texture(fill, -art / 2.0, Color(1, 1, 1, lerpf(0.35, 1.0, done)))
-			canvas.draw_texture(rim, -art / 2.0)
-			canvas.draw_set_transform(w.pos.round(), 0.0, Vector2(k2, k2) * maxf(done, 0.05))
-			canvas.draw_texture(fill, -art / 2.0, Color(1, 1, 1, 0.7))
+			canvas.draw_set_transform(w.pos.round())
+			canvas.draw_circle(Vector2.ZERO, w.radius, soft)
+			canvas.draw_circle(Vector2.ZERO, w.radius * maxf(done, 0.05), grown)
+			canvas.draw_arc(Vector2.ZERO, w.radius - WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## A cone's outline: its point, then its arc (90 degrees along +x, World.in_shape's cone).
+static func _fan(radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array([Vector2.ZERO])
+	for i in 17:
+		out.append(Vector2.from_angle(lerpf(-PI / 4.0, PI / 4.0, i / 16.0)) * radius)
+	return out
+
+
+static var _warn_inks := []
+
+
+## The warning's two colours, [fill, rim]: the first pixel of art-3's warn_circle_fill and warn_circle_rim that shows.
+static func warn_inks() -> Array:
+	if _warn_inks.is_empty():
+		for name in ["warn_circle_fill", "warn_circle_rim"]:
+			var img := Sprites.image(name)
+			var found := WARN
+			for i in img.get_width() * img.get_height():
+				var c := img.get_pixel(i % img.get_width(), i / img.get_width())
+				if c.a > 0.0:
+					found = c
+					break
+			_warn_inks.append(found)
+	return _warn_inks
+
+
+## 저승차사's name over his head: drawn at whole multiples of its size, bigger on the beat of its pulse, inside a ring
+## that runs out as its time does (World.marks: left of total).
+func _mark(canvas: CanvasItem, feet: Vector2, m: Dictionary, steps: int) -> void:
+	var i := frame_at(Sprites.CHASA_MARK_TIMING, steps, true)
+	var tex := texture("chasa_mark%d" % i)
+	var size: Vector2 = tex.get_size() * MARK_SCALE[i]
+	var at: Vector2 = (feet + MARK_AT).round()
+	canvas.draw_texture_rect(tex, Rect2(at - (size / 2.0).floor(), size), false)
+	var left: float = float(m.left) / maxi(1, m.total)
+	canvas.draw_arc(at, MARK_CLOCK[0], -PI / 2.0, -PI / 2.0 + TAU, 48, Color(INK_UNDER, 0.55), MARK_CLOCK[1] + 2.0)
+	canvas.draw_arc(at, MARK_CLOCK[0], -PI / 2.0, -PI / 2.0 + TAU * left, 48, MARK_INK, MARK_CLOCK[1])
 
 
 ## A burning patch: flames on the ground (fx_burn) or a fire trail (fx_trail) along a charge's line; a pillar's
@@ -675,21 +737,30 @@ func _coal(canvas: CanvasItem, c: Dictionary, ticks: int) -> void:
 	canvas.draw_texture(tex, (at - tex.get_size() / 2.0).round())
 
 
-## The ground of a depth of a place (art-3, art-5): its tile repeated, flipped by a fixed hash so it does not line up,
-## decals where a hash of the cell puts them, and props round the edges, darker deeper. The same every run.
-static func ground_image(place: String, depth: int) -> Image:
+## The ground of a depth of a place (art-3, art-5): its tile repeated, each cell one of the tile's drawings (the
+## plain one and the variants art-7 draws, where there are any) flipped by a hash so they do not line up; big faint
+## patches of light and dark over that, which break what is left of the grid; decals where a hash of the cell puts
+## them; and props, darker deeper. The tiles and decals are the same every run; the patches and where the props
+## stand go by the run's seed and the segment (so the same seed shows the same ground: the painter has no rng).
+static func ground_image(place: String, depth: int, seed_value := 0, segment := 0) -> Image:
 	var pl: Dictionary = Config.PLACES[place]
 	var img := Image.create_empty(int(Config.VIEW.x), int(Config.VIEW.y), false, Image.FORMAT_RGBA8)
-	var tile := Sprites.image("%s_ground%d" % [pl.ground, depth])
+	var tiles := []
+	for v in TILE_VARIANTS:
+		var name := "%s_ground%d%s" % [pl.ground, depth, v]
+		if v == "" or _drawn(name) or Sprites.SPRITES.has(name) or Sprites.HALVES.has(name):
+			tiles.append(Sprites.image(name))
 	for ty in ceili(Config.VIEW.y / TILE):
 		for tx in ceili(Config.VIEW.x / TILE):
-			var t := tile.duplicate()
+			var t: Image = tiles[(_hash(tx + 31, ty + 17) >> 5) % tiles.size()].duplicate()
 			var turn := _hash(tx, ty) % 4
 			if turn & 1:
 				t.flip_x()
 			if turn & 2:
 				t.flip_y()
 			img.blit_rect(t, Rect2i(0, 0, TILE, TILE), Vector2i(tx * TILE, ty * TILE))
+	var salt: int = _hash(seed_value + 7, segment + 3) % 100000
+	img.blend_rect(_blotches(salt), Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
 	var cell := 16
 	for cy in int(Config.VIEW.y) / cell:
 		for cx in int(Config.VIEW.x) / cell:
@@ -699,15 +770,73 @@ static func ground_image(place: String, depth: int) -> Image:
 			var decal := Sprites.image("%s%d" % [pl.decals[(h >> 7) % pl.decals.size()], depth])
 			var at := Vector2i(cx * cell + (h >> 3) % 8, cy * cell + (h >> 11) % 8)
 			img.blend_rect(decal, Rect2i(Vector2i.ZERO, decal.get_size()), at)
-	for i in (PROP_SPOTS.size() if not pl.props.is_empty() else 0):
-		var prop := Sprites.image(pl.props[i % pl.props.size()])
+	var spots := prop_spots(salt) if not pl.props.is_empty() else []
+	spots.sort_custom(func(a, b): return a.y < b.y) # the nearer over the farther
+	for i in spots.size():
+		var prop := Sprites.image(pl.props[(i + _hash(salt, 11)) % pl.props.size()]) # each kind in turn, from a start the salt picks
 		if PROP_DIM[depth] < 1.0:
 			for y in prop.get_height():
 				for x in prop.get_width():
 					var c := prop.get_pixel(x, y)
 					prop.set_pixel(x, y, Color(c.r * PROP_DIM[depth], c.g * PROP_DIM[depth], c.b * PROP_DIM[depth], c.a))
-		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(PROP_SPOTS[i]) - prop.get_size() / 2)
+		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(spots[i]) - prop.get_size() / 2)
 	return img
+
+
+## Where a segment's props stand, by its salt (the seed and the segment): in a band round the field, in from the
+## edge where the waves come in (World._edge_point), away from where he starts and from each other. Every try is a
+## hash, so the same salt gives the same spots; a try that fails any of these is passed over.
+static func prop_spots(salt: int) -> Array:
+	var f: Rect2 = Config.FIELD
+	var out := []
+	for n in PROPS * 12:
+		if out.size() >= PROPS:
+			break
+		var along: float = (_hash(salt + n, 1) % 1000) / 1000.0
+		var inward: float = lerpf(PROP_BAND[0], PROP_BAND[1], (_hash(salt + n, 2) % 1000) / 1000.0)
+		var at: Vector2
+		match _hash(salt + n, 3) % 4:
+			0:
+				at = Vector2(lerpf(f.position.x, f.end.x, along), f.position.y + inward)
+			1:
+				at = Vector2(lerpf(f.position.x, f.end.x, along), f.end.y - inward)
+			2:
+				at = Vector2(f.position.x + inward, lerpf(f.position.y, f.end.y, along))
+			_:
+				at = Vector2(f.end.x - inward, lerpf(f.position.y, f.end.y, along))
+		if not f.grow(-PROP_BAND[0]).has_point(at) or at.distance_to(Config.PLAYER.start) < PROP_CLEAR:
+			continue
+		if out.any(func(o): return o.distance_to(at) < PROP_APART):
+			continue
+		out.append(at.round())
+	return out
+
+
+## The big faint patches: a layer the size of the view, each BLOTCH-pixel cell one of BLOTCH_SHADES by a smooth
+## noise of the patches' span (plus a smaller one, so their edges wander), laid over the tiles.
+static func _blotches(salt: int) -> Image:
+	var w := int(Config.VIEW.x) / BLOTCH
+	var h := int(Config.VIEW.y) / BLOTCH
+	var small := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var at := Vector2(x, y) * BLOTCH
+			var v: float = 0.6 * _noise(at.rotated(0.55) / BLOTCH_SPANS[0], salt) + 0.4 * _noise(at.rotated(-0.9) / BLOTCH_SPANS[1], salt + 59) # each turned, so no edge runs along the tiles
+			small.set_pixel(x, y, BLOTCH_SHADES[clampi(int((v - 0.2) / 0.6 * BLOTCH_SHADES.size()), 0, BLOTCH_SHADES.size() - 1)])
+	small.resize(int(Config.VIEW.x), int(Config.VIEW.y), Image.INTERPOLATE_NEAREST)
+	return small
+
+
+## Smooth noise from 0 to 1: a hash at each whole point, eased between them.
+static func _noise(at: Vector2, salt: int) -> float:
+	var x0 := floori(at.x)
+	var y0 := floori(at.y)
+	var fx: float = smoothstep(0.0, 1.0, at.x - x0)
+	var fy: float = smoothstep(0.0, 1.0, at.y - y0)
+	var c := []
+	for d in [[0, 0], [1, 0], [0, 1], [1, 1]]:
+		c.append((_hash(x0 + d[0] + salt, y0 + d[1] + salt * 3) % 1024) / 1023.0)
+	return lerpf(lerpf(c[0], c[1], fx), lerpf(c[2], c[3], fx), fy)
 
 
 static func _hash(x: int, y: int) -> int:

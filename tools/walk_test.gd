@@ -2,7 +2,8 @@
 ## opposite keys cancel, the stick steers at full speed whichever way it points and wins over the keys, the field's
 ## edge stops the feet, facing stays when you stop. The painter shows each of the 8 ways in its own drawn view (the
 ## side and the diagonals flipped for the left; the diagonals are the real diag_down and diag_up pictures), steps
-## the walk and the breath by each frame's own length, and shows each action's motion.
+## the walk and the breath by each frame's own length, and shows each action's motion. The ground's props stand by the
+## seed and the segment, clear of his start and of where the waves come in; words wrap between words only.
 extends RefCounted
 
 const World := preload("res://src/sim/world.gd")
@@ -10,6 +11,7 @@ const InputFrame := preload("res://src/sim/input_frame.gd")
 const Config := preload("res://src/sim/config.gd")
 const Painter := preload("res://src/art/painter.gd")
 const Sprites := preload("res://src/art/sprites.gd")
+const Hud := preload("res://src/hud.gd")
 
 const EPS := 0.001
 
@@ -25,6 +27,9 @@ static func run() -> Array:
 	out.append_array(_motions())
 	out.append_array(_a3())
 	out.append_array(_a3_archer())
+	out.append_array(_ground())
+	out.append_array(_wrap())
+	out.append_array(_hud_label())
 	return out
 
 
@@ -187,3 +192,53 @@ static func _a3_archer() -> Array:
 	if Painter.timing_problems(t, Sprites.DOK_TIMING).filter(func(v): return v.contains("archer main")).is_empty():
 		return ["A3 missed an archer attack whose frames no longer match its shot"]
 	return []
+
+
+## The ground's props (Painter.prop_spots): the same seed and segment put them in the same places, another segment
+## somewhere else, and none stands where he starts or in the edge band the waves come in through.
+static func _ground() -> Array:
+	var out := []
+	var a := Painter.prop_spots(1234)
+	if a != Painter.prop_spots(1234):
+		out.append("the props of one seed and segment stand in different places the second time")
+	if a == Painter.prop_spots(1235):
+		out.append("the props of two segments stand in the same places")
+	if a.size() < Painter.PROPS - 2:
+		out.append("only %d props found a place (of %d)" % [a.size(), Painter.PROPS])
+	for salt in 40:
+		for at in Painter.prop_spots(salt * 97):
+			if at.distance_to(Config.PLAYER.start) < Painter.PROP_CLEAR - 1.0:
+				out.append("a prop at %s is on his start" % at)
+			if not Config.FIELD.grow(-Painter.PROP_BAND[0] + 1.0).has_point(at):
+				out.append("a prop at %s is in the edge band the waves come in through" % at)
+	var img := Painter.ground_image("sutgamagol", 0, 7, 2)
+	if img.get_size() != Vector2i(Config.VIEW) or img.get_data() != Painter.ground_image("sutgamagol", 0, 7, 2).get_data():
+		out.append("the same seed and segment do not paint the same ground")
+	return out
+
+
+## Hud.wrap_words: lines break at spaces only (a Korean word is never cut), every word is kept, and a line that fits is
+## left alone.
+static func _wrap() -> Array:
+	var out := []
+	var text := "보상의 질과 인연 2배 · 쓰러지면 1개만 남는다"
+	var wrapped: String = Hud.wrap_words(text, Hud.SMALL, 120.0)
+	if wrapped.replace("\n", " ") != text:
+		out.append("wrapping changed the words: %s" % wrapped)
+	if not wrapped.contains("\n"):
+		out.append("a line wider than its width was not broken")
+	for line in wrapped.split("\n"):
+		if Hud.text_width(line, Hud.SMALL) > 120.0:
+			out.append("a wrapped line is wider than its width: %s" % line)
+	if Hud.wrap_words("가방 (6개)", Hud.SMALL, 400.0) != "가방 (6개)":
+		out.append("a line that fits was broken")
+	return out
+
+
+## The HUD writes its words through the same breaking (a label with a width): the text it shows is the broken one.
+static func _hud_label() -> Array:
+	var hud = Hud.new()
+	hud._label("보상의 질과 인연 2배 · 쓰러지면 1개만 남는다", Vector2.ZERO, Hud.SMALL, Hud.PAPER, 120.0, true)
+	var shown: String = hud.labels[0].text if not hud.labels.is_empty() else ""
+	hud.free()
+	return [] if shown.contains("\n") and shown.replace("\n", " ") == "보상의 질과 인연 2배 · 쓰러지면 1개만 남는다" else ["the HUD's label does not show its words broken between words: '%s'" % shown]
