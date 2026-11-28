@@ -3,7 +3,8 @@
 ## src/art/painter.gd paints it. Words go in Control nodes such as Label, never into the world (C1).
 ## Touches become the same actions as keys in src/touch.gd, which main.gd merges in here. The window's scaling is
 ## src/screen.gd's rule. It also says which seed each run is played on (fresh_seed, or --seed=N, or the bot's 1).
-## Flags (after --): --bot lets the bot walk, --seed=N plays seed N, --sharp keeps the scaling whole (Screen).
+## Flags (after --): --bot lets the bot fight, --seed=N plays seed N, --sharp keeps the scaling whole (Screen),
+## --auto attacks without the key held (the setting of docs/CONCEPT.md, 조작; on by itself with a touch screen).
 extends Node2D
 
 const World := preload("res://src/sim/world.gd")
@@ -13,6 +14,8 @@ const Bot := preload("res://src/bot.gd")
 const Painter := preload("res://src/art/painter.gd")
 const Touch := preload("res://src/touch.gd")
 const Screen := preload("res://src/screen.gd")
+const Effects := preload("res://src/art/effects.gd")
+const Hud := preload("res://src/hud.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -32,6 +35,9 @@ const PAD_DEAD_STOP := 0.2 # once steering, it stops only below this
 const SEED_MOST := 999999 # a run's seed is 1 to this: few enough digits to read and to type after --seed=
 const STIR_BITS := 0x7fffffff # fresh_seed mixes on 31 bits, so that its products stay inside an int
 const PAUSED_DIM := Color(0.05, 0.04, 0.08, 0.45)
+const AGAIN_AFTER := 60 # steps an ending shows before a press starts the segment again
+const BOT_AGAIN_AFTER := 180 # and before the demo bot starts the next seed by itself
+const AGAIN_KEYS := ["attack", "skill", "dodge"]
 
 var world
 var painter
@@ -44,11 +50,16 @@ var pad_heading := -1 # the way the pad's left stick steers, one of Config.STICK
 var paused := false
 var sharp := false
 var seed_value := 1
+var seed_fixed := false
+var auto := false # --auto, or a touch screen: attack without holding the key
+var effects
+var hud
+var ended := 0 # steps since the segment ended
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var seed_fixed := false
+
 	for a in args:
 		if a.begins_with("--seed="):
 			seed_value = int(a.substr(7))
@@ -61,9 +72,13 @@ func _ready() -> void:
 		seed_value = fresh_seed(Time.get_ticks_usec(), int(Time.get_unix_time_from_system()))
 	world = World.new(seed_value)
 	painter = Painter.new()
+	effects = Effects.new()
+	auto = args.has("--auto")
 	touch = Touch.new()
 	touch.pause_pressed.connect(_toggle_pause)
 	var layer := CanvasLayer.new() # the controls stay over the field
+	hud = Hud.new()
+	layer.add_child(hud)
 	layer.add_child(touch)
 	add_child(layer)
 	RenderingServer.set_default_clear_color(Screen.BAND)
@@ -139,6 +154,23 @@ func _notification(what: int) -> void:
 			touch.release()
 
 
+## What a frame holds once the auto-attack setting is applied: attack held, as if the key were.
+static func with_auto(f: InputFrame, on: bool) -> InputFrame:
+	if on:
+		f.held["attack"] = true
+	return f
+
+
+## Whether the segment starts again now: an ending has shown long enough and a person pressed attack, skill or
+## dodge, or the demo bot has watched it a while.
+static func asks_again(phase: String, ended_steps: int, pressed: Dictionary, is_bot: bool) -> bool:
+	if phase == "fight":
+		return false
+	if is_bot:
+		return ended_steps >= BOT_AGAIN_AFTER
+	return ended_steps >= AGAIN_AFTER and AGAIN_KEYS.any(func(a): return pressed.has(a))
+
+
 func _physics_process(_delta: float) -> void:
 	touch.mode = "paused" if paused else "play"
 	pad_heading = pad_steer(Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)), pad_heading)
@@ -152,8 +184,26 @@ func _physics_process(_delta: float) -> void:
 	pending = {}
 	if paused: # held keys count again once it goes on
 		return
-	world.step(bot.frame(world) if bot != null else f)
+	ended = ended + 1 if world.phase != "fight" else 0
+	if asks_again(world.phase, ended, f.pressed, bot != null):
+		_again()
+		return
+	world.step(bot.frame(world) if bot != null else with_auto(f, auto or touch.on))
+	effects.step(world)
+	position = effects.offset() # the field shakes; the HUD and the controls are on their own layer
+	hud.show_world(world)
 	queue_redraw()
+
+
+## A new segment: the bot's next seed, the same seed again with --seed=N, else a fresh one.
+func _again() -> void:
+	if bot != null:
+		seed_value += 1
+	elif not seed_fixed:
+		seed_value = fresh_seed(Time.get_ticks_usec(), int(Time.get_unix_time_from_system()))
+	world = World.new(seed_value)
+	effects = Effects.new()
+	ended = 0
 
 
 func _process(_delta: float) -> void:
@@ -162,5 +212,6 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	painter.draw(self, world)
+	effects.draw(self)
 	if paused:
 		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), PAUSED_DIM)

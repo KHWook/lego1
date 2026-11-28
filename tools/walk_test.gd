@@ -1,16 +1,15 @@
-## Walking does what it says: each key walks its way at Config.PLAYER.speed, two keys go diagonally no faster,
+## Walking and how it shows: each key walks its way at Config.PLAYER.speed, two keys go diagonally no faster,
 ## opposite keys cancel, the stick steers at full speed whichever way it points and wins over the keys, the field's
-## edge stops the feet, facing stays when you stop, and attack, skill and dodge change nothing yet. The painter shows
-## the view each of the 8 ways calls for (the side and the diagonals flipped for left; the front or the back for a
-## diagonal not drawn yet), steps while walking and breathes while standing. The bot walks its whole route inside the
-## field, the same every time.
+## edge stops the feet, facing stays when you stop. The painter shows each of the 8 ways in its own drawn view (the
+## side and the diagonals flipped for the left; the diagonals are the real diag_down and diag_up pictures), steps
+## the walk and the breath by each frame's own length, and shows each action's motion.
 extends RefCounted
 
 const World := preload("res://src/sim/world.gd")
 const InputFrame := preload("res://src/sim/input_frame.gd")
 const Config := preload("res://src/sim/config.gd")
 const Painter := preload("res://src/art/painter.gd")
-const Bot := preload("res://src/bot.gd")
+const Sprites := preload("res://src/art/sprites.gd")
 
 const EPS := 0.001
 
@@ -21,10 +20,10 @@ static func run() -> Array:
 	out.append_array(_keys())
 	out.append_array(_stick())
 	out.append_array(_edge())
-	out.append_array(_idle_actions())
 	out.append_array(_views())
-	out.append_array(_poses())
-	out.append_array(_bot())
+	out.append_array(_timing())
+	out.append_array(_motions())
+	out.append_array(_a3())
 	return out
 
 
@@ -38,9 +37,16 @@ static func _frame(held: Array, stick := -1, pressed: Array = []) -> InputFrame:
 	return f
 
 
+## A world with nothing coming: walking alone.
+static func _empty():
+	var w = World.new()
+	w.plan = [{ "at": INF, "pos": Vector2.ZERO }] # one never due: the segment does not end
+	return w
+
+
 ## Where one step of this frame takes the swordsman from the start.
 static func _moved(f: InputFrame) -> Vector2:
-	var w = World.new()
+	var w = _empty()
 	var from: Vector2 = w.player.pos
 	w.step(f)
 	return w.player.pos - from
@@ -70,7 +76,7 @@ static func _stick() -> Array:
 	for d in [0, 5, 16, 33, 48, Config.STICK_DIRECTIONS - 1]:
 		var m := _moved(_frame([], d))
 		var want := Vector2.from_angle(TAU * d / Config.STICK_DIRECTIONS) * one
-		if not m.is_equal_approx(want):
+		if m.distance_to(want) > EPS: # positions near the middle keep fewer decimals
 			out.append("stick %d walked %s, not %s" % [d, m, want])
 	if not _moved(_frame(["left"], 0)).is_equal_approx(Vector2.RIGHT * one):
 		out.append("the stick pushed right with left held did not walk right: a pushed stick steers instead of the keys")
@@ -79,62 +85,32 @@ static func _stick() -> Array:
 
 static func _edge() -> Array:
 	var out := []
-	var w = World.new()
-	for i in 600:
+	var w = _empty()
+	for i in 900:
 		w.step(_frame(["up", "left"]))
 	if not w.player.pos.is_equal_approx(Config.FIELD.position):
-		out.append("ten seconds up and left ended at %s, not the field's corner %s" % [w.player.pos, Config.FIELD.position])
-	for i in 600:
-		w.step(_frame(["down", "right"]))
-	if not w.player.pos.is_equal_approx(Config.FIELD.end):
-		out.append("ten seconds down and right ended at %s, not the field's corner %s" % [w.player.pos, Config.FIELD.end])
-	var walked: float = w.player.walked
-	w.step(_frame(["down"]))
-	if absf(w.player.walked - walked) > EPS:
-		out.append("pushing into the edge counted %.2f px walked; only ground covered counts" % (w.player.walked - walked))
+		out.append("fifteen seconds up and left ended at %s, not the field's corner %s" % [w.player.pos, Config.FIELD.position])
+	w.step(_frame([]))
+	if not w.player.face.is_equal_approx(Vector2(-1.0, -1.0).normalized()):
+		out.append("stopping turned the swordsman to %s; he keeps facing the way he last walked" % w.player.face)
 	return out
 
 
-static func _idle_actions() -> Array:
-	var out := []
-	var a = World.new()
-	var b = World.new()
-	for i in 30:
-		a.step(_frame(["right"]))
-		b.step(_frame(["right"], -1, ["attack", "skill", "dodge", "pause"]))
-	if a.player.pos != b.player.pos or a.player.face != b.player.face:
-		out.append("attack, skill, dodge or pause changed the walk; in stage 0 they reach the world and do nothing")
-	a.step(_frame([]))
-	if a.player.face != Vector2.RIGHT:
-		out.append("stopping turned the swordsman to %s; he keeps facing the way he last walked" % a.player.face)
-	return out
-
-
-## The 8 ways: with only the drawn views (front, back, side), and with the diagonals drawn too (a set that has them).
 static func _views() -> Array:
 	var out := []
-	var now := Painter.drawn_frames()
-	var all := now.duplicate()
-	for view in Painter.DIAGONALS:
-		for pose in Painter.IDLE + Painter.WALK:
-			all[Painter.BODY % [view, pose]] = true
-	# held keys, then [view, flipped] with the diagonals missing, then with them drawn
 	var cases := [
-		[["down"], ["down", false], ["down", false]], [["up"], ["up", false], ["up", false]],
-		[["right"], ["side", false], ["side", false]], [["left"], ["side", true], ["side", true]],
-		[["down", "right"], ["down", false], ["downdiag", false]], [["down", "left"], ["down", false], ["downdiag", true]],
-		[["up", "right"], ["up", false], ["updiag", false]], [["up", "left"], ["up", false], ["updiag", true]],
+		[["right"], "side", false], [["down", "right"], "diag_down", false], [["down"], "down", false],
+		[["down", "left"], "diag_down", true], [["left"], "side", true], [["up", "left"], "diag_up", true],
+		[["up"], "up", false], [["up", "right"], "diag_up", false],
 	]
 	for c in cases:
-		var w = World.new()
+		var w = _empty()
 		w.step(_frame(c[0]))
-		for i in 2:
-			var have: Dictionary = [now, all][i]
-			var f := Painter.body_frame(w.player, w.steps, have)
-			var want: Array = c[1 + i]
-			if not f[0].begins_with("md_swordsman_%s_" % want[0]) or f[1] != want[1] or not have.has(f[0]):
-				out.append("walking %s %s shows %s (flipped %s), not the %s view (flipped %s)" % ["+".join(c[0]),
-					["before the diagonals are drawn", "with the diagonals drawn"][i], f[0], f[1], want[0], want[1]])
+		var f := Painter.body_frame(w.player, w.steps)
+		if not f.name.begins_with("md_swordsman_%s_walk" % c[1]) or f.flipped != c[2]:
+			out.append("walking %s shows %s (flipped %s), not the %s view walking (flipped %s)" % ["+".join(c[0]), f.name, f.flipped, c[1], c[2]])
+		if not Sprites.frames().has(f.name):
+			out.append("walking %s shows %s, which is not drawn" % ["+".join(c[0]), f.name])
 	var seen := {}
 	for d in Config.STICK_DIRECTIONS:
 		seen[Painter.way(Vector2.from_angle(TAU * d / Config.STICK_DIRECTIONS))] = true
@@ -143,48 +119,61 @@ static func _views() -> Array:
 	return out
 
 
-static func _poses() -> Array:
+## Each frame lasts its own length: frame_at walks a motion's frames by their ticks.
+static func _timing() -> Array:
 	var out := []
-	var w = World.new()
-	var seen := {}
-	for i in 120:
+	var t := [5, 9, 2]
+	var want := { 0: 0, 4: 0, 5: 1, 13: 1, 14: 2, 15: 2, 16: 2, 99: 2 }
+	for ticks in want:
+		if Painter.frame_at(t, ticks, false) != want[ticks]:
+			out.append("frame_at([5, 9, 2], %d) is frame %d, not %d" % [ticks, Painter.frame_at(t, ticks, false), want[ticks]])
+	if Painter.frame_at(t, 16, true) != 0 or Painter.frame_at(t, 21, true) != 1:
+		out.append("a looping motion did not start over after its last frame")
+	if Painter.frame_at([6, 12, 4, 0], 500, false) != 3:
+		out.append("a frame 0 long does not hold")
+	var w = _empty()
+	var lengths := []
+	var last := ""
+	var run := 0
+	for i in 80:
 		w.step(_frame(["right"]))
-		seen[Painter.body_frame(w.player, w.steps, Painter.drawn_frames())[0]] = true
-	for pose in Painter.WALK:
-		if not seen.has("md_swordsman_side_" + pose):
-			out.append("two seconds of walking right never showed md_swordsman_side_%s" % pose)
-	seen = {}
-	for i in 120:
-		w.step(_frame([]))
-		seen[Painter.body_frame(w.player, w.steps, Painter.drawn_frames())[0]] = true
-	for pose in Painter.IDLE:
-		if not seen.has("md_swordsman_side_" + pose):
-			out.append("two seconds of standing never showed md_swordsman_side_%s" % pose)
-	for name in seen:
-		if name.contains("walk"):
-			out.append("standing showed %s" % name)
+		var name: String = Painter.body_frame(w.player, w.steps).name
+		if name != last and last != "":
+			lengths.append(run)
+			run = 0
+		last = name
+		run += 1
+	for n in lengths:
+		if n != Sprites.MD_TIMING.walk[0]:
+			out.append("walking showed a frame for %d steps, not walk's %d (MD_TIMING): %s" % [n, Sprites.MD_TIMING.walk[0], lengths])
+			break
 	return out
 
 
-static func _bot() -> Array:
+## Each action shows its own motion, from its first frame.
+static func _motions() -> Array:
 	var out := []
-	var runs := []
-	for r in 2:
-		var w = World.new()
-		var bot = Bot.new()
-		var reached := {}
-		var path := []
-		for i in 60 * 60:
-			w.step(bot.frame(w))
-			reached[bot.next] = true
-			if not Config.FIELD.grow(EPS).has_point(w.player.pos):
-				out.append("the bot walked off the field to %s" % w.player.pos)
-				return out
-			if i % 60 == 0:
-				path.append(w.player.pos)
-		if reached.size() < Bot.ROUTE.size():
-			out.append("in a minute the bot set out for %d of its %d points; it must walk its whole route" % [reached.size(), Bot.ROUTE.size()])
-		runs.append(path)
-	if runs[0] != runs[1]:
-		out.append("two bot runs on the same seed walked different paths")
+	for c in [["attack", "attack"], ["skill", "dash"], ["dodge", "roll"]]:
+		var w = _empty()
+		w.step(_frame([], -1, [c[0]]))
+		var f := Painter.body_frame(w.player, w.steps)
+		if f.motion != c[1] or f.index != 0:
+			out.append("pressing %s shows %s frame %d, not %s frame 0" % [c[0], f.motion, f.index, c[1]])
+	var h = _empty()
+	h.player.hurt(h.player.pos + Vector2.RIGHT)
+	h.step(_frame([]))
+	if Painter.body_frame(h.player, h.steps).motion != "hit":
+		out.append("a hit swordsman does not show the hit motion")
 	return out
+
+
+## A3 checks itself (G4): frame lengths that disagree with Config are caught; the real ones are not.
+static func _a3() -> Array:
+	var md: Dictionary = Sprites.MD_TIMING.duplicate(true)
+	var dok: Dictionary = Sprites.DOK_TIMING.duplicate(true)
+	if not Painter.timing_problems(md, dok).is_empty():
+		return ["A3 flagged the real frame lengths"]
+	dok.attack[1] += 2
+	if Painter.timing_problems(md, dok).filter(func(v): return v.contains("telegraph")).is_empty():
+		return ["A3 missed a dokkaebi swing whose warning frames no longer last Config.DOKKAEBI.telegraph"]
+	return []

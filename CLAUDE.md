@@ -8,11 +8,12 @@ The structure comes from `../era-game` (read it, never edit it).
 Rules are enforced by code, not by this file: `docs/PRINCIPLES.md` explains each rule id that `tools/checks.gd` and the
 tests report. Hooks run them for you (see `.claude/settings.json`).
 
-- Done = `./verify` passes. Show the output, not a claim. `./verify --check` skips the replay (the edit hook runs it).
+- Done = `./verify` passes. Show the output, not a claim. `./verify --check` skips the replay (the edit hook runs it). `./verify --balance` shows how the bot fares in a segment over 20 seeds.
+- A new rule of the fight: its numbers in `src/sim/config.gd`, and a scene in `tools/rules_test.gd` that shows it doing what it says (R1). A motion tied to a drawing keeps the drawing's frame lengths (A3).
 - A change meant to alter gameplay: `./verify --update-golden`, then add an entry to `docs/DECISIONS.md`. Never make the golden match by editing it.
 - A mistake that happened twice becomes a rule in `tools/checks.gd` (with the fix in its message and a `bad`/`good` selftest pair), not a new line here.
 - Decisions and their reasons go in `docs/DECISIONS.md`, nowhere else. A design question that is not yours to settle goes under "아직 열린 것" in `docs/CONCEPT.md`.
-- Run the game: `godot --path .` (editor: `godot -e --path .`; `-- --bot` lets the bot walk, `-- --seed=N` plays seed N, `-- --sharp` keeps the scaling whole). Look at visual changes before calling them done; `godot --path . --write-movie /tmp/f.png --fixed-fps 60 --quit-after 200 -- --bot` renders frames to check.
+- Run the game: `godot --path .` (editor: `godot -e --path .`; `-- --bot` lets the bot fight, `-- --seed=N` plays seed N, `-- --sharp` keeps the scaling whole, `-- --auto` attacks without holding J). Look at visual changes before calling them done; `godot --path . --write-movie /tmp/f.png --fixed-fps 60 --quit-after 200 -- --bot` renders frames to check.
 - Art is text: each sprite is a character grid in `src/art/sprites.gd` (one character = one pixel), and `src/art/painter.gd` decides what is painted where. An art session may be editing `src/art/sprites.gd`: a code session does not edit it (it names the sprites it needs and draws plain shapes until they exist). After editing a sprite, look at it: `godot --headless --path . --script res://tools/art_sheet.gd -- /tmp/sprites.png`.
 
 ## pstack

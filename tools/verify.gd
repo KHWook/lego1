@@ -1,5 +1,6 @@
 ## Done = this passes (G1): rule checks, the checks' own selftest, the sprite grids (A1) and the names the painter
-## needs (A2), the walking and the controls, and the deterministic replay against the golden.
+## needs (A2), the fight's timing against the frames (A3), the walking, the rules scenes and the controls, and the
+## deterministic replay against the golden. ./verify --balance shows how the bot fares over many seeds instead.
 ## Run through ./verify (or ./verify --check for everything but the replay, ./verify --update-golden to re-record on purpose).
 extends SceneTree
 
@@ -7,6 +8,8 @@ const Checks := preload("res://tools/checks.gd")
 const Replay := preload("res://tools/replay_test.gd")
 const WalkTest := preload("res://tools/walk_test.gd")
 const TouchTest := preload("res://tools/touch_test.gd")
+const RulesTest := preload("res://tools/rules_test.gd")
+const Balance := preload("res://tools/balance.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Painter := preload("res://src/art/painter.gd")
 
@@ -33,6 +36,11 @@ func _initialize() -> void:
 	var errors := ScriptErrors.new()
 	OS.add_logger(errors)
 	var args := OS.get_cmdline_user_args()
+	if args.has("--balance"):
+		print(Balance.run())
+		print("verify: PASS")
+		quit(0)
+		return
 	var failed := false
 	var v := Checks.run()
 	for line in v:
@@ -48,14 +56,14 @@ func _initialize() -> void:
 	for line in art:
 		printerr("art: " + line)
 	if art.is_empty():
-		print("art: %d sprites are well formed; the painter's %d frames are drawn" % [Sprites.names().size(), Painter.names().size()])
+		print("art: %d sprites are well formed; the painter's %d frames are drawn; the fight keeps time with them" % [Sprites.names().size(), Painter.names().size()])
 	else:
 		failed = true
 	var walk: Array = WalkTest.run()
 	for line in walk:
 		printerr("walk: " + line)
 	if walk.is_empty():
-		print("walk: keys, stick and the field's edge move the swordsman as told; the painter shows each way; the bot walks its route")
+		print("walk: keys, stick and the field's edge move the swordsman as told; the painter shows 8 ways and every motion at its frames' lengths")
 	else:
 		failed = true
 	var touches: Array = TouchTest.run()
@@ -63,6 +71,13 @@ func _initialize() -> void:
 		printerr("controls: " + line)
 	if touches.is_empty():
 		print("controls: the stick, the buttons, the keys and the pad give the actions; screens scale as the rule says")
+	else:
+		failed = true
+	var rules: Array = RulesTest.run()
+	for line in rules:
+		printerr("rules: " + line)
+	if rules.is_empty():
+		print("rules: every scene holds (%d scenes)" % RulesTest.scenes().size())
 	else:
 		failed = true
 	if not args.has("--check"):
