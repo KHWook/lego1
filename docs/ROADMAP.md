@@ -65,3 +65,6 @@
 | 정예 판정 | main에 합침: 커진 정예의 충돌 크기 (브랜치 `claude/elite-hitbox`) |
 | 맵 상호작용 | main에 합침: 장독, 성황당, 장소별 지형 (브랜치 `claude/map-objects`, `sessions/map-objects.md`) |
 | 캐릭터·정령 디테일 | main에 합침: `sessions/art-detail.md` (브랜치 `claude/art-detail`) |
+| 오브젝트 다듬기 | 진행 중 (코드 세션): 장독 줄이기, 원거리 조준, 장식 숯가마 빼기, 정령 효과 잇기 (브랜치 `claude/objects-tune`) |
+| A9 | 진행 중 (그림 세션, Fable): 맵 오브젝트와 보스전 지형 그림 (브랜치 `claude/art-9`) |
+| 보스전 지형 | 대기 (오브젝트 다듬기와 A9 뒤): `sessions/boss-arenas.md` (브랜치 `claude/boss-arenas`) |
