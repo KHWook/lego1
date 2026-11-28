@@ -112,38 +112,6 @@ const SPRITES := {
 		".........______________.........",
 		"................................",
 	],
-	# The swordsman at 40x44 from the side, facing right, from the headband down. Shaded by hand.
-	"md_side_body": [
-		"...........kKVVVVVVyVVVVVVVk............",
-		"..........k32222222Ysssssssk............",
-		"..........k32222222nss3333sk............",
-		"..........k32222222Ysssssssk............",
-		"..........k322222zSnssseeesk............",
-		"..........k322222zSYsssWUesk............",
-		"..........k332222zSnsssUmesk............",
-		"..........k33222222Ys00sssSk............",
-		"...........k333222SSYssssssk............",
-		"............k333SSSSnssss9k.............",
-		"..............kzSSSSsYssk...............",
-		"................zSSSS.n.................",
-		"...............TTTTTTTEpY...............",
-		"............ETpiiiiiiiTCpE..............",
-		"...........EDTpiiiiiiITCYE..............",
-		"...........EDTiiiiiiIITCCE..............",
-		"...........ETiiiiiiiiITCnE..............",
-		"...........TiiiiiiiiIITCYE..............",
-		"..........TiiiiiiiiIIITDDE..............",
-		"..........TIiiiiiiIIIITDDE..............",
-		"...........TTTIIIIIIITTDDE..............",
-		"............TTTTTTTTTzsSzX..............",
-		".............XRRRRRRRzzzzX..............",
-		".............TiIiiIiiIiiIT..............",
-		"............TiiIiiIiiIiiIT..............",
-		"............TiiIiiIiiIiiIiT.............",
-		"...........TiIiiIiiIiiIiiIT.............",
-		"...........TIiIIiIIiIIiIIiT.............",
-		"...........TTTTTTTTTTTTTTTT.............",
-	],
 	# Legs from row 38: the first row hides under the hem unless the body bobs up.
 	"md_legs_stand": [
 		"..............TiIT....TIiT..............",
@@ -449,7 +417,7 @@ const SPRITES := {
 		".gGGGGGGg.",
 		"..GGGGGG..",
 	],
-	# Combat parts for the 40x44 swordsman (art A1). Held hwando at each angle; the grip sits under the hand.
+	# The held hwando at each angle (the grip sits under the hand); short ones are foreshortened, pointing at or away from the camera.
 	"sw_down_short": [
 		"..k..",
 		".kYk.",
@@ -500,7 +468,7 @@ const SPRITES := {
 		"..........kak",
 		"...........k.",
 	],
-	# Arms for the armless bodies, drawn left side and flipped for the right. Big hanbok sleeves hang under the forearm.
+	# Sword arms for the armless uppers, drawn on the left and mirrored for the back views. Big hanbok sleeves hang under the forearm.
 	"md_arm_raise": [
 		"..zz.........",
 		".zssz........",
@@ -621,22 +589,6 @@ const SPRITES := {
 		".....TTIIIITT...",
 		".......TTTT.....",
 	],
-	# Faces laid over the eyes: squeezed shut when hit, closed when falling.
-	"md_eyes_hurt": [
-		"eesssssssee.",
-		"sseessssee..",
-		"eesssssssee.",
-	],
-	"md_eyes_shut": [
-		"ssssssssssss",
-		"seeessssseee",
-		"ssssssssssss",
-	],
-	"md_side_eyes_hurt": [
-		"ees",
-		"sse",
-		"ees",
-	],
 	# Legs for a crouch (feet spread outside the hem) and for the side-view lunge.
 	"md_legs_crouch": [
 		"........................................",
@@ -662,7 +614,7 @@ const SPRITES := {
 		"...........kkkkk.........kkkkkk.........",
 		".........____________________...........",
 	],
-	# The resting sleeves cut from the lit md_down_body, so a posed frame keeps one arm as it was.
+	# The resting sleeves, as the first front drawing had them.
 	"md_arm_rest_l": [
 		"......TTTT",
 		"....TTpiII",
@@ -689,8 +641,8 @@ const SPRITES := {
 		"..zzSz....",
 		"...zzz....",
 	],
-	# The side body without the near arm: the vest shows where the sleeve used to hang.
-	"md_side_torso": [
+	# The upper body from the side without the near arm: the vest shows where the sleeve hangs.
+	"md_side_upper": [
 		"...........kKVVVVVVyVVVVVVVk............",
 		"..........k32222222Ysssssssk............",
 		"..........k32222222nss3333sk............",
@@ -714,24 +666,75 @@ const SPRITES := {
 		"..............EcCCCCCCDDDE..............",
 		"..............XRrRRRRRRRRX..............",
 		".............XRRRRRRRRRRRX..............",
-		".............TiIiiIiiIiiIT..............",
-		"............TiiIiiIiiIiiIT..............",
-		"............TiiIiiIiiIiiIiT.............",
-		"...........TiIiiIiiIiiIiiIT.............",
-		"...........TIiIIiIIiIIiIIiT.............",
-		"...........TTTTTTTTTTTTTTTT.............",
 	],
-	# A ground shadow for the roll balls, and the swordsman flat on his back with the gat knocked off.
-	"md_shadow": [
-		"..________________..",
-		".__________________.",
+	# The near sleeve from the side, hanging at rest.
+	"md_side_arm_rest": [
+		".....TTTTTTT...",
+		"...TpiiiiiiiT..",
+		"...TpiiiiiiIT..",
+		"...TiiiiiiIIT..",
+		"..TiiiiiiiiIT..",
+		".TiiiiiiiiIIT..",
+		"TiiiiiiiiIIIT..",
+		"TIiiiiiiIIIIT..",
+		".TTTIIIIIIITT..",
+		"..TTTTTTTTTzsSz",
+		"...........zzzz",
 	],
+	# The sash tassel swung right, a beat behind the body; flipped for left.
+	"md_knot_swing": [
+		".RR..",
+		"RrrR.",
+		".RR..",
+		"..RX.",
+		"..RX.",
+		"...X.",
+	],
+	"sw_up_short": [
+		"..k..",
+		".kak.",
+		".kak.",
+		".kak.",
+		".kak.",
+		"kYYYk",
+		".knk.",
+		".kYk.",
+		"..k..",
+	],
+	# Faces laid over the eyes: squeezed shut when hit, closed when falling. Front, three quarters, side.
+	"md_eyes_hurt": [
+		"eesssssssee.",
+		"sseessssee..",
+		"eesssssssee.",
+	],
+	"md_eyes_shut": [
+		"ssssssssssss",
+		"seeessssseee",
+		"ssssssssssss",
+	],
+	"md_dr_eyes_hurt": [
+		"eesssssee",
+		"sseessees",
+		"eesssssee",
+	],
+	"md_dr_eyes_shut": [
+		"sssssssss",
+		"seeessees",
+		"sssssssss",
+	],
+	"md_side_eyes_hurt": [
+		"ees",
+		"sse",
+		"ees",
+	],
+	"md_side_eyes_shut": [
+		"sss",
+		"eee",
+		"sss",
+	],
+	# Flat on the ground, head left: on his back (fell facing the camera or sideways) and on his face (fell facing away).
 	"md_fallen": [
-		".....kkk................................",
-		"..kkkVVVkkk.............................",
-		".kuuuVVVuuuk............................",
-		"kuuuuuuuuuuuk...........................",
-		".kkkkkkkkkkk........TTTT................",
+		".......kkkk.........TTTT................",
 		"......k3333z..TTTTTTiiiiTXTTTTTTTT......",
 		".....k333ssszTpiiiiCCCCCRRiiiiiiiiTT.kk.",
 		"....k3333seszpiiiiCCCCCCRRiiiiiiiiiiTVVk",
@@ -742,133 +745,187 @@ const SPRITES := {
 		".......kkkk.....TTTzssz..TTTTTTTTTT.....",
 		"....................zz..................",
 	],
-	# Slash trails, white so the code can tint them by spirit. 0 the sweep starting, 1 the full half circle, 2 the fading tail.
-	"fx_slash_down0": [
-		".:;;................................................",
-		".::;................................................",
-		".::;;...............................................",
-		"..:;;...............................................",
-		"..::;;..............................................",
-		"...::;;.............................................",
-		"...:::;;;...........................................",
-		"....::p:::..........................................",
-		".....ppp:::::.......................................",
-		".......ppp::::::....................................",
-		"........pppp::::pppppppp............................",
-		"..........pppppWWppppppp............................",
-		"............pppWWWWWWWWW............................",
-		"...............WWWWWWWWW............................",
-		"....................WWWW............................",
-		"....................................................",
+	"md_fallen_face_down": [
+		".......kkkk.........TTTT................",
+		"......k3333k..TTTTTTiiiiTXTTTTTTTT......",
+		".....k333333kTpiiiiCCCCCRRiiiiiiiiTT.kk.",
+		"....k33333333piiiiCCCCCCRRiiiiiiiiiiTVVk",
+		"....k33333333iiiiiCCCCCCRRiiiiiiiiiiVVVk",
+		"....k33333333iiiiiCCDCCCRRiiiiiiiiiiVVVk",
+		".....k333333kTIiiiCCCCCRRIiiiiiiiiIIVVk.",
+		"......k3333k..TTIIIIsSzXTIIIIIIIIIITkk..",
+		".......kkkk.....TTTzssz..TTTTTTTTTT.....",
+		"....................zz..................",
 	],
-	"fx_slash_down1": [
-		".:;;.......................................ppppWWWW.",
-		".:;;.......................................ppppWWWW.",
-		".::;.......................................pppWWWWW.",
-		"..:;;......................................pppWWWW..",
-		"..::;.....................................ppppWWWW..",
-		"...:;;...................................ppppWWWW...",
-		"...::;;..................................pppWWWWW...",
-		"....::;;;..............................ppppWWWWW....",
-		".....:::;;............................ppppWWWWW.....",
-		".......::;;;........................:::pWWWWW.......",
-		"........:::;;;;...................::::::WWWW........",
-		"..........::::;;;;:..........::::::::ppppp..........",
-		"............:::::;::::::::::::::::pppppp............",
-		"...............::pppppp:::::ppppppppp...............",
-		"....................pppppppppppp....................",
-		"....................................................",
+	# The gat knocked off, lying on the ground.
+	"md_gat_ground": [
+		".....kkk.....",
+		"..kkkVVVkkk..",
+		".kuuuVVVuuuk.",
+		"kuuuuuuuuuuuk",
+		".kkkkkkkkkkk.",
 	],
-	"fx_slash_down2": [
-		"................................................;::.",
-		"................................................;::.",
-		"................................................;::.",
-		"...............................................;;:..",
-		"...............................................;::..",
-		"..............................................;;:...",
-		".............................................;;::...",
-		"............................................;;::....",
-		"...........................................;;::.....",
-		".........................................;;::.......",
-		".......................................;;;::........",
-		".....................................;;;::..........",
-		"..............:;;;;..............;;;;:::............",
-		"...............::::;;;;;;;;;;;;;;::::...............",
-		"....................::::::::::::....................",
-		"....................................................",
+	# The swordsman turned three quarters toward the camera, facing down-right: the face slides right, the back of the hair shows on the left, the vest opening moves with it.
+	"md_dr_upper": [
+		"...........kKVVVVVVVVVVVVVyk............",
+		"..........k322221sssssssssssk...........",
+		"..........k32222Ys3333ss333Yk...........",
+		"..........k322223sssssssssssk...........",
+		"..........k32222YseeeesseeeYk...........",
+		"..........k322223ssWUessWUesk...........",
+		"..........k32222YssUmessUmeYk...........",
+		"..........k322223sSssssSssssk...........",
+		"..........k32SYs00sssssSs0zk............",
+		"...........kSnssssss99sszk..............",
+		"...............YzzwssSSzzY..............",
+		"................n.zSSzzz.n..............",
+		"................YpSSSSSSiY..............",
+		"...............EcnpSSSSinE..............",
+		"..............EcCYpiSSipYE..............",
+		"..............EcCCnpiipnDE..............",
+		"..............EcCCYDppDYDE..............",
+		"..............EcCCCniinCDE..............",
+		"...............EcCCYiiYDE...............",
+		"...............ECCCDnnDDE...............",
+		"...............ECCDDiiDEE...............",
+		"...............XrrRRRRRRX...............",
+		"...............XrRRRRRRXX...............",
 	],
-	"fx_slash_up0": [
-		"....................................................",
-		"........................WWWWWWWW....................",
-		"........................WWWWWWWWWWWpp...............",
-		"........................WWWpWWWWWWpppppp............",
-		"........................pppppppppp:::ppppp..........",
-		"........................ppp....pp:::::::pppp........",
-		".....................................:::::ppp.......",
-		"........................................::::p::.....",
-		"..........................................:;;:::....",
-		"............................................;;:::...",
-		".............................................;;::...",
-		"..............................................;;::..",
-		"...............................................;;:..",
-		"...............................................;;::.",
-		"................................................;::.",
-		"................................................;;:.",
+	# Three quarters away, facing up-right: hair with a sliver of cheek and the gat string on the right.
+	"md_ur_upper": [
+		"...........kKVVVVVVVVVVVVVyVk...........",
+		"..........k3222322222222223ssk..........",
+		"..........k3222322322322323Ysk..........",
+		"..........k3222322322322323ssk..........",
+		"..........k3322322322322323Ysk..........",
+		"..........k3323323322332333ssk..........",
+		"..........k3333333333333333Ssk..........",
+		"..........k33333333333333333Sk..........",
+		"...........k3333333333333333zk..........",
+		"............kkk33333333333zkk...........",
+		"...............kkSSSSSSzzk..............",
+		"..................zSSzzz................",
+		"...............EcCCppppDCE..............",
+		"...............EcCCCCCCDCE..............",
+		"..............EcCCCCCCCDCE..............",
+		"..............EcCCCCCCCDDE..............",
+		"..............EcCCCDDCCDDE..............",
+		"..............EcCCDCCDCDDE..............",
+		"...............EcDEEECDDE...............",
+		"...............ECDEEECDEE...............",
+		"...............ECEEEECEEE...............",
+		"...............XrRRRRRXXX...............",
+		"...............XrRRRRRXXX...............",
 	],
-	"fx_slash_up1": [
-		"....................................................",
-		"....................pppppppppppp....................",
-		"...............ppppppppp:::::pppppp::...............",
-		"............pppppp::::::::::::::::;:::::............",
-		"..........ppppp::::::::..........:;;;;::::..........",
-		"........WWWW::::::...................;;;;:::........",
-		".......WWWWWp:::........................;;;::.......",
-		".....WWWWWpppp............................;;:::.....",
-		"....WWWWWpppp..............................;;;::....",
-		"...WWWWWppp..................................;;::...",
-		"...WWWWpppp...................................;;:...",
-		"..WWWWpppp.....................................;::..",
-		"..WWWWppp......................................;;:..",
-		".WWWWWppp.......................................;::.",
-		".WWWWpppp.......................................;;:.",
-		".WWWWpppp.......................................;;:.",
+	# The pleated skirt on its own (front, back and diagonals share it), so the hem can sway late or flare: l/r is the way the hem swings, 2 further than 1.
+	"md_skirt_rest": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		"............TpiiIiiIIiiIiIIT............",
+		"...........TpIiiIiiIIiiIiiTIT...........",
+		"..........TiiIIiIIiIIiIIiIIITT..........",
+		"..........TTTTTTTTTTTTTTTTTTTT..........",
 	],
-	"fx_slash_up2": [
-		"....................................................",
-		"....................................................",
-		"....................................................",
-		"............::......................................",
-		"..........::;;;.....................................",
-		"........::;;;.......................................",
-		".......::;;.........................................",
-		".....::;;...........................................",
-		"....::;;............................................",
-		"...::;;.............................................",
-		"...:;;..............................................",
-		"..::;...............................................",
-		"..:;;...............................................",
-		".::;................................................",
-		".::;................................................",
-		".::;................................................",
+	"md_skirt_flare": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		"............TpiiIiiIIiiIiIIT............",
+		"..........TppIiiIiiIIIiiIiiTIT..........",
+		".........TiiiIIiIIiIIIiIIiIIITT.........",
+		"........TTTTTTTTTTTTTTTTTTTTTTTT........",
 	],
-	"fx_slash_side0": [
+	"md_skirt_l1": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		"............TpiiIiiIIiiIiIIT............",
+		"...........TpIiiIiiIIiiIiiTIT...........",
+		".........TiiIIiIIiIIiIIiIIITT...........",
+		".........TTTTTTTTTTTTTTTTTTTT...........",
+	],
+	"md_skirt_l2": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		"...........TpiiIiiIIiiIiIIT.............",
+		"..........TpIiiIiiIIiiIiiTIT............",
+		"........TiiIIiIIiIIiIIiIIITT............",
+		"........TTTTTTTTTTTTTTTTTTTT............",
+	],
+	"md_skirt_r1": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		"............TpiiIiiIIiiIiIIT............",
+		"...........TpIiiIiiIIiiIiiTIT...........",
+		"...........TiiIIiIIiIIiIIiIIITT.........",
+		"...........TTTTTTTTTTTTTTTTTTTT.........",
+	],
+	"md_skirt_r2": [
+		"..............TpIiiIIiiTIT..............",
+		".............TpiIiiIIiiIIIT.............",
+		".............TpiiIiiIIiiIiIIT...........",
+		"............TpIiiIiiIIiiIiiTIT..........",
+		"............TiiIIiIIiIIiIIiIIITT........",
+		"............TTTTTTTTTTTTTTTTTTTT........",
+	],
+	# The skirt from the side, facing right: l trails behind, r swings ahead.
+	"md_side_skirt_rest": [
+		".............TiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIiT.............",
+		"...........TiIiiIiiIiiIiiIT.............",
+		"...........TIiIIiIIiIIiIIiT.............",
+		"...........TTTTTTTTTTTTTTTT.............",
+	],
+	"md_side_skirt_flare": [
+		".............TiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIiT.............",
+		"..........TiiIiiIiiIIiiIiiIT............",
+		"..........TIIiIIiIIiiIIiIIiT............",
+		".........TTTTTTTTTTTTTTTTTTTT...........",
+	],
+	"md_side_skirt_l1": [
+		".............TiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIiT.............",
+		"...........TiIiiIiiIiiIiiIT.............",
+		"..........TIiIIiIIiIIiIIiT..............",
+		"..........TTTTTTTTTTTTTTTT..............",
+	],
+	"md_side_skirt_l2": [
+		".............TiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIT..............",
+		"...........TiiIiiIiiIiiIiT..............",
+		"..........TiIiiIiiIiiIiiIT..............",
+		".........TIiIIiIIiIIiIIiT...............",
+		".........TTTTTTTTTTTTTTTT...............",
+	],
+	"md_side_skirt_r1": [
+		".............TiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIT..............",
+		"............TiiIiiIiiIiiIiT.............",
+		"...........TiIiiIiiIiiIiiIT.............",
+		"............TIiIIiIIiIIiIIiT............",
+		"............TTTTTTTTTTTTTTTT............",
+	],
+	# Slash trails, facing right, white and see-through so the code can tint them by spirit and turn them to any angle about the arc centre (0, 16): 0 starting, 1 the full half circle, 2 fading, 3 a last wisp.
+	"fx_slash0": [
 		"........................",
 		"::::::..................",
 		";;;;;;::::..............",
 		".....;;;;::::...........",
-		"........;;;::pp.........",
-		"..........;;:ppp........",
-		"............:::ppp......",
+		"........;;;:ppp.........",
+		"..........;::ppp........",
+		"...........::::ppp......",
 		".............:::ppp.....",
 		"..............:::ppp....",
-		"...............:::ppp...",
-		"...............::::pp...",
-		"................:pWWWW..",
+		"..............::::ppp...",
+		"...............:::WWW...",
+		"................pppWWW..",
 		"................pppWWW..",
 		"................pppWWWW.",
 		"................pppWWWW.",
 		"................pppWWWW.",
-		"................pppWWWW.",
+		"........................",
 		"........................",
 		"........................",
 		"........................",
@@ -885,7 +942,7 @@ const SPRITES := {
 		"........................",
 		"........................",
 	],
-	"fx_slash_side1": [
+	"fx_slash1": [
 		"........................",
 		"::::::..................",
 		";;;;;;::::..............",
@@ -899,27 +956,27 @@ const SPRITES := {
 		".................;;::...",
 		".................:::pp..",
 		"..................::pp..",
+		"..................::ppp.",
 		"..................:::pp.",
 		"..................:::pp.",
 		"..................:::pp.",
-		"..................:::pp.",
-		"..................:::pp.",
+		"..................::ppp.",
 		".................:::ppp.",
 		".................:::pp..",
 		"................:::ppp..",
-		"...............::::pp...",
+		"...............:::ppp...",
 		"..............::::ppp...",
-		"............pp:::ppp....",
+		"............pp::pppp....",
 		"..........pppppWppp.....",
-		"........pppppWWWWW......",
-		"pppppppppppWWWWW........",
-		"ppppppppWWWWWWW.........",
-		"WWWWWWWWWWWWW...........",
+		"........ppppppWWWW......",
+		"ppppppppppppWWWW........",
+		"pppppppppWWWWWW.........",
+		"pppWWWWWWWWWW...........",
 		"WWWWWWWWWW..............",
 		"WWWWWW..................",
 		"........................",
 	],
-	"fx_slash_side2": [
+	"fx_slash2": [
 		"........................",
 		"........................",
 		"........................",
@@ -929,32 +986,66 @@ const SPRITES := {
 		"........................",
 		"........................",
 		"........................",
-		"..................;::...",
-		"..................;;:...",
-		"...................;::..",
-		"....................;:..",
-		"....................;::.",
-		"....................;::.",
-		"....................;;:.",
-		"....................;;:.",
-		"....................;::.",
-		"....................;::.",
-		"....................;:..",
-		"...................;::..",
+		"...................;;...",
+		"...................;;...",
+		"....................;;..",
+		"....................;;..",
+		".....................;;.",
+		".....................;;.",
+		".....................;;.",
+		".....................;;.",
+		"....................;;;.",
+		"....................;;;.",
+		"....................;;..",
+		"...................;;:..",
 		"..................;;:...",
 		"..................;::...",
 		".................;::....",
 		"...............;;::.....",
 		"..............;;::......",
 		"............;;::........",
-		"..........;;;::.........",
-		".......;;;:::...........",
-		";;;;;;::::..............",
+		".........;;;:::.........",
+		"...;;;;;;::::...........",
+		";;;;;:::::..............",
 		"::::::..................",
 		"........................",
 	],
-	# Speed lines left behind a dash.
-	"fx_dash_side": [
+	"fx_slash3": [
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"........................",
+		"................;.......",
+		"..............;;........",
+		"............;;;.........",
+		".........;;:;...........",
+		"..;;;;;;::..............",
+		"::::::..................",
+		"........................",
+	],
+	# Speed lines trailing a dash that goes right; turned like the trails.
+	"fx_dash": [
 		"................",
 		"....;;;;;;;:::::",
 		"................",
@@ -970,166 +1061,100 @@ const SPRITES := {
 		"................",
 		".........;;;;:::",
 	],
-	"fx_dash_vert": [
-		"....;..........",
-		"....;.....;....",
-		"....;.....;....",
-		".;..;.....;....",
-		".;..;.....;..;.",
-		".;..:..;..;..;.",
-		".:..:..;..:..;.",
-		".:..:..;..:..;.",
-		".p..:..;..:..:.",
-		"....p..:..p..:.",
-		"....p..:..p..:.",
-		"....p..:.....p.",
-		".......p.....p.",
-		".......p.......",
+	# Smears: the blade stretched along its path for the one fast frame of a cut. Front sweeps low left to right, side top to bottom, back high right to left.
+	"sm_down": [
+		"................................",
+		"::;;............................",
+		":::;;...................aaaaaa..",
+		".::;;;..................aaaaaaa.",
+		".:::;;;................aaaaaaaa.",
+		"..:::;;;.............aaaaaaaaa..",
+		"...:::;;;;;........aaaaaaaaaa...",
+		"....::::;;;aaaaaaaaaaaaaaaaa....",
+		"......::::AaaaaaaaaaAAAaaa......",
+		"........::AAAAAAAAAAAAAA........",
+		"...........AAAAAAAAAA...........",
+		"................................",
 	],
-	# Roll balls: the robe curled up, the vest on the back, and a gat brim wider than the ball, so it still reads as him.
-	"md_side_roll0": [
-		"..........................",
-		"..........................",
-		"...........EEEE...........",
-		"........EEEccccEEE........",
-		".......EccccccccccE....k..",
-		"......EccccccccccCCE..kuk.",
-		".....EcccccccccCCCCRTkuuk.",
-		"....EcccccccccCCCRRiI3Vk..",
-		"....EccccccccCCRRiiI3Vk...",
-		"....EcccccccCRRiiiII3Vk...",
-		"....EccccccRRiiiiII3Vk....",
-		"....EccccRRiiiiiII33Vk....",
-		"....EccRRRiiiiiIII3VvVk...",
-		"....XRRRiiiiiiIII3VvvVVk..",
-		"....XRiiiiiiiIIII3VvVVk...",
-		".....TiiiiiIIIII3VvVVVk...",
-		"......TiiiIIIII33VvVVk....",
-		".......TiIIIIII3VITVVk....",
-		"........TTTIII33VT.kk.....",
-		"...........TTT3Vk.........",
-		".............kVVk.........",
-		"..............kk..........",
+	"sm_side": [
+		"..................",
+		"....:.............",
+		"....::::..........",
+		"....;;::::........",
+		"...;;;;;::::......",
+		"......;;;::::.....",
+		".......;;;;:::....",
+		".........;;;:::...",
+		".........;;;:::...",
+		"..........;;;::A..",
+		"...........aaAAA..",
+		"...........aaaAAA.",
+		"...........aaaAAA.",
+		"...........aaaAAA.",
+		"...........aaaAAA.",
+		"..........aaaaAAA.",
+		"..........aaaAAAA.",
+		".........aaaaAAA..",
+		"........aaaaAAAA..",
+		".......aaaaaaaa...",
+		"....aaaaaaaaaaa...",
+		".....aaaaaaaaa....",
+		".....aaaaaaaa.....",
+		"......aaaaaa......",
+		"......aaaa........",
+		".......a..........",
+		"..................",
+		"..................",
 	],
-	"md_side_roll1": [
-		"..........................",
-		"..........................",
-		"...........XEEE...........",
-		"........TTTRcccEEE........",
-		".......TpppRccccccE.......",
-		"......TppppRcccccCCE......",
-		".....TppppppRccCCCCCE.....",
-		"....TpppppppRcCCCCCCDE....",
-		"....TpppppppRRCCCCCDDE....",
-		"....TppppppiiRCCCCDDDE....",
-		".kkkVpppppiiiRCCCDDDDE....",
-		"kuuVVVpppiiiiiRCDDDDDE....",
-		".kVV33ppiiiiiiRDDDDDDE....",
-		"..kkVV33iiiiiiRRDDDDDE....",
-		"....TpVV33iiiIIRDDDDDE....",
-		".....TVvV333IIIRDDDDE.....",
-		".....kVVvvV33IIIRDDE......",
-		".....kVVVvvVV33IRDE.......",
-		"......kVVVVvIVV3XE........",
-		".......kkVVkTkVVVk........",
-		".........kk...kkVuk.......",
-		"................kk........",
+	"sm_up": [
+		"................................",
+		"...........AAAAAAAAAA...........",
+		"........AAAAAAAAAAAAAA::........",
+		"......aaaAAAaaaaaaaaaA::::......",
+		"....aaaaaaaaaaaaaaaaa;;;::::....",
+		"...aaaaaaaaaa........;;;;;:::...",
+		"..aaaaaaaaa.............;;;:::..",
+		".aaaaaaaa................;;;:::.",
+		".aaaaaaa..................;;;::.",
+		"..aaaaaa...................;;:::",
+		"............................;;::",
+		"................................",
 	],
-	"md_side_roll2": [
-		"..........kk..............",
-		".........kVVk.k...........",
-		"........kkV3TkVk..........",
-		".....kkkVV33pVVTTT........",
-		"....kVVVVV3ppppppiT.......",
-		"....kVVvV33pppppiiiT......",
-		"...kVVVvV3pppppiiiiiT.....",
-		"...kVVvV3ppppiiiiiiiIT....",
-		"..kVVvvV3pppiiiiiiiIIT....",
-		"...kVvV3pppiiiiiiiIIIT....",
-		"....kV33ppiiiiiiiIRRRX....",
-		"....kV3ppiiiRRRRRRRDDE....",
-		"...kV3RRRRRRCCCDDDDDDE....",
-		"...kV3ccCCCCCCDDDDDDDE....",
-		"..kV3ccCCCCCCDDDDDDDDE....",
-		".kuukECCCCCDDDDDDDDDE.....",
-		".kuk..ECCCDDDDDDDDDE......",
-		"..k....ECDDDDDDDDDE.......",
-		"........EEEDDDDEEE........",
-		"...........EEEE...........",
-		"..........................",
-		"..........................",
+	# The club smeared through its swing: overhead to the ground in front.
+	"dok_smear_side": [
+		".................",
+		"::::.............",
+		":::::::..........",
+		":::::::ll........",
+		";;;;:::lll.......",
+		";;;;;;lllll......",
+		".;;;;;Llllll.....",
+		"...;;LLLlllll....",
+		".....LLLLlllll...",
+		"......LLLLllll...",
+		"......LLLLllLLL..",
+		".......LLLlLLLL..",
+		".......LlllLLLL..",
+		".......llllLLLLL.",
+		"........llllLLLL.",
+		"........llllLLLL.",
+		".......lllllLLLL.",
+		".................",
 	],
-	"md_roll_gat": [
-		"..........................",
-		"..........................",
-		"...........EEEE...........",
-		"........EEEccccEEE........",
-		".......EccccccccccE.......",
-		"......EccccccccccCCE......",
-		".....EcccccccccCCCCCE.....",
-		"....EcccccccccCCCCCCDE....",
-		"....EccccccccCCCCCCDDE....",
-		"....EcccccccCCCCCCDDDE....",
-		"....XRRRRRRRRRRRRRRRRX....",
-		"....TppppiiiiiiiIIIIIT....",
-		"....TpppiiiiiiiIIIIIIT....",
-		"....TppiiiiiiiIIIIIIIT....",
-		"....TpiiiiiiiIIIIIIIIT....",
-		"...kkTiiiiiIIIIIIIIITkkk..",
-		"..kuuVV3333333333333VVuuk.",
-		"...kkkkTiIvvvvvvIITkkkkk..",
-		"........TTVVVVVVTT........",
-		".........kVVVVVVk.........",
-		"..........kkkkkk..........",
-		"..........................",
-	],
-	"md_roll_back": [
-		"..........................",
-		"..........................",
-		"...........EEEE...........",
-		"........EEEccccEEE........",
-		".......EccccccccccE.......",
-		"......EccccccccccCCE......",
-		".....EcccccccccCCCCCE.....",
-		"....EcccccccccCCCCCCDE....",
-		"....EccccccccCCCCCCDDE....",
-		"....EcccccccCCCCCCDDDE....",
-		"....XRRRRRRRRRRRRRRRRX....",
-		"....TppppiiiiiiiIIIIIT....",
-		"....TpppiiiiiiiIIIIIIT....",
-		"....TppiiiiiiiIIIIIIIT....",
-		"....TpiiiiiiiIIIIIIIIT....",
-		".....TiiiiiIIIIIIIIIT.....",
-		"......TiiiIIIIIIIIIT......",
-		".......TiIVVIIIIVVT.......",
-		"........TTVVIIITVVk.......",
-		"..........kkTTT.kk........",
-		"..........................",
-		"..........................",
-	],
-	"md_roll_gat_up": [
-		"..........................",
-		"..........kkkkkk..........",
-		".........kVVVVVVk.........",
-		"........TTVVVVVVTT........",
-		"...kkkkTppvvvvvvpiTkkkkk..",
-		"..kuuV33333333333333Vuuuk.",
-		"...kkTpppppppppiiiiiTkkk..",
-		"....TppppppppiiiiiiiIT....",
-		"....TpppppppiiiiiiiIIT....",
-		"....TppppppiiiiiiiIIIT....",
-		"....TpppppiiiiiiiIIIIT....",
-		"....XRRRRRRRRRRRRRRRRX....",
-		"....EccccCCCCCCDDDDDDE....",
-		"....EcccCCCCCCDDDDDDDE....",
-		"....EccCCCCCCDDDDDDDDE....",
-		".....ECCCCCDDDDDDDDDE.....",
-		"......ECCCDDDDDDDDDE......",
-		".......ECDDDDDDDDDE.......",
-		"........EEEDDDDEEE........",
-		"...........EEEE...........",
-		"..........................",
-		"..........................",
+	"dok_smear_down": [
+		"..;;..",
+		".;::;.",
+		".:ll:.",
+		".:lL:.",
+		":llLl:",
+		":lLLl:",
+		"llLLLl",
+		"lLLnLl",
+		"lLLLLl",
+		"llLLLl",
+		".lLLl.",
+		".llLl.",
+		"..ll..",
 	],
 	# Dokkaebi arms, cut from the first sample so its pixels stay the same, and posed arms for the club swing.
 	"dok_arm_l": [
@@ -1170,14 +1195,16 @@ const SPRITES := {
 		"....kPPk",
 		".....kk.",
 	],
-	# Dokkaebi legs, front and back; one leg part mirrored makes the other step.
+	# Dokkaebi legs, front and back, from row 27: the top row hides under the body unless it bobs up. One part mirrored makes the other step.
 	"dok_legs_stand": [
+		"........kcDEk......kCDDk........",
 		"........kcDEk......kCDDk........",
 		"........kP==k......k===k........",
 		".......kP+==k......k=+==k.......",
 		"......____________________......",
 	],
 	"dok_legs_step": [
+		"........kcDEk......kCDDk........",
 		"........kcDEk......kCDDk........",
 		"........kP==k......kkkkk........",
 		".......kP+==k...................",
@@ -1216,17 +1243,20 @@ const SPRITES := {
 	],
 	"dok_side_legs_stand": [
 		"..............kCDk..............",
+		"..............kCDk..............",
 		"..............k+=k..............",
 		"..............k+==kk............",
 		".........______________.........",
 	],
 	"dok_side_legs_stride": [
 		"............kCDk.kCDk...........",
+		"............kCDk.kCDk...........",
 		"...........k+=k...k+=k..........",
 		"..........k+==k...k+==kk........",
 		".........______________.........",
 	],
 	"dok_side_legs_pass": [
+		"..............kCDk..............",
 		"..............kCDk..............",
 		"..............kkkkk.............",
 		"................................",
@@ -1250,15 +1280,7 @@ const SPRITES := {
 		"..kkk==k.",
 		".....kk..",
 	],
-	# The club held out level, and pointing down after a smash.
-	"dok_club_side": [
-		".kkkkk.....",
-		"klLlLnk....",
-		"kLLLLLLkkkk",
-		"kLnLnLLLLLk",
-		"klLLLnLkkkk",
-		".kkkkkk....",
-	],
+	# The club pointing down after a smash.
 	"dok_club_down": [
 		"..kLk.",
 		"..kLk.",
@@ -1496,70 +1518,6 @@ const HALVES := {
 		"...kuuuuuuuuKKKKKKKK",
 		"....kkkkkkkkkkkkkkkk",
 	],
-	# The front from the headband down (rows 10 to 38): face, gat string, vest, sleeves, sash, pleated skirt.
-	"md_down_body": [
-		"...........kyVVVVVVV",
-		"..........k321ssssss",
-		"..........k32Ys3333s",
-		"..........k323ssssss",
-		"..........k32Yeeeess",
-		"..........k323sWUess",
-		"..........k32YsUmess",
-		"..........k323ssSsss",
-		"..........k3SY00ssss",
-		"...........kSnsssss9",
-		"..............Yzzsss",
-		"...............n.zSS",
-		"...........TTTTYpSSS",
-		".........TTpiiiEnpSS",
-		".......TpiiiiIEcYpiS",
-		"......TpiiiiIIECCnpi",
-		"......TiiiiiIIECCYDp",
-		".....TiiiiiIITECCCni",
-		".....TiiiiIIIT.ECCYi",
-		".....TIiiiIIIT.EDCDn",
-		"......TTIIIITT.EDDDi",
-		".........zsSz..XRrRR",
-		".........zzz...XRRRR",
-		"..............TiIiiI",
-		".............TiiIiiI",
-		"............TiiiIiiI",
-		"...........TiIiiIiiI",
-		"..........TIiIIiIIiI",
-		"..........TTTTTTTTTT",
-	],
-	# The back from the headband down: hair, the collar at the nape, the vest's back slit.
-	"md_up_body": [
-		"...........kKVVVVVVV",
-		"..........k322232222",
-		"..........k322232232",
-		"..........k322232232",
-		"..........k332232232",
-		"..........k332332332",
-		"..........k333333333",
-		"..........k333333333",
-		"...........k33333333",
-		"............kkk33333",
-		"..............kkSSSS",
-		".................zSS",
-		"...........TTTTEcCpp",
-		".........TTpiiiEcCCC",
-		".......TpiiiiIEcCCCC",
-		"......TpiiiiIIECCCCC",
-		"......TiiiiiIIECCCCD",
-		".....TiiiiiIITECCCDC",
-		".....TiiiiIIIT.ECCDE",
-		".....TIiiiIIIT.EDCDE",
-		"......TTIIIITT.EDDDE",
-		".........zSSz..XRRRR",
-		".........zzz...XRRRR",
-		"..............TiIiiI",
-		".............TiiIiiI",
-		"............TiiiIiiI",
-		"...........TiIiiIiiI",
-		"..........TIiIIiIIiI",
-		"..........TTTTTTTTTT",
-	],
 	# A folklore dokkaebi (28x31): no horns. A shaggy mane that makes the head tall, heavy brows, a big round nose, a
 	# wide grin with two fangs, a pot belly, arms that hang to the knees, hemp shorts, big bare feet. Left half, lit.
 	"dok2_down": [
@@ -1685,8 +1643,8 @@ const HALVES := {
 		"..........______________",
 		"........................",
 	],
-	# The swordsman without arms, front and back, so arm parts can pose over it. Rows match md_down_body/md_up_body.
-	"md_down_torso": [
+	# The swordsman from the headband to the sash with no arms, front and back, so the arms, skirt and gat can each move on their own beat.
+	"md_down_upper": [
 		"...........kyVVVVVVV",
 		"..........k321ssssss",
 		"..........k32Ys3333s",
@@ -1710,14 +1668,8 @@ const HALVES := {
 		"...............EDDDi",
 		"...............XRrRR",
 		"...............XRRRR",
-		"..............TiIiiI",
-		".............TiiIiiI",
-		"............TiiiIiiI",
-		"...........TiIiiIiiI",
-		"..........TIiIIiIIiI",
-		"..........TTTTTTTTTT",
 	],
-	"md_up_torso": [
+	"md_up_upper": [
 		"...........kKVVVVVVV",
 		"..........k322232222",
 		"..........k322232232",
@@ -1741,14 +1693,8 @@ const HALVES := {
 		"...............EDDDE",
 		"...............XRRRR",
 		"...............XRRRR",
-		"..............TiIiiI",
-		".............TiiIiiI",
-		"............TiiiIiiI",
-		"...........TiIiiIiiI",
-		"..........TIiIIiIIiI",
-		"..........TTTTTTTTTT",
 	],
-	# A dokkaebi (32x32 sample): one horn, a wild mane, a grin, a straw cape. Left half, lit from the left. Arms and legs are parts (dok_arm_*, dok_legs_*).
+	# A dokkaebi (32x32 sample): one horn, a wild mane, a grin, a straw cape. Left half, lit from the left. Arms and legs are parts.
 	"dok_down": [
 		"................",
 		"...............k",
@@ -1813,8 +1759,8 @@ const HALVES := {
 }
 
 ## Halves drawn with light from the left (_lit) instead of plain mirroring.
-const LIT := ["hd_swd_down", "md_gat", "md_down_body", "md_up_body", "kn_down", "dok_down", "gob_down", "dok2_down",
-	"md_down_torso", "md_up_torso", "dok_up"]
+const LIT := ["hd_swd_down", "md_gat", "kn_down", "dok_down", "gob_down", "dok2_down",
+	"md_down_upper", "md_up_upper", "dok_up"]
 const EDGES := "._kTEzX"
 const SHADE := {
 	"p": "i", "i": "I", "I": "T", "w": "s", "s": "S", "S": "z", "c": "C", "C": "D", "D": "E",
@@ -1824,10 +1770,6 @@ const SHADE := {
 const LIGHT := { "i": "p", "I": "i", "s": "w", "C": "c", "D": "C", "V": "K", "R": "r", "2": "1", "+": "P", "L": "l", ">": "<", "&": "%" }
 
 const MD_SIZE := Vector2i(40, 44)
-const MD_SIDE_POSES := {
-	"idle0": ["stand", 0], "idle1": ["stand", 1],
-	"walk0": ["stride", 0], "walk1": ["pass", -1], "walk2": ["stride", 0], "walk3": ["pass", -1],
-}
 const SWORDSMAN_SIZE := Vector2i(32, 32)
 const LEGS_AT := 24 # the row a character's legs start on
 ## How each pose lays its parts: [legs, flip the legs, body offset in y]. Front and back step with one leg part,
@@ -1844,8 +1786,13 @@ const SIDE_POSES := {
 }
 
 
-## Every composed frame: name -> { size, layers: [[part, x, y, flip]] }.
+static var _frames := {}
+
+
+## Every composed frame: name -> { size, layers: [[part, x, y, flip]] }. Built once.
 static func frames() -> Dictionary:
+	if not _frames.is_empty():
+		return _frames
 	var out := {}
 	for pose in POSES:
 		var p: Array = POSES[pose]
@@ -1861,178 +1808,363 @@ static func frames() -> Dictionary:
 		out["swordsman_side_%s" % pose] = { "size": SWORDSMAN_SIZE, "layers": [
 			[SIDE_LEGS[q[0]], 0, LEGS_AT, false], ["swd_side_top", 0, q[1], false], ["swd_hip_side", 13, 19 + q[1], false],
 		] }
-	for pose in POSES:
-		var p: Array = POSES[pose]
-		var legs := ["md_legs_%s" % p[0], 0, 38, p[1]]
-		var y: int = p[2]
-		out["md_swordsman_down_%s" % pose] = { "size": MD_SIZE, "layers": [
-			legs, ["md_down_body", 0, 10 + y, false], ["md_gat", 0, y, false], ["swd_hip_front", 30, 30 + y, false],
-			["hd_knot", 15, 31 + y, false], ["md_nose", 20, 18 + y, false], ["md_eye_r", 22, 15 + y, false],
-		] }
-		out["md_swordsman_up_%s" % pose] = { "size": MD_SIZE, "layers": [
-			legs, ["md_up_body", 0, 10 + y, false], ["md_gat", 0, y, false], ["swd_hip_front", 3, 30 + y, true],
-		] }
-	for pose in MD_SIDE_POSES:
-		var q: Array = MD_SIDE_POSES[pose]
-		out["md_swordsman_side_%s" % pose] = { "size": MD_SIZE, "layers": [
-			["md_side_legs_%s" % q[0], 0, 38, false], ["md_side_body", 0, 10 + q[1], false], ["md_gat", 0, q[1], false],
-			["swd_hip_side", 20, 31 + q[1], false],
-		] }
-	_swordsman_combat(out)
+	_swordsman(out)
 	_dokkaebi(out)
 	out["dokkaebi2_down"] = { "size": Vector2i(34, 33), "layers": [["dok2_down", 4, 1, false], ["dok2_club", 2, 10, false]] }
 	out["goblin_down"] = { "size": Vector2i(32, 32), "layers": [["gob_down", 0, 0, false], ["gob_dagger", 5, 19, false]] }
 	out["knight_down"] = { "size": Vector2i(40, 44), "layers": [["kn_down", 0, 0, false], ["kn_sword", 34, 26, false]] }
 	out["hd_swordsman_down"] = { "size": Vector2i(48, 52), "layers": [["hd_swd_down", 0, 0, false], ["hd_sword", 36, 29, false], ["hd_knot", 17, 34, false]] }
+	_frames = out
 	return out
 
 
-## Attack and dash frames are wider so the sword can leave the body: the 40x44 character sits at MD_ACT_AT, which
-## keeps the same bottom centre as every other md frame.
-const MD_ACT_SIZE := Vector2i(56, 48)
-const MD_ACT_AT := Vector2i(8, 4)
 const DOK_SIZE := Vector2i(32, 32)
+## The 40x44 swordsman faces eight ways from five drawn views; the left-facing three are these mirrored.
+const MD_VIEWS := ["down", "diag_down", "side", "diag_up", "up"]
+## Action frames (attack, dash, roll, hit, fall) are 64x60 so swords, afterimages and the fallen body fit. The 40x44
+## character sits at MD_ACT_AT in them: draw any md frame at (character position - its origin), origin (0, 0) or MD_ACT_AT.
+const MD_ACT_SIZE := Vector2i(64, 60)
+const MD_ACT_AT := Vector2i(12, 8)
+## How long each frame of a motion stays up, in ticks of 1/60 s, frame 0 first. Wind-ups hold, cuts flash, endings settle.
+const MD_TIMING := {
+	"idle": [18, 8, 18, 8],
+	"walk": [5, 5, 5, 5, 5, 5, 5, 5],
+	"attack": [5, 9, 2, 3, 4, 6, 6, 8],
+	"dash": [8, 3, 6, 4, 8],
+	"roll": [3, 3, 5, 5, 4, 6],
+	"hit": [3, 6, 8],
+	"fall": [6, 12, 4, 0], # 0: hold the last frame
+}
+## Afterimages trail opposite the way each view moves.
+const MD_TRAIL := {
+	"down": Vector2i(0, -1), "diag_down": Vector2i(-1, -1), "side": Vector2i(-1, 0), "diag_up": Vector2i(-1, 1), "up": Vector2i(0, 1),
+}
 
 
 ## Layers given in 40x44 character coordinates, moved onto a bigger canvas.
 static func _at(layers: Array, at: Vector2i) -> Array:
-	return layers.map(func(l): return [l[0], l[1] + at.x, l[2] + at.y, l[3]])
+	return layers.map(func(l): return [_at(l[0], at), l[1], l[2], l[3], l[4]] if l[0] is Array else [l[0], l[1] + at.x, l[2] + at.y, l[3]])
 
 
-## The swordsman without arms in each view, `y` lower when crouching. Arms and swords are laid on top.
-static func _md_down(y: int, legs: Array) -> Array:
-	return [legs, ["md_down_torso", 0, 10 + y, false], ["md_gat", 0, y, false], ["hd_knot", 15, 31 + y, false],
-		["md_nose", 20, 18 + y, false]]
+static func _width(part: String) -> int:
+	return rows(part)[0].length()
 
 
-static func _md_up(y: int, legs: Array) -> Array:
-	return [legs, ["md_up_torso", 0, 10 + y, false], ["md_gat", 0, y, false]]
+## A layer mirrored across the 40-wide character, for the back views (the sword hand swaps sides).
+static func _m(l: Array) -> Array:
+	return [l[0], 40 - l[1] - _width(l[0]), l[2], not l[3]]
 
 
-static func _md_side(x: int, y: int, legs: Array) -> Array:
-	return [legs, ["md_side_torso", x, 10 + y, false], ["md_gat", x, y, false]]
+static func _shift(layers: Array, d: Vector2i) -> Array:
+	return layers.map(func(l): return [l[0], l[1] + d.x, l[2] + d.y, l[3]])
 
 
-static func _swordsman_combat(out: Dictionary) -> void:
-	var stand := ["md_legs_stand", 0, 38, false]
-	var step := ["md_legs_step", 0, 38, false]
-	var crouch := ["md_legs_crouch", 0, 38, false]
-	var side_stand := ["md_side_legs_stand", 0, 38, false]
-	var side_stride := ["md_side_legs_stride", 0, 38, false]
-	var eye := ["md_eye_r", 22, 15, false]
-	# Main attack (hwando, a half circle in front): 0 wind-up, 1 and 2 the cut, 3 recovery. The trail is fx_slash_*.
-	var down := {
-		"attack0": _md_down(1, stand) + [["md_eye_r", 22, 16, false], ["md_arm_rest_r", 25, 23, false],
-			["sw_diag_up", -4, 4, true], ["md_arm_raise", 4, 12, false]],
-		"attack1": _md_down(0, step) + [eye, ["md_arm_rest_r", 25, 22, false], ["sw_down_short", 15, 29, false],
-			["md_arm_center", 9, 21, false]],
-		"attack2": _md_down(0, step) + [eye, ["md_arm_rest_r", 25, 22, false], ["md_arm_across", 12, 21, false],
-			["sw_side", 26, 24, false]],
-		"attack3": _md_down(1, stand) + [["md_eye_r", 22, 16, false], ["md_arm_rest_r", 25, 23, false],
-			["md_arm_across", 12, 22, false], ["sw_diag_down", 27, 25, false]],
-		# Iai dash: 0 the hand on the hilt, 1 drawn and past, the blade trailing. The speed lines are fx_dash_*.
-		"dash0": _md_down(2, step) + [["md_eye_r", 22, 17, false], ["md_arm_rest_r", 25, 24, false],
-			["swd_hip_front", 30, 32, false], ["md_arm_across", 12, 23, false]],
-		"dash1": _md_down(2, step) + [["md_eye_r", 22, 17, false], ["md_arm_rest_r", 25, 24, false],
-			["sw_diag_down", -8, 25, true], ["md_arm_out", 1, 23, false]],
+## One swordsman pose in 40x44 character coordinates. Keys of p, all optional:
+## y body drop (squash), x body shift (lean), gat the gat's own drop and gx its own shift (it lags the body a beat),
+## skirt variant, legs [part, flip], arms layers over the body and back layers under it (both body-relative),
+## rest true keeps the sword arm resting, off false drops the other arm, sheath false hides the sheathed sword,
+## knot -1/0/1 swings the sash tassel, eyes "hurt" or "shut", ghosts [[distance, alpha], ...] afterimages.
+static func _md(view: String, p: Dictionary) -> Array:
+	var y: int = p.get("y", 0)
+	var x: int = p.get("x", 0)
+	var d := Vector2i(x, y)
+	var side := view == "side"
+	var front := view in ["down", "diag_down"]
+	var legs: Array = p.get("legs", ["md_side_legs_stand" if side else "md_legs_stand", false])
+	var skirt := ("md_side_skirt_%s" if side else "md_skirt_%s") % p.get("skirt", "rest")
+	var upper: String = { "down": "md_down_upper", "diag_down": "md_dr_upper", "side": "md_side_upper",
+		"diag_up": "md_ur_upper", "up": "md_up_upper" }[view]
+	var near: Array = { "down": ["md_arm_rest_l", 5, 22, false], "diag_down": ["md_arm_rest_l", 6, 22, false],
+		"side": ["md_side_arm_rest", 10, 22, false], "diag_up": ["md_arm_rest_r", 24, 22, false], "up": ["md_arm_rest_r", 25, 22, false] }[view]
+	var far := { "down": ["md_arm_rest_r", 25, 22, false], "diag_down": ["md_arm_rest_r", 23, 22, false],
+		"diag_up": ["md_arm_rest_l", 7, 22, false], "up": ["md_arm_rest_l", 5, 22, false] }
+	var sheath: Array = { "down": ["swd_hip_front", 30, 30, false], "diag_down": ["swd_hip_front", 30, 30, false],
+		"side": ["swd_hip_side", 20, 31, false], "diag_up": ["swd_hip_front", 4, 30, true], "up": ["swd_hip_front", 3, 30, true] }[view]
+	var under: Array = _shift(p.get("back", []), d)
+	var over: Array = []
+	if far.has(view) and p.get("off", true):
+		# The far arm of a diagonal view hides behind the body; front and back show both.
+		(under if view.begins_with("diag") else over).append(_shift([far[view]], d)[0])
+	if p.get("rest", false):
+		over.append(_shift([near], d)[0])
+	if p.get("sheath", true):
+		over.append(_shift([sheath], d)[0])
+	over += _shift(p.get("arms", []), d)
+	var out := under + [[legs[0], 0, 38, legs[1]], [skirt, x, 33 + y, false], [upper, x, 10 + y, false]]
+	if front:
+		var k: int = p.get("knot", 0)
+		var kx := 15 if view == "down" else 17
+		if k == 0:
+			out.append(["hd_knot", kx + x, 31 + y, false])
+		else:
+			out.append(["md_knot_swing", kx + x - (1 if k < 0 else 0), 31 + y, k < 0])
+	var eyes: String = p.get("eyes", "")
+	if view == "down" and eyes == "":
+		out += [["md_nose", 20 + x, 18 + y, false], ["md_eye_r", 22 + x, 15 + y, false]]
+	elif view == "down":
+		out += [["md_nose", 20 + x, 18 + y, false], ["md_eyes_" + eyes, 14 + x, 14 + y, false]]
+	elif view == "diag_down" and eyes != "":
+		out.append(["md_dr_eyes_" + eyes, 17 + x, 14 + y, false])
+	elif side and eyes != "":
+		out.append(["md_side_eyes_" + eyes, 23 + x, 14 + y, false])
+	out += over
+	out.append(["md_gat", x + p.get("gx", 0), p.get("gat", y), false])
+	var ghosts: Array = []
+	for g in p.get("ghosts", []):
+		var step: Vector2i = MD_TRAIL[view] * int(g[0])
+		ghosts.append([out.duplicate(), step.x, step.y, false, g[1]])
+	return ghosts + out
+
+
+## The sword-arm layers of the front views. Back views mirror them and swap swords that point at the camera.
+static func _swordsman(out: Dictionary) -> void:
+	var step := ["md_legs_step", false]
+	var step_r := ["md_legs_step", true]
+	var crouch := ["md_legs_crouch", false]
+	var stride := ["md_side_legs_stride", false]
+	var lunge := ["md_side_legs_lunge", false]
+	var side_crouch := ["md_side_legs_crouch", false]
+	var poses := {}
+	# Idle: breathing; the gat and the tassel settle a beat after the body.
+	var idle := [{ "y": 0, "gat": 0 }, { "y": 1, "gat": 0 }, { "y": 1, "gat": 1, "knot": 1 }, { "y": 0, "gat": 1, "knot": 1 }]
+	# Walk: contact, squash, pass, rise for each foot. The gat lags the bob, the hem and tassel swing late.
+	var walk_y := [0, 1, 0, -1, 0, 1, 0, -1]
+	var walk_gat := [-1, 0, 1, 0, -1, 0, 1, 0]
+	var walk_legs := [step, step, ["md_legs_stand", false], ["md_legs_stand", false], step_r, step_r, ["md_legs_stand", false], ["md_legs_stand", false]]
+	var walk_skirt := ["l1", "l1", "rest", "r1", "r1", "r1", "rest", "l1"]
+	var walk_knot := [-1, -1, 0, 1, 1, 1, 0, -1]
+	var side_legs := [stride, stride, ["md_side_legs_pass", false], ["md_side_legs_pass", false], stride, stride, ["md_side_legs_pass", false], ["md_side_legs_pass", false]]
+	var side_skirt := ["l1", "l1", "l2", "l1", "l1", "l1", "l2", "l1"]
+	var side_swing := [1, 1, 0, -1, -1, -1, 0, 1]
+	for view in MD_VIEWS:
+		var list := []
+		for p in idle:
+			list.append(p.merged({ "rest": true }))
+		poses[view + "/idle"] = list
+		list = []
+		for i in 8:
+			var p := { "y": walk_y[i], "gat": walk_gat[i], "rest": true }
+			if view == "side":
+				p.merge({ "legs": side_legs[i], "skirt": side_skirt[i], "rest": false,
+					"arms": [["md_side_arm_rest", 10 + side_swing[i], 22, false]] })
+			else:
+				p.merge({ "legs": walk_legs[i], "skirt": walk_skirt[i], "knot": walk_knot[i] })
+			list.append(p)
+		poses[view + "/walk"] = list
+
+	# Main attack: 0 lift, 1 wind-up held low (squash), 2 smear, 3 cut, 4 overshoot, 5 follow-through, 6 recover, 7 settle.
+	var f_raise := ["md_arm_raise", 4, 11, false]
+	var f_center := ["md_arm_center", 9, 21, false]
+	var f_across := ["md_arm_across", 12, 21, false]
+	var front_attack := [
+		{ "y": 1, "gat": 0, "sheath": false, "arms": [["md_arm_raise", 5, 13, false]], "back": [["sw_diag_up", -3, 5, true]] },
+		{ "y": 2, "gat": 1, "sheath": false, "skirt": "flare", "knot": -1, "arms": [["md_arm_raise", 3, 10, false]], "back": [["sw_diag_up", -5, 2, true]] },
+		{ "y": 0, "gat": 2, "sheath": false, "skirt": "l1", "knot": -1, "legs": step, "arms": [f_center, ["sm_down", 4, 24, false]] },
+		{ "y": 0, "gat": 1, "sheath": false, "skirt": "l2", "knot": 1, "legs": step, "arms": [f_across, ["sw_side", 26, 24, false]] },
+		{ "y": 1, "gat": 0, "sheath": false, "skirt": "r1", "knot": 1, "legs": step, "arms": [["md_arm_across", 13, 22, false], ["sw_diag_down", 28, 25, false]] },
+		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r2", "knot": 1, "arms": [f_across, ["sw_diag_down", 27, 24, false]] },
+		{ "y": 0, "gat": 1, "sheath": false, "skirt": "r1", "arms": [["sw_down_short", 15, 29, false], f_center] },
+		{ "y": 0, "gat": -1, "rest": true },
+	]
+	# From behind, the wind-up sword is nearer the camera than the body and the cut points away (behind the body).
+	var back_attack := [
+		{ "y": 1, "gat": 0, "sheath": false, "arms": [_m(["md_arm_raise", 5, 13, false]), _m(["sw_diag_up", -3, 5, true])] },
+		{ "y": 2, "gat": 1, "sheath": false, "skirt": "flare", "arms": [_m(["md_arm_raise", 3, 10, false]), _m(["sw_diag_up", -5, 2, true])] },
+		{ "y": 0, "gat": 2, "sheath": false, "skirt": "r1", "legs": step, "arms": [_m(f_center)], "back": [["sm_up", 4, 10, false]] },
+		{ "y": 0, "gat": 1, "sheath": false, "skirt": "r2", "legs": step, "arms": [_m(f_across), _m(["sw_side", 26, 24, false])] },
+		{ "y": 1, "gat": 0, "sheath": false, "skirt": "l1", "legs": step, "arms": [_m(["md_arm_across", 13, 22, false]), _m(["sw_diag_down", 28, 25, false])] },
+		{ "y": 1, "gat": 1, "sheath": false, "skirt": "l2", "arms": [_m(f_across), _m(["sw_diag_down", 27, 24, false])] },
+		{ "y": 0, "gat": 1, "sheath": false, "skirt": "l1", "arms": [_m(f_center)], "back": [["sw_up_short", 20, 25, false]] },
+		{ "y": 0, "gat": -1, "rest": true },
+	]
+	var side_attack := [
+		{ "y": 1, "gat": 0, "sheath": false, "arms": [["md_side_arm_raise", 12, 14, false]], "back": [["sw_diag_up", 3, 5, true]] },
+		{ "y": 2, "gat": 1, "sheath": false, "skirt": "r1", "arms": [["md_side_arm_raise", 10, 11, false]], "back": [["sw_diag_up", 1, 2, true]] },
+		{ "y": 0, "gat": 2, "sheath": false, "skirt": "l1", "legs": stride, "arms": [["md_side_arm_high", 16, 16, false], ["sm_side", 25, 10, false]] },
+		{ "y": 0, "gat": 1, "sheath": false, "skirt": "l2", "legs": stride, "arms": [["md_side_arm_fwd", 16, 21, false], ["sw_side", 31, 22, false]] },
+		{ "y": 1, "gat": 0, "sheath": false, "skirt": "r1", "legs": stride, "arms": [["sw_diag_down", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
+		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r1", "arms": [["sw_diag_down", 26, 30, false], ["md_side_arm_low", 16, 22, false]] },
+		{ "y": 0, "gat": 1, "sheath": false, "arms": [["sw_down_short", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
+		{ "y": 0, "gat": -1, "rest": true },
+	]
+	# Iai dash: 0 crouch with the hand on the hilt (held), 1 launch, 2 dash with afterimages, 3 brake (squash), 4 recover.
+	var f_out := [["sw_diag_down", -8, 23, true], ["md_arm_out", 1, 21, false]]
+	var front_dash := [
+		{ "y": 3, "gat": 2, "skirt": "flare", "knot": -1, "legs": crouch, "arms": [["md_arm_across", 12, 21, false]] },
+		{ "y": 2, "gat": 3, "sheath": false, "legs": step, "arms": f_out, "ghosts": [[5, 0.35]] },
+		{ "y": 2, "gat": 2, "sheath": false, "knot": 1, "legs": step, "arms": f_out, "ghosts": [[10, 0.18], [5, 0.38]] },
+		{ "y": 3, "gat": 2, "sheath": false, "skirt": "flare", "knot": 1, "legs": crouch, "arms": f_out, "ghosts": [[4, 0.2]] },
+		{ "y": 1, "gat": 3, "sheath": false, "knot": -1, "arms": f_out },
+	]
+	var b_out := f_out.map(func(l): return _m(l))
+	var back_dash := [
+		{ "y": 3, "gat": 2, "skirt": "flare", "legs": crouch, "arms": [_m(["md_arm_across", 12, 21, false])] },
+		{ "y": 2, "gat": 3, "sheath": false, "legs": step, "arms": b_out, "ghosts": [[5, 0.35]] },
+		{ "y": 2, "gat": 2, "sheath": false, "legs": step, "arms": b_out, "ghosts": [[10, 0.18], [5, 0.38]] },
+		{ "y": 3, "gat": 2, "sheath": false, "skirt": "flare", "legs": crouch, "arms": b_out, "ghosts": [[4, 0.2]] },
+		{ "y": 1, "gat": 3, "sheath": false, "arms": b_out },
+	]
+	var s_fwd := [["md_side_arm_fwd", 16, 21, false], ["sw_side", 30, 22, false]]
+	var side_dash := [
+		{ "y": 3, "gat": 2, "skirt": "r1", "legs": side_crouch, "arms": [["md_side_arm_low", 16, 21, false]] },
+		{ "x": 2, "y": 2, "gat": 3, "gx": -2, "sheath": false, "skirt": "l2", "legs": lunge, "arms": s_fwd, "ghosts": [[5, 0.35]] },
+		{ "x": 2, "y": 2, "gat": 2, "gx": -1, "sheath": false, "skirt": "l2", "legs": lunge, "arms": s_fwd, "ghosts": [[10, 0.18], [5, 0.38]] },
+		{ "x": 3, "y": 3, "gat": 2, "gx": 1, "sheath": false, "skirt": "r1", "legs": lunge, "arms": s_fwd, "ghosts": [[4, 0.2]] },
+		{ "x": 1, "y": 1, "gat": 2, "sheath": false, "skirt": "r1", "arms": [["sw_diag_down", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
+	]
+	# Dodge: drop, slide low with afterimages, rise with the gat a beat late, settle. No ball: he stays readable.
+	var front_roll := [
+		{ "y": 3, "gat": 1, "skirt": "flare", "legs": crouch, "rest": true },
+		{ "y": 4, "gat": 2, "skirt": "flare", "legs": crouch, "rest": true, "knot": -1, "ghosts": [[5, 0.35]] },
+		{ "y": 4, "gat": 4, "skirt": "flare", "legs": crouch, "rest": true, "knot": -1, "ghosts": [[12, 0.15], [6, 0.35]] },
+		{ "y": 4, "gat": 4, "skirt": "flare", "legs": crouch, "rest": true, "ghosts": [[14, 0.12], [7, 0.3]] },
+		{ "y": 1, "gat": 3, "skirt": "flare", "rest": true, "knot": 1, "ghosts": [[6, 0.15]] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
+	]
+	var s_back := [["md_side_arm_back", 4, 21, false]]
+	var side_roll := [
+		{ "y": 3, "gat": 1, "skirt": "flare", "legs": side_crouch, "rest": true },
+		{ "x": 2, "y": 4, "gat": 2, "gx": -1, "skirt": "l2", "legs": side_crouch, "arms": s_back, "ghosts": [[5, 0.35]] },
+		{ "x": 3, "y": 4, "gat": 4, "gx": -1, "skirt": "l2", "legs": side_crouch, "arms": s_back, "ghosts": [[12, 0.15], [6, 0.35]] },
+		{ "x": 3, "y": 4, "gat": 4, "skirt": "l2", "legs": side_crouch, "arms": s_back, "ghosts": [[14, 0.12], [7, 0.3]] },
+		{ "x": 1, "y": 1, "gat": 3, "skirt": "r1", "rest": true, "ghosts": [[6, 0.15]] },
+		{ "y": 0, "gat": 1, "skirt": "r1", "rest": true },
+	]
+	# Hit: squashed back with the gat popping up, stretched up, then the gat lands.
+	var flung := [["md_arm_out", 1, 19, false], ["md_arm_out", 24, 19, true]]
+	var flung_low := [["md_arm_out", 1, 20, false], ["md_arm_out", 24, 20, true]]
+	var front_hit := [
+		{ "y": 1, "gat": -1, "off": false, "skirt": "flare", "eyes": "hurt", "knot": 1, "arms": flung },
+		{ "y": -1, "gat": -1, "off": false, "skirt": "r1", "eyes": "hurt", "knot": 1, "arms": flung_low },
+		{ "y": 0, "gat": 1, "rest": true, "knot": -1 },
+	]
+	var side_hit := [
+		{ "y": 1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": s_back },
+		{ "y": -1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": [["md_side_arm_back", 4, 20, false]] },
+		{ "y": 0, "gat": 1, "rest": true },
+	]
+	# Fall: stagger, knees with the head bowed (the gat sinks past the face), topple with a bounce, still.
+	var front_fall := [
+		{ "y": 2, "gat": 1, "off": false, "skirt": "l1", "eyes": "hurt", "legs": step, "arms": [["md_arm_out", 1, 22, false], ["md_arm_out", 24, 22, true]] },
+		{ "y": 4, "gat": 7, "skirt": "flare", "eyes": "shut", "legs": crouch, "rest": true },
+	]
+	var side_fall := [
+		{ "y": 2, "gat": 1, "skirt": "l1", "eyes": "hurt", "legs": stride, "arms": s_back },
+		{ "y": 4, "gat": 7, "skirt": "r1", "eyes": "shut", "legs": side_crouch, "rest": true },
+	]
+	var family := { "down": "front", "diag_down": "front", "side": "side", "diag_up": "back", "up": "back" }
+	var acts := {
+		"attack": { "front": front_attack, "back": back_attack, "side": side_attack },
+		"dash": { "front": front_dash, "back": back_dash, "side": side_dash },
+		"roll": { "front": front_roll, "back": front_roll, "side": side_roll },
+		"hit": { "front": front_hit, "back": front_hit, "side": side_hit },
+		"fall": { "front": front_fall, "back": front_fall, "side": side_fall },
 	}
-	var up := {
-		"attack0": _md_up(1, stand) + [["md_arm_rest_l", 5, 23, false], ["md_arm_out", 24, 22, true],
-			["sw_diag_down", 35, 23, false]],
-		"attack1": [["sw_diag_up", 23, 3, true]] + _md_up(0, step) + [["md_arm_rest_l", 5, 22, false],
-			["md_arm_raise", 23, 11, true]],
-		"attack2": [["sw_diag_up", 0, 16, true]] + _md_up(0, step) + [["md_arm_rest_l", 5, 22, false],
-			["md_arm_across", 8, 21, true]],
-		"attack3": _md_up(1, stand) + [["md_arm_rest_l", 5, 23, false], ["md_arm_across", 8, 22, true],
-			["sw_diag_down", 0, 26, true]],
-		"dash0": _md_up(2, step) + [["md_arm_rest_l", 5, 24, false], ["swd_hip_front", 3, 32, true],
-			["md_arm_across", 8, 23, true]],
-		"dash1": _md_up(2, step) + [["md_arm_rest_l", 5, 24, false], ["md_arm_out", 24, 23, true],
-			["sw_diag_down", 35, 24, false]],
-	}
-	var side := {
-		"attack0": [["sw_diag_up", 2, 4, true]] + _md_side(0, 1, side_stand) + [["md_side_arm_raise", 11, 13, false]],
-		"attack1": _md_side(0, 0, side_stride) + [["sw_diag_up", 28, 8, false], ["md_side_arm_high", 16, 16, false]],
-		"attack2": _md_side(0, 0, side_stride) + [["md_side_arm_fwd", 16, 21, false], ["sw_side", 31, 22, false]],
-		"attack3": _md_side(0, 1, side_stand) + [["sw_diag_down", 26, 30, false], ["md_side_arm_low", 16, 22, false]],
-		"dash0": _md_side(2, 2, ["md_side_legs_lunge", 0, 38, false]) + [["swd_hip_side", 22, 33, false],
-			["md_side_arm_low", 18, 23, false]],
-		"dash1": _md_side(2, 2, ["md_side_legs_lunge", 0, 38, false]) + [["md_side_arm_fwd", 18, 23, false],
-			["sw_side", 32, 24, false]],
-	}
-	for view in ["down", "up", "side"]:
-		var poses: Dictionary = { "down": down, "up": up, "side": side }[view]
-		for pose in poses:
-			out["md_swordsman_%s_%s" % [view, pose]] = { "size": MD_ACT_SIZE, "layers": _at(poses[pose], MD_ACT_AT) }
-	# Dodge roll: a tumbling ball, then a crouch to stand up from.
-	var shadow := ["md_shadow", 10, 42, false]
-	var balls := {
-		"down": ["md_roll_gat", "md_roll_back", "md_roll_gat"],
-		"up": ["md_roll_back", "md_roll_gat_up", "md_roll_back"],
-		"side": ["md_side_roll0", "md_side_roll1", "md_side_roll2"],
-	}
-	for view in balls:
-		for i in 3:
-			out["md_swordsman_%s_roll%d" % [view, i]] = { "size": MD_SIZE, "layers": [
-				shadow, [balls[view][i], 7, 20 + (1 if i == 2 else 0), false]] }
-	out["md_swordsman_down_roll3"] = { "size": MD_SIZE, "layers": [crouch, ["md_down_body", 0, 14, false],
-		["md_gat", 0, 4, false], ["hd_knot", 15, 35, false], ["md_nose", 20, 22, false], ["md_eye_r", 22, 19, false]] }
-	out["md_swordsman_up_roll3"] = { "size": MD_SIZE, "layers": [crouch, ["md_up_body", 0, 14, false], ["md_gat", 0, 4, false]] }
-	out["md_swordsman_side_roll3"] = { "size": MD_SIZE, "layers": [["md_side_legs_crouch", 0, 38, false],
-		["md_side_body", 0, 14, false], ["md_gat", 0, 4, false]] }
-	# Hit: thrown up a pixel, arms flung out, eyes squeezed shut.
-	var flung := [["md_arm_out", 1, 20, false], ["md_arm_out", 24, 20, true]]
-	out["md_swordsman_down_hit"] = { "size": MD_SIZE, "layers": _md_down(-1, stand) + flung + [["md_eyes_hurt", 14, 13, false]] }
-	out["md_swordsman_up_hit"] = { "size": MD_SIZE, "layers": _md_up(-1, stand) + flung }
-	out["md_swordsman_side_hit"] = { "size": MD_SIZE, "layers": _md_side(0, -1, side_stand) + [
-		["md_side_arm_back", 4, 20, false], ["md_side_eyes_hurt", 23, 13, false]] }
-	# Fall: down on the knees, then flat on the back with the gat knocked off.
-	out["md_swordsman_down_fall0"] = { "size": MD_SIZE, "layers": [crouch, ["md_down_body", 0, 14, false],
-		["md_gat", 0, 5, false], ["hd_knot", 15, 35, false], ["md_eyes_shut", 14, 18, false], ["md_nose", 20, 22, false]] }
-	out["md_swordsman_down_fall1"] = { "size": MD_SIZE, "layers": [["md_fallen", 0, 30, false]] }
+	for view in MD_VIEWS:
+		for act in acts:
+			var list: Array = acts[act][family[view]]
+			if view.begins_with("diag"):
+				# The diagonals turn the body a step: the sword arm moves with the shoulders.
+				var dx := 1 if view == "diag_down" else -1
+				list = list.map(func(p): return p.merged({ "arms": _shift(p.get("arms", []), Vector2i(dx, 0)),
+					"back": _shift(p.get("back", []), Vector2i(dx, 0)) }, true))
+			poses[view + "/" + act] = list
+	for key in poses:
+		var view: String = key.split("/")[0]
+		var act: String = key.split("/")[1]
+		var big := act != "idle" and act != "walk"
+		for i in poses[key].size():
+			var layers := _md(view, poses[key][i])
+			out["md_swordsman_%s_%s%d" % [view, act, i]] = { "size": MD_ACT_SIZE if big else MD_SIZE,
+				"layers": _at(layers, MD_ACT_AT) if big else layers }
+		if act == "fall":
+			# Down flat: on his back unless he fell facing away. The gat bounces off and lands by his head.
+			var body := "md_fallen_face_down" if view.ends_with("up") else "md_fallen"
+			out["md_swordsman_%s_fall2" % view] = { "size": MD_ACT_SIZE, "layers": _at([[body, 0, 29, false], ["md_gat_ground", -6, 16, false]], MD_ACT_AT) }
+			out["md_swordsman_%s_fall3" % view] = { "size": MD_ACT_SIZE, "layers": _at([[body, 0, 32, false], ["md_gat_ground", 0, 28, false]], MD_ACT_AT) }
+
+
+## How long each dokkaebi frame stays up, in ticks of 1/60 s. The raised club holds long: it is the warning.
+const DOK_TIMING := {
+	"idle": [16, 8, 16, 8],
+	"walk": [5, 5, 5, 5, 5, 5, 5, 5],
+	"attack": [8, 14, 2, 6, 5, 8],
+}
+
+
+## A layer mirrored across the 32-wide dokkaebi (the club hand swaps sides from behind).
+static func _dm(l: Array) -> Array:
+	return [l[0], 32 - l[1] - _width(l[0]), l[2], not l[3]]
+
+
+## One dokkaebi pose. Keys of p: y body drop, a the arms' and club's own drop (a beat behind the body), legs
+## [part, flip], hold layers for the arms and club (body-relative, moved by a), back the same drawn under the body.
+static func _dok(view: String, p: Dictionary) -> Array:
+	var y: int = p.get("y", 0)
+	var a: int = p.get("a", y)
+	var side := view == "side"
+	var rest: Array = { "down": [["dok_arm_l", 3, 21, false], ["dok_arm_r", 25, 21, false], ["dok_club", 1, 14, false]],
+		"up": [["dok_arm_l", 3, 21, false], ["dok_arm_r", 25, 21, false], ["dok_club", 25, 14, true]],
+		"side": [["dok_club", 19, 16, false], ["dok_side_arm_fwd", 13, 20, false]] }[view]
+	var legs: Array = p.get("legs", ["dok_side_legs_stand" if side else "dok_legs_stand", false])
+	return _shift(p.get("back", []), Vector2i(0, a)) + [[legs[0], 0, 27, legs[1]], ["dok_" + view, 0, y, false]] \
+		+ _shift(p.get("hold", rest), Vector2i(0, a))
 
 
 static func _dokkaebi(out: Dictionary) -> void:
-	var legs := ["dok_legs_stand", 0, 28, false]
-	# Front and back walk on one leg part, mirrored for the other foot; the body squats a pixel as the feet pass.
-	var walk := {
-		"idle0": ["dok_legs_stand", false, 0], "idle1": ["dok_legs_stand", false, 1],
-		"walk0": ["dok_legs_step", false, 0], "walk1": ["dok_legs_stand", false, 1],
-		"walk2": ["dok_legs_step", true, 0], "walk3": ["dok_legs_stand", false, 1],
-	}
-	var side_walk := {
-		"idle0": ["dok_side_legs_stand", 0], "idle1": ["dok_side_legs_stand", 1],
-		"walk0": ["dok_side_legs_stride", 0], "walk1": ["dok_side_legs_pass", 1],
-		"walk2": ["dok_side_legs_stride", 0], "walk3": ["dok_side_legs_pass", 1],
-	}
-	out["dokkaebi_down"] = { "size": DOK_SIZE, "layers": [legs, ["dok_down", 0, 0, false], ["dok_arm_l", 3, 21, false],
-		["dok_arm_r", 25, 21, false], ["dok_club", 1, 14, false]] }
-	for pose in walk:
-		var w: Array = walk[pose]
-		var y: int = w[2]
-		var feet := [w[0], 0, 28, w[1]]
-		out["dokkaebi_down_%s" % pose] = { "size": DOK_SIZE, "layers": [feet, ["dok_down", 0, y, false],
-			["dok_arm_l", 3, 21 + y, false], ["dok_arm_r", 25, 21 + y, false], ["dok_club", 1, 14 + y, false]] }
-		out["dokkaebi_up_%s" % pose] = { "size": DOK_SIZE, "layers": [feet, ["dok_up", 0, y, false],
-			["dok_arm_l", 3, 21 + y, false], ["dok_arm_r", 25, 21 + y, false], ["dok_club", 25, 14 + y, true]] }
-	for pose in side_walk:
-		var s: Array = side_walk[pose]
-		var y: int = s[1]
-		out["dokkaebi_side_%s" % pose] = { "size": DOK_SIZE, "layers": [[s[0], 0, 28, false], ["dok_side", 0, y, false],
-			["dok_club", 19, 16 + y, false], ["dok_side_arm_fwd", 13, 20 + y, false]] }
-	# Club swing: 0 raised (the warning), 1 the smash, 2 back to rest.
-	var body := [legs, ["dok_down", 0, 0, false], ["dok_arm_r", 25, 21, false]]
-	out["dokkaebi_down_attack0"] = { "size": DOK_SIZE, "layers": [legs, ["dok_down", 0, 1, false], ["dok_arm_r", 25, 22, false],
-		["dok_club", 1, 3, false], ["dok_arm_l_up", 2, 12, false]] }
-	out["dokkaebi_down_attack1"] = { "size": DOK_SIZE, "layers": body + [["dok_club_down", 6, 20, false], ["dok_arm_l_fwd", 3, 20, false]] }
-	out["dokkaebi_down_attack2"] = { "size": DOK_SIZE, "layers": body + [["dok_arm_l", 3, 21, false], ["dok_club", 1, 16, false]] }
-	var side_legs := ["dok_side_legs_stride", 0, 28, false]
-	out["dokkaebi_side_attack0"] = { "size": DOK_SIZE, "layers": [["dok_side_legs_stand", 0, 28, false], ["dok_side", 0, 1, false],
-		["dok_club", 11, 3, false], ["dok_side_arm_up", 12, 13, false]] }
-	out["dokkaebi_side_attack1"] = { "size": DOK_SIZE, "layers": [side_legs, ["dok_side", 0, 0, false],
-		["dok_club_side", 20, 21, false], ["dok_side_arm_fwd", 13, 20, false]] }
-	out["dokkaebi_side_attack2"] = { "size": DOK_SIZE, "layers": [side_legs, ["dok_side", 0, 0, false],
-		["dok_club_down", 20, 21, false], ["dok_side_arm_fwd", 13, 20, false]] }
+	# Kept as the first sample's name; the same picture as dokkaebi_down_idle0.
+	out["dokkaebi_down"] = { "size": DOK_SIZE, "layers": _dok("down", {}) }
+	var step := ["dok_legs_step", false]
+	var step_r := ["dok_legs_step", true]
+	var stand := ["dok_legs_stand", false]
+	var stride := ["dok_side_legs_stride", false]
+	var passing := ["dok_side_legs_pass", false]
+	var poses := {}
+	# Idle: a breath, the arms and club settling a beat later. Walk: squash on contact, rise on the pass, arms lagging.
+	var walk_y := [0, 1, 0, -1, 0, 1, 0, -1]
+	var walk_a := [-1, 0, 1, 0, -1, 0, 1, 0]
+	for view in ["down", "side", "up"]:
+		poses[view + "/idle"] = [{ "y": 0, "a": 0 }, { "y": 1, "a": 0 }, { "y": 1, "a": 1 }, { "y": 0, "a": 1 }]
+		var legs := [stride, stride, passing, passing, stride, stride, passing, passing] if view == "side" \
+			else [step, step, stand, stand, step_r, step_r, stand, stand]
+		var list := []
+		for i in 8:
+			list.append({ "y": walk_y[i], "a": walk_a[i], "legs": legs[i] })
+		poses[view + "/walk"] = list
+	# Club swing: 0 lift, 1 raised and held (the warning), 2 smear, 3 smash (squash), 4 bounce, 5 recover.
+	var right := ["dok_arm_r", 25, 21, false]
+	var down_attack := [
+		{ "y": 1, "a": 1, "hold": [right, ["dok_club", 1, 6, false], ["dok_arm_l_up", 2, 15, false]] },
+		{ "y": -1, "a": -1, "hold": [right, ["dok_club", 1, 2, false], ["dok_arm_l_up", 2, 11, false]] },
+		{ "y": 1, "a": 0, "hold": [right, ["dok_smear_down", 2, 9, false], ["dok_arm_l_fwd", 3, 20, false]] },
+		{ "y": 2, "a": 2, "legs": step, "hold": [right, ["dok_club_down", 6, 20, false], ["dok_arm_l_fwd", 3, 20, false]] },
+		{ "y": 1, "a": 0, "legs": step, "hold": [right, ["dok_club_down", 6, 19, false], ["dok_arm_l_fwd", 3, 20, false]] },
+		{ "y": 0, "a": 1, "hold": [["dok_arm_l", 3, 21, false], right, ["dok_club", 1, 15, false]] },
+	]
+	var left := ["dok_arm_l", 3, 21, false]
+	var up_attack := [
+		{ "y": 1, "a": 1, "hold": [left, _dm(["dok_club", 1, 6, false]), _dm(["dok_arm_l_up", 2, 15, false])] },
+		{ "y": -1, "a": -1, "hold": [left, _dm(["dok_club", 1, 2, false]), _dm(["dok_arm_l_up", 2, 11, false])] },
+		{ "y": 1, "a": 0, "hold": [left, _dm(["dok_arm_l_fwd", 3, 20, false])], "back": [_dm(["dok_smear_down", 2, 9, false])] },
+		{ "y": 2, "a": 2, "legs": step, "hold": [left, _dm(["dok_arm_l_fwd", 3, 20, false])], "back": [_dm(["dok_club_down", 6, 18, false])] },
+		{ "y": 1, "a": 0, "legs": step, "hold": [left, _dm(["dok_arm_l_fwd", 3, 20, false])], "back": [_dm(["dok_club_down", 6, 16, false])] },
+		{ "y": 0, "a": 1, "hold": [left, ["dok_arm_r", 25, 21, false], _dm(["dok_club", 1, 15, false])] },
+	]
+	var side_attack := [
+		{ "y": 1, "a": 1, "hold": [["dok_club", 12, 6, false], ["dok_side_arm_up", 13, 15, false]] },
+		{ "y": -1, "a": -1, "hold": [["dok_club", 10, 2, false], ["dok_side_arm_up", 11, 12, false]] },
+		{ "y": 1, "a": 0, "hold": [["dok_smear_side", 15, 5, false], ["dok_side_arm_fwd", 13, 20, false]] },
+		{ "y": 2, "a": 2, "legs": stride, "hold": [["dok_club_down", 21, 19, false], ["dok_side_arm_fwd", 13, 20, false]] },
+		{ "y": 1, "a": 0, "legs": stride, "hold": [["dok_club_down", 21, 17, false], ["dok_side_arm_fwd", 13, 20, false]] },
+		{ "y": 0, "a": 1, "hold": [["dok_club", 19, 17, false], ["dok_side_arm_fwd", 13, 20, false]] },
+	]
+	poses["down/attack"] = down_attack
+	poses["up/attack"] = up_attack
+	poses["side/attack"] = side_attack
+	for key in poses:
+		var view: String = key.split("/")[0]
+		for i in poses[key].size():
+			out["dokkaebi_%s_%s%d" % [view, key.split("/")[1], i]] = { "size": DOK_SIZE, "layers": _dok(view, poses[key][i]) }
 
 
 static func names() -> Array:
@@ -2082,15 +2214,30 @@ static func image(sprite: String) -> Image:
 	return img
 
 
+## A layer whose part is itself a list of layers is an afterimage: that whole pose, see-through by layer[4].
 static func _compose(frame: Dictionary) -> Image:
 	var size: Vector2i = frame.size
 	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for layer in frame.layers:
-		var part := image(layer[0])
+		var part: Image
+		if layer[0] is Array:
+			part = _compose({ "size": size, "layers": layer[0] })
+			_fade(part, layer[4])
+		else:
+			part = image(layer[0])
 		if layer[3]:
 			part.flip_x()
 		img.blend_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(layer[1], layer[2]))
 	return img
+
+
+static func _fade(img: Image, alpha: float) -> void:
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0:
+				c.a *= alpha
+				img.set_pixel(x, y, c)
 
 
 ## Ragged rows, characters not in PALETTE, frames that name a missing part or spill off their canvas.
@@ -2108,15 +2255,23 @@ static func problems() -> Array:
 					out.append("%s row %d has '%s', which is not in PALETTE" % [sprite, y, ch])
 	var all := frames()
 	for name in all:
-		var size: Vector2i = all[name].size
-		for layer in all[name].layers:
-			if not (SPRITES.has(layer[0]) or HALVES.has(layer[0])):
-				out.append("%s uses %s, which is not drawn" % [name, layer[0]])
-				continue
-			var grid := rows(layer[0])
-			var end := Vector2i(layer[1] + grid[0].length(), layer[2] + grid.size())
-			if layer[1] < 0 or layer[2] < -1 or end.x > size.x or end.y > size.y + 1:
-				out.append("%s: %s at (%d, %d) spills off the %dx%d canvas" % [name, layer[0], layer[1], layer[2], size.x, size.y])
+		out += _layer_problems(name, all[name].size, all[name].layers)
+	return out
+
+
+static func _layer_problems(name: String, size: Vector2i, layers: Array) -> Array:
+	var out := []
+	for layer in layers:
+		if layer[0] is Array:
+			out += _layer_problems(name + " afterimage", size, layer[0])
+			continue
+		if not (SPRITES.has(layer[0]) or HALVES.has(layer[0])):
+			out.append("%s uses %s, which is not drawn" % [name, layer[0]])
+			continue
+		var grid := rows(layer[0])
+		var end := Vector2i(layer[1] + grid[0].length(), layer[2] + grid.size())
+		if layer[1] < 0 or layer[2] < -1 or end.x > size.x or end.y > size.y + 1:
+			out.append("%s: %s at (%d, %d) spills off the %dx%d canvas" % [name, layer[0], layer[1], layer[2], size.x, size.y])
 	return out
 
 

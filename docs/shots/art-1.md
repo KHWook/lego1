@@ -1,47 +1,57 @@
 # 그림 A1: 검객 전투 동작과 도깨비
 
-코드 1단계가 가져다 쓸 프레임 이름. 모두 `Sprites.image(이름)`으로 연다. 비교 이미지는 이 폴더의 `art1_*.png`.
+코드 1단계가 가져다 쓸 프레임 이름과 길이. 모두 `Sprites.image(이름)`으로 연다. 길이는 `Sprites.MD_TIMING`, `Sprites.DOK_TIMING`에도 같은 값이 있으니 코드는 거기서 읽으면 된다. 비교 이미지는 이 폴더의 `art1_*.png`.
+
+## 방향
+- 검객 몸은 8방향. 그린 방향은 다섯: `down`, `diag_down`(앞 대각, 오른쪽 아래를 봄), `side`(오른쪽을 봄), `diag_up`(뒤 대각, 오른쪽 위를 봄), `up`. 왼쪽 셋은 좌우로 뒤집는다(칼이 왼손에 가도 그대로 둔다).
+- 도깨비는 4방향: `down`, `side`, `up`. 왼쪽은 `side`를 뒤집는다.
+- 다섯 방향 나란히: `art1_swordsman_views.png`.
 
 ## 크기와 기준점
-- 검객 기본 프레임은 40×44다. **공격(`attack*`)과 돌진(`dash*`)만 56×48**이다. 칼이 몸 밖으로 나가서 넓혔다. 40×44 캐릭터가 (8, 4)에 앉아 있어서 **바닥 가운데가 같다**(가로 가운데, 맨 아래 줄). 바닥 가운데로 맞춰 그리면 크기가 달라도 발이 흔들리지 않는다.
+- 검객 `idle`, `walk`는 40×44. **`attack`, `dash`, `roll`, `hit`, `fall`은 64×60**이다(칼, 잔상, 쓰러진 몸이 들어가게). 64×60 안에서 40×44 캐릭터는 `Sprites.MD_ACT_AT` = (12, 8)에 있다. **그릴 위치 = 캐릭터 위치 − 기준점**, 기준점은 40×44면 (0, 0), 64×60이면 (12, 8). 그러면 크기가 바뀌어도 발이 흔들리지 않는다.
 - 도깨비는 모두 32×32.
-- 옆모습은 오른쪽을 본다. 왼쪽은 좌우로 뒤집어 쓴다.
 
-## 검객 (`md_swordsman_<view>_<pose>`, view = down / up / side)
-| 동작 | 프레임 | 메모 |
-|---|---|---|
-| 주 공격(환도 반원 베기) | `attack0` 예비, `attack1` `attack2` 베기, `attack3` 거두기 | 앞: 오른손이 화면 왼쪽 위에서 앞을 지나 오른쪽으로. 뒤: 반대 방향. 옆: 위에서 아래로 |
-| 보조 기술(발도 돌진) | `dash0` 칼자루를 잡고 낮게, `dash1` 뽑아 지나간 뒤 칼이 뒤로 | 몸이 2픽셀 낮다 |
-| 회피(구르기) | `roll0` `roll1` `roll2` 구르는 공, `roll3` 일어나는 웅크림 | 갓 챙이 공 밖으로 나와서 검객으로 읽힌다 |
-| 피격 | `hit` (세 방향) | 1픽셀 들리고 팔이 벌어진다. 흰 번쩍임은 코드에서 |
-| 쓰러짐 | `down_fall0` 무릎, `down_fall1` 누움(갓이 벗겨짐) | 앞모습만 |
+## 검객 (`md_swordsman_<방향>_<동작><번호>`)
+길이는 틱(1/60초). 0은 마지막 프레임에 머문다는 뜻이다.
 
-기존 서기·걷기(`idle0..1`, `walk0..3`)는 그대로다.
-
-## 칼 궤적과 속도선 (이펙트, 별도 그림)
-흰색 바탕이다. 정령 속성 색은 코드에서 곱해서(modulate) 입힌다. 반투명 글자 `:` `;`가 새로 PALETTE에 있다.
-
-| 이펙트 | 쓰는 프레임 | 놓는 곳(56×48 공격 프레임의 왼쪽 위 기준) | 그리는 순서 |
+| 동작 | 프레임 | 길이 | 무엇을 하나 |
 |---|---|---|---|
-| `fx_slash_down0/1/2` | `down_attack1/2/3` | (2, 34) | 캐릭터 위 |
-| `fx_slash_up0/1/2` | `up_attack1/2/3` | (2, 8) | 캐릭터 아래 |
-| `fx_slash_side0/1/2` | `side_attack1/2/3` | (28, 18) | 캐릭터 아래 |
-| `fx_dash_vert` | `down_dash1` / `up_dash1` | (20, −8) 위 / (20, 40) 아래 (지나온 쪽) | 캐릭터 아래 |
-| `fx_dash_side` | `side_dash1` | (−6, 22) 뒤쪽 | 캐릭터 아래 |
+| idle | 0..3 | 18, 8, 18, 8 | 숨쉬기. 몸이 내려간 뒤 갓과 노리개 술이 한 박자 늦게 따라온다 |
+| walk | 0..7 | 5 × 8 | 발마다 닿기, 눌림, 지나감, 올라감. 갓은 늦게 출렁이고 치맛단과 술은 늦게 흔들린다 |
+| attack | 0..7 | 5, 9, 2, 3, 4, 6, 6, 8 | 0 들어 올림, 1 낮게 젖혀 멈춤(예비), 2 잔상(늘인 칼), 3 베기, 4 넘어감(여운), 5 따라 흔들림, 6 거둠, 7 칼집에 넣고 갓이 살짝 튐 |
+| dash | 0..4 | 8, 3, 6, 4, 8 | 0 칼자루를 잡고 웅크림(길게), 1 튀어 나감, 2 잔상과 함께 돌진, 3 멈춤(눌림, 치맛단이 앞으로), 4 일어남 |
+| roll | 0..5 | 3, 3, 5, 5, 4, 6 | 0 낮춤, 1~3 낮게 미끄러지며 잔상, 4 일어남(갓은 늦게), 5 자리 잡음. 공처럼 말리지 않는다 |
+| hit | 0..2 | 3, 6, 8 | 0 눌리며 뒤로, 갓이 튀어 오름, 눈 질끈, 1 늘어남, 2 갓이 내려앉음 |
+| fall | 0..3 | 6, 12, 4, 0 | 0 비틀, 1 무릎(갓이 얼굴까지 내려와 고개 숙임), 2 넘어지며 튐(갓이 날아감), 3 누움(앞·대각·옆은 등으로, 뒤쪽은 엎드려) |
 
-호의 가운데는 캐릭터 허리(40×44 기준 (20, 30), 위쪽은 (20, 20))다. 0은 쓸기 시작, 1은 다 쓴 호, 2는 사라지는 꼬리다.
+- 잔상은 프레임 안에 그려 두었다(같은 몸을 반투명으로 뒤쪽에). 화면 멈춤, 흔들림, 하얀 번쩍임, 먼지는 코드로 한다.
+- 피격 순간 멈춤은 `hit0` 위에서, 타격 멈춤은 `attack3` 위에서 하면 박자가 맞는다.
 
-## 도깨비 (`dokkaebi_<view>_<pose>`)
-| 동작 | 프레임 |
-|---|---|
-| 서기 | `down_idle0..1`, `up_idle0..1`, `side_idle0..1` |
-| 걷기 | `down_walk0..3`, `up_walk0..3`, `side_walk0..3` |
-| 방망이 | `down_attack0` 들어 올림(예고), `down_attack1` 내리침, `down_attack2` 거둠. `side_attack0..2` 같은 순서 |
+## 칼 궤적과 속도선 (따로 그린 부품, 코드가 돌린다)
+흰색 반투명이다(반투명 글자 `:` `;`). 정령 색은 곱해서 입힌다.
 
-- `dokkaebi_down`(첫 샘플)은 부품으로 나눴지만 픽셀이 그대로다(나누기 전과 비교함).
-- 걸을 때 몸은 위가 아니라 아래로 1픽셀 눌린다. 몸과 다리 사이에 틈이 생기지 않게 하려고서다.
-- 뒤에서 공격하는 프레임은 없다(지시문 범위가 앞과 옆이었다). 위로 공격할 때는 `side_attack*`를 쓰거나 A3에서 그린다.
+| 부품 | 쓰는 때 | 메모 |
+|---|---|---|
+| `fx_slash0..3` | `attack2..5`와 함께 | **오른쪽을 보는 반원**. 돌리는 가운데는 그림의 (0, 16)이다. 이 점을 캐릭터 허리(40×44 기준 (20, 30))에 두고 조준 각도로 돌린다. 0 시작, 1 다 쓴 반원, 2 사라짐, 3 꼬리 |
+| `fx_dash` | `dash1..3`와 함께 | 오른쪽으로 돌진할 때 뒤에 남는 줄. 같은 식으로 돌린다 |
 
-## 새 부품 (조립용, 코드가 직접 쓸 일은 없다)
-- 검객: `md_down_torso` `md_up_torso` `md_side_torso`(팔 없는 몸), 팔 `md_arm_rest_l/r` `md_arm_raise` `md_arm_center` `md_arm_across` `md_arm_out`, 옆 팔 `md_side_arm_raise/high/fwd/low/back`, 칼 `sw_up` `sw_up_short` `sw_down_short` `sw_side` `sw_diag_up` `sw_diag_down`, 다리 `md_legs_crouch` `md_side_legs_lunge` `md_side_legs_crouch`, 얼굴 `md_eyes_hurt` `md_eyes_shut` `md_side_eyes_hurt`, 구르기 `md_roll_gat` `md_roll_back` `md_roll_gat_up` `md_side_roll0..2`, `md_shadow`, `md_fallen`.
-- 도깨비: `dok_down`(이제 다리와 팔이 빠진 몸), `dok_up`, `dok_side`, 팔 `dok_arm_l/r` `dok_arm_l_up` `dok_arm_l_fwd` `dok_side_arm` `dok_side_arm_up` `dok_side_arm_fwd`, 다리 `dok_legs_stand/step` `dok_side_legs_stand/stride/pass`, 방망이 `dok_club_side` `dok_club_down`.
+- 그리는 순서: 화면 아래쪽(카메라 쪽)으로 휘두르면 캐릭터 위에, 위쪽으로 휘두르면 캐릭터 아래에 그린다. 옆으로 휘두를 때는 아래에 그린다(호의 윗부분이 얼굴을 가리지 않게).
+- `art1_swordsman_attack.png`는 앞·옆·뒤에만 궤적을 90도 단위로 돌려 얹었다. 대각은 코드가 45도로 돌린다.
+
+## 도깨비 (`dokkaebi_<방향>_<동작><번호>`)
+| 동작 | 프레임 | 길이 | 무엇을 하나 |
+|---|---|---|---|
+| idle | 0..3 | 16, 8, 16, 8 | 숨쉬기. 팔과 방망이가 한 박자 늦다 |
+| walk | 0..7 | 5 × 8 | 닿을 때 눌리고 지나갈 때 솟는다. 팔과 방망이가 늦게 출렁인다 |
+| attack | 0..5 | 8, 14, 2, 6, 5, 8 | 0 들어 올림, 1 높이 들고 멈춤(**예고**, 길게), 2 잔상, 3 내리침(눌림), 4 튀어 오름, 5 거둠 |
+
+- 방향마다 위 세 동작이 다 있다(`down`, `side`, `up`).
+- `dokkaebi_down`(첫 샘플 이름)은 `dokkaebi_down_idle0`과 같은 그림이고, 나누기 전과 픽셀이 같다.
+
+## 부품 (조립용, 코드가 직접 쓸 일은 없다)
+- 검객 몸: `md_down_upper` `md_dr_upper` `md_side_upper` `md_ur_upper` `md_up_upper`(팔 없는 윗몸), 치마 `md_skirt_*` `md_side_skirt_*`(rest, flare, l1, l2, r1, r2: 치맛단이 늦게 흔들리거나 퍼짐), `md_gat`(따로 움직여 한 박자 늦게 따라온다), `md_knot_swing`.
+- 팔: `md_arm_rest_l/r` `md_arm_raise` `md_arm_center` `md_arm_across` `md_arm_out`, 옆 `md_side_arm_rest/raise/high/fwd/low/back`.
+- 칼: `sw_side` `sw_diag_up` `sw_diag_down` `sw_down_short` `sw_up_short`, 잔상 `sm_down` `sm_side` `sm_up`.
+- 얼굴: `md_eyes_hurt/shut`, `md_dr_eyes_hurt/shut`, `md_side_eyes_hurt/shut`. 쓰러짐: `md_fallen` `md_fallen_face_down` `md_gat_ground`.
+- 도깨비: `dok_down` `dok_up` `dok_side`, 팔 `dok_arm_l/r` `dok_arm_l_up` `dok_arm_l_fwd` `dok_side_arm_up` `dok_side_arm_fwd`, 다리 `dok_legs_*` `dok_side_legs_*`, 방망이 `dok_club` `dok_club_down`, 잔상 `dok_smear_down` `dok_smear_side`.
+- 처음 그린 통짜 몸(`md_down_body` `md_up_body` `md_side_body`)은 부품으로 나눠서 지웠다. 앞모습 서기는 나누기 전과 픽셀이 같고, 뒤와 옆은 손과 소매 끝이 한두 픽셀 다르다(뒤에서도 앞의 소매 부품을 쓴다).
