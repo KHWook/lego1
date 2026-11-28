@@ -103,6 +103,10 @@ const SOUNDS := {
 }
 ## Sounds heard no more often than this many seconds (a crowd of 도깨비 does not laugh at once).
 const GAPS := { "dokkaebi": 1.5, "telegraph": 0.15 }
+## A small yokai's wind-up ticks only when it is on screen and among the TICK_NEAREST on-screen yokai nearest him
+## (a crowd does not tick at once; the tick says "dodge", so the near ones keep it).
+const TICK_NEAREST := 3
+const SCREEN := Rect2(Vector2.ZERO, Config.VIEW)
 ## His main attack and his skill sound like the gear in their slot (by its form); a slot without one sounds like the
 ## character's own ("" for one whose own sound is its shot, rain or seal: the world tells those).
 const FORM_SOUNDS := { "wide": "fan", "multi": "norigae", "pierce": "knife", "fast": "bell" }
@@ -280,11 +284,25 @@ class Ears:
 				for x in w.enemies:
 					if x.pos == e.pos and x.kind == e.enemy:
 						en = x
-				out.append("warn" if en != null and (en.boss or en.elite) else "telegraph")
+				if en != null and (en.boss or en.elite):
+					out.append("warn")
+				elif en != null and _near(w, en):
+					out.append("telegraph")
 				if LAUGH.has(e.enemy):
 					out.append("dokkaebi")
 				return out
 		return [e.kind] if AS_ITSELF.has(e.kind) else []
+
+	## Whether a yokai is on screen and among the TICK_NEAREST on-screen living yokai nearest him.
+	func _near(w, en) -> bool:
+		if not SCREEN.has_point(en.pos):
+			return false
+		var d: float = en.pos.distance_squared_to(w.player.pos)
+		var nearer := 0
+		for x in w.enemies:
+			if x != en and not x.dead and SCREEN.has_point(x.pos) and x.pos.distance_squared_to(w.player.pos) < d:
+				nearer += 1
+		return nearer < TICK_NEAREST
 
 	## Him, or the support character when it was the support at that place.
 	func _who(w, at: Vector2):
