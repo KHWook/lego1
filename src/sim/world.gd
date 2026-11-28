@@ -2,7 +2,8 @@
 ## Same seed + same inputs = same game, step for step (tools/replay_test.gd holds us to it).
 ##
 ## phase: "fight", "pick" (time stands still while a card is chosen: on killing the segment's elite and at its end),
-## then "won" (the boss is down) or "dead" (he fell). Time goes on in both endings, so the motions finish.
+## "choice" (the first boss is down: pick_1 goes home, "won"; pick_2 goes deeper, into 저승 어귀: deep, three more
+## segments and 저승차사), then "won" (the last boss is down) or "dead" (he fell). Time goes on in both endings, so the motions finish.
 ## segment counts from 0 to segs().size() - 1 (the place's, Config.EXPEDITIONS); each draws its wave from the seed when
 ## it begins, its place's tier on top (Config.TIERS): plan holds
 ## { at, pos, kind } for each enemy to come, the elite among them; the last segment's boss comes when its wave has.
@@ -24,7 +25,9 @@
 ## { why } when cards are put on the table, "took" { id } when one is taken; "segment" { index } when one begins;
 ## "shield" { pos } when 부적 방패 takes a hit;
 ## "drop" { pos, type, kind } when something falls (World.loot); "fell" { pos } when he falls and "won" {} when the boss
-## is down.
+## is down; "choice" {} when the first boss is down and "deeper" {} when he goes on; "scatter" { pos } when a 혼 is
+## struck and "revive" { pos, kind } when one gets up again; "mark" { pos } when 저승차사 writes his name and
+## "grab" { pos, from } when a hand or a chain takes hold of him.
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
@@ -43,6 +46,7 @@ const GUARD_PUSH := 260.0
 const SCRAP_SPREAD := 60.0 # how far from 거대 불가사리 the scraps of a broken layer fall
 const SCRAP_PICK := 16.0 # how close he walks to a scrap to pick it up
 const FLY_STEPS := 14 # steps a spray, a jet, a gust or a 쇠도깨비's scraps show flying
+const SCATTER_STEPS := 11 # a struck 혼 shows scattering (hon_scatter: 3 + 3 + 5)
 
 var seed_value: int
 var build: Dictionary
@@ -51,6 +55,12 @@ var options: Dictionary # from the profile (Profile.world_options): drop_seed, c
 var drop_rng # the drops' own stream (from the profile's drop seed), apart from the fight's rng
 var loot: Array = [] # what has fallen this expedition (Profile.draw_item), carried home by Profile.return_from
 var passed := 0 # segments passed, for 인연
+var deep := false # gone on into 저승 어귀 after the first boss (Config.DEEP)
+var deep_passed := 0 # of its segments passed (its boss among them), for 인연 x Config.INYEON.deep
+var bosses := 0 # bosses downed: the place's, then 저승차사
+var marks: Array = [] # 저승차사's names written: { left, damage, radius }; each lands on him when left runs out
+var _deep_segs: Array = []
+var met := {} # the kinds downed this expedition (the codex's yokai)
 var ally = null # the support character (a Player driven by src/sim/ally.gd), or null
 var ally_down := 0 # steps until it gets up again
 var resonated := {} # the resonances (and co-op resonances) set off this expedition, for 인연 and the codex
@@ -145,12 +155,36 @@ func reset() -> void:
 
 ## The segments of this expedition's place (Config.EXPEDITIONS).
 func segs() -> Array:
+	if deep:
+		return deep_segs()
 	return Config.EXPEDITIONS[options.place]
+
+
+## 저승 어귀's segments for this place (Config.DEEP): the place's last segment's yokai with 어둑시니 among them, its
+## elite.
+func deep_segs() -> Array:
+	if _deep_segs.is_empty():
+		var last: Dictionary = Config.EXPEDITIONS[options.place].back()
+		for row in Config.DEEP:
+			var seg: Dictionary = row.duplicate(true)
+			var mix := {}
+			for k in last.mix:
+				mix[k] = last.mix[k] * (1.0 - row.eod)
+			mix["eod"] = row.eod
+			seg["mix"] = mix
+			seg["elite"] = last.elite
+			_deep_segs.append(seg)
+	return _deep_segs
+
+
+## The place whose ground he stands on: 저승 어귀's once deep.
+func ground_place() -> String:
+	return "jeo" if deep else options.place
 
 
 ## What this expedition's place's tier does to its waves (Config.TIERS).
 func tier() -> Dictionary:
-	return Config.TIERS[Config.PLACES[options.place].tier]
+	return Config.TIERS[Config.PLACES[ground_place()].tier]
 
 
 ## Starts segment i: the field cleared of what was left, its wave drawn from the seed.
@@ -242,7 +276,7 @@ func step(inp) -> void:
 		f.pressed.merge(inp.pressed)
 		kept = {}
 		inp = f
-	if phase == "pick":
+	if phase == "pick" or phase == "choice":
 		_answer(inp)
 		return
 	ticks += 1
@@ -270,6 +304,8 @@ func step(inp) -> void:
 			_bump(e)
 			held += _held(e) * Config.STEP
 	_hazards()
+	_marks()
+	_hons()
 	_scraps()
 	_flying()
 	enemies = enemies.filter(func(e): return not e.dead)
@@ -305,6 +341,7 @@ func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
 	came += 1
 	var e := Enemy.new(at, came, kind, hp_mult)
 	e.elite = elite
+	e.underworld = deep and not ["eod", "chasa", "hon"].has(kind) # 저승 물든: faded, and leaves a 혼
 	enemies.append(e)
 	tell("elite" if elite else "spawn", { "pos": at, "kind": kind })
 	return e
@@ -313,7 +350,10 @@ func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
 ## The segment is over: the last one ends the expedition (its boss is down); another brings the herb pouch's heal
 ## and the card offer, and the next segment once a card is taken.
 func _segment_over() -> void:
-	passed += 1
+	if deep:
+		deep_passed += 1
+	else:
+		passed += 1
 	_drop(Config.LOOT.drops.segment, player.pos)
 	if segment >= segs().size() - 1:
 		phase = "won"
@@ -722,7 +762,12 @@ func _bump(e) -> void:
 ## An enemy fell to a blow or to its burn: told, counted, and what the kill brings (생기, 숲기운, 불씨터짐, 번짐, the
 ## card 터지는 원한); the elite brings a card offer, the boss the end.
 func _killed(e, dir: Vector2, s: Dictionary) -> void:
+	if e.kind == "hon": # struck: it scatters, and is no kill
+		tell("scatter", { "pos": e.pos })
+		flying.append({ "from": e.pos, "dir": Vector2.UP, "length": 0.0, "left": SCATTER_STEPS, "total": SCATTER_STEPS, "what": "hon" })
+		return
 	kills += 1
+	met[e.kind] = true
 	tell("kill", { "pos": e.pos, "dir": dir, "element": s.get("spirit", "") })
 	var heal := 0
 	for i in 2:
@@ -754,13 +799,26 @@ func _killed(e, dir: Vector2, s: Dictionary) -> void:
 			next.effect_spec = e.effect_spec
 	if card("grudge_burst") > 0:
 		burst(e.pos, Config.CARDS.grudge_burst.radius, value("grudge_burst"), { "push": 0.0 }, "grudge", [e])
+	if e.underworld and not e.elite and not e.boss and not e.revived:
+		var h = _come("hon", e.pos, 1.0)
+		h.revive_kind = e.kind
+		h.revive_hp = e.max_hp * Config.ENEMIES.hon.revive_hp
 	if e.boss:
-		passed += 1
+		bosses += 1
+		if deep:
+			deep_passed += 1
+		else:
+			passed += 1
 		_drop(Config.LOOT.drops.boss, e.pos)
 		for o in enemies:
-			o.dead = true # the boss's fall clears the field
-		phase = "won"
-		tell("won", {})
+			o.dead = true # the boss's fall clears the field (its 혼 too)
+		marks = []
+		if deep:
+			phase = "won"
+			tell("won", {})
+		else:
+			phase = "choice" # 돌아가기 or 더 깊이 가기 (docs/CONCEPT.md, 귀환)
+			tell("choice", {})
 	elif e.elite:
 		_drop(Config.LOOT.drops.elite, e.pos)
 		_offer("elite")
@@ -793,7 +851,7 @@ func thaw(e) -> void:
 func pick_attack(e) -> bool:
 	var to: Vector2 = player.pos - e.pos
 	var d := to.length()
-	var fit: Array = e.T.attacks.filter(func(a): return (a.do != "eat" or (e.layers < e.T.layers and _scrap_near(e) != null)) and d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
+	var fit: Array = e.T.attacks.filter(func(a): return (not a.has("place") or a.place == options.place) and (a.do != "eat" or (e.layers < e.T.layers and _scrap_near(e) != null)) and d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
 	if fit.is_empty():
 		return false
 	var row: Dictionary = fit[rng.index(fit.size())] if fit.size() > 1 else fit[0]
@@ -806,6 +864,13 @@ func pick_attack(e) -> bool:
 ## The ground warning of an attack: its shapes (World.in_shape), sized and turned by the attack's numbers.
 func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 	match row.do:
+		"pounce": # 어둑시니 lunges ahead of itself, wider as it grows
+			var st: Dictionary = e.T.stages[e.stage - 1]
+			return [{ "shape": "circle", "pos": e.pos + dir * (row.ahead + st.radius), "radius": st.blow }]
+		"chain":
+			return [{ "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }]
+		"write": # its warning is the mark over his head (World.marks), not a shape on the ground
+			return []
 		"smash":
 			var r: float = e.T.stages[e.stage - 1].blow if e.T.has("stages") else row.radius
 			return [{ "shape": "circle", "pos": e.pos + dir * row.ahead, "radius": r }]
@@ -842,6 +907,21 @@ func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 func attack_step(e) -> void:
 	var a: Dictionary = e.attack
 	match a.do:
+		"pounce":
+			if e.t == a.telegraph:
+				e.pos = (e.pos + e.aim * a.ahead).clamp(Config.FIELD.position, Config.FIELD.end)
+				_lands(e, e.warns, a)
+		"chain": # 저승차사's chain: caught, he is hurt and pulled to it until he rolls (Player.grab)
+			if e.t == a.telegraph:
+				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "chain" })
+				if in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
+					_hurt_him(e.pos, a.damage)
+					player.grab(e, a)
+					tell("grab", { "pos": player.pos, "from": e.pos })
+		"write": # his name in its book: a mark over his head that lands later
+			if e.t == a.telegraph:
+				marks.append({ "left": a.mark, "total": a.mark, "damage": a.mark_damage, "radius": a.radius })
+				tell("mark", { "pos": player.pos })
 		"pull":
 			if e.t == a.telegraph and in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
 				player.grab(e, a)
@@ -955,12 +1035,12 @@ func _lands(e, shapes: Array, a: Dictionary) -> void:
 	for w in shapes:
 		tell("smash", { "pos": w.pos, "radius": w.get("radius", 0.0) })
 	if shapes.any(func(w): return in_shape(w, player.pos, player.P.radius)):
-		_hurt_him(e.pos if e != null else player.pos)
+		_hurt_him(e.pos if e != null else player.pos, _blow(e, a))
 	if ally != null and ally_down == 0 and shapes.any(func(w): return in_shape(w, ally.pos, ally.P.radius)):
 		_hurt_ally(e.pos if e != null else ally.pos)
 
 
-func _hurt_him(from: Vector2) -> void:
+func _hurt_him(from: Vector2, amount := 1) -> void:
 	if player.shield():
 		tell("shield", { "pos": player.pos })
 		if card("diamond_guard") > 0: # 금강: the block throws back the enemies round him
@@ -968,8 +1048,9 @@ func _hurt_him(from: Vector2) -> void:
 				if not e.dead and e.pos.distance_to(player.pos) <= GUARD_REACH:
 					e.hurt(0.0, player.pos, GUARD_PUSH)
 		return
-	if player.hurt(from):
-		tell("hurt", { "pos": player.pos, "dir": (player.pos - from).normalized() })
+	var was: int = player.hp
+	if player.hurt(from, amount):
+		tell("hurt", { "pos": player.pos, "dir": (player.pos - from).normalized(), "amount": was - player.hp })
 		freeze = maxi(freeze, Config.FREEZE.hurt)
 
 
@@ -1128,6 +1209,13 @@ func can_reroll() -> bool:
 
 ## While picking: a pick_N takes card N; reroll draws the offer again (when it can).
 func _answer(inp) -> void:
+	if phase == "choice":
+		if inp.is_pressed("pick_1"):
+			phase = "won"
+			tell("won", {})
+		elif inp.is_pressed("pick_2"):
+			go_deep()
+		return
 	if inp.is_pressed("reroll") and can_reroll():
 		rerolls -= 1
 		_offer(offer_why, offer)
@@ -1164,7 +1252,7 @@ func take(id: String) -> void:
 ## count things fall at at (Profile.draw_item, from the drops' own rng): into this expedition's loot, told "drop".
 func _drop(count: int, at: Vector2) -> void:
 	for i in count:
-		var it := Profile.draw_item(drop_rng, options.place, options.cap)
+		var it := Profile.draw_item(drop_rng, options.place, options.cap, deep)
 		loot.append(it)
 		tell("drop", { "pos": at, "type": it.type, "kind": it.kind })
 
@@ -1304,3 +1392,43 @@ func _net() -> void:
 				netted[key] = true
 				tell("chain", { "from": a.pos, "to": b.pos })
 				strike(e, a.spec.damage * a.spec.net.share, a.spec, on, 0.0, "net", false)
+
+
+# --- 저승 어귀 (stage 6) ----------------------------------------------------------------------------------------
+
+## 더 깊이 가기: on from the first boss into 저승 어귀's three segments (Config.DEEP), the bag at stake.
+func go_deep() -> void:
+	deep = true
+	_deep_segs = []
+	tell("deeper", {})
+	begin_segment(0)
+
+
+## How hard an enemy's blow lands: by its stage where its stages say (어둑시니), else its attack's damage (at least 1).
+static func _blow(e, a: Dictionary = {}) -> int:
+	if e != null and e.T.has("stages") and e.T.stages[e.stage - 1].has("damage"):
+		return e.T.stages[e.stage - 1].damage
+	return maxi(1, a.get("damage", 1))
+
+
+## 저승차사's names count down over his head; one lands where he is when it runs out, unless he is unhurtable then.
+func _marks() -> void:
+	for m in marks:
+		m.left -= 1
+		if m.left == 0:
+			tell("smash", { "pos": player.pos, "radius": m.radius })
+			_hurt_him(player.pos, m.damage)
+	marks = marks.filter(func(m): return m.left > 0)
+
+
+## A 혼 left lying revive steps gets up as what it was, with revive_hp (Config.ENEMIES.hon).
+func _hons() -> void:
+	for e in enemies.duplicate():
+		if e.kind == "hon" and not e.dead and e.age >= e.T.revive:
+			e.dead = true
+			var r = _come(e.revive_kind, e.pos, 1.0)
+			r.max_hp = e.revive_hp
+			r.hp = e.revive_hp
+			r.underworld = true
+			r.revived = true
+			tell("revive", { "pos": e.pos, "kind": e.revive_kind })

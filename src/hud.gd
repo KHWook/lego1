@@ -8,6 +8,8 @@ extends Node2D
 
 const Config := preload("res://src/sim/config.gd")
 const Sprites := preload("res://src/art/sprites.gd")
+const Painter := preload("res://src/art/painter.gd")
+const Story := preload("res://src/story.gd")
 
 const HP_AT := Vector2(20.0, 18.0) # the first hp mark's middle
 const HP_GAP := 18.0
@@ -40,6 +42,10 @@ const KINDS := { "stat": "수치", "rule": "규칙", "build": "빌드", "support
 const OUTLINE := 2
 const GEAR_ART := { "fan": "fan", "norigae": "norigae", "knife": "eunjangdo", "bell": "bells" }
 const GRADE_ART := { 0.0: "low", 0.5: "mid", 1.0: "high" }
+const UNDER := Color(0.2, 0.16, 0.32, 0.72) # the choice screen fades toward 저승 어귀
+const CHOICE_SIZE := Vector2(250.0, 74.0) # 돌아가기 / 더 깊이 가기
+const CHOICE_Y := 404.0
+const RIFT_SCALE := 3
 const SPRITES_FILE := "res://src/art/sprites.gd"
 const FONT_OK := "# fonts-ok"
 
@@ -116,12 +122,17 @@ static func _scripts(dir: String) -> Array:
 
 func show_world(w) -> void:
 	world = w
-	focus = clampi(focus, 0, maxi(0, w.offer.size() - 1))
+	focus = clampi(focus, 0, 1 if w.phase == "choice" else maxi(0, w.offer.size() - 1))
 	queue_redraw()
 
 
 ## Which card of the offer a click at pos is on (from 0), or -1.
 func card_at(pos: Vector2) -> int:
+	if world != null and world.phase == "choice":
+		for i in 2:
+			if choice_rect(i).has_point(pos):
+				return i
+		return -1
 	if world == null or world.phase != "pick":
 		return -1
 	for i in world.offer.size():
@@ -173,6 +184,8 @@ func _draw() -> void:
 		_bars()
 		if world.phase == "pick":
 			_cards()
+		elif world.phase == "choice":
+			_choice()
 		elif world.phase == "won" or world.phase == "dead":
 			_result()
 	for i in range(used, labels.size()):
@@ -258,6 +271,9 @@ func _result() -> void:
 		_label("%s (%d개) · 인연 +%d" % [got, kept.size(), returned.inyeon], Vector2(box.position.x, box.position.y + 174.0), SMALL, GOLD, box.size.x, true)
 		var p: Dictionary = returned.parts
 		_label("구간 %d · 보스 %d · 도감 새 칸 %d · 공명 %d" % [p.segment, p.boss, p.codex, p.get("resonance", 0)], Vector2(box.position.x, box.position.y + 192.0), SMALL, PAPER, box.size.x, true)
+	if world.deep and world.bosses >= 2: # 저승차사 fell: its words (the first time through a place, it says it will come back)
+		var first: bool = not returned.is_empty() and returned.new.any(func(n): return n[0] == "secret")
+		_label(Story.CHASA.first if first else Story.CHASA.again, Vector2(box.position.x, box.position.y + 212.0), SMALL, RED, box.size.x, true)
 	_label("J · Space · 터치: 주막으로", Vector2(box.position.x, box.end.y - 26.0), SMALL, GOLD, box.size.x, true)
 
 
@@ -266,3 +282,34 @@ func _diamond(at: Vector2, half: float, color: Color) -> void:
 	draw_colored_polygon(outline, INK)
 	var inner := PackedVector2Array([at + Vector2(0, -half), at + Vector2(half, 0), at + Vector2(0, half), at + Vector2(-half, 0)])
 	draw_colored_polygon(inner, color)
+
+
+## The two answers of the choice screen: 0 돌아가기, 1 더 깊이 가기.
+static func choice_rect(i: int) -> Rect2:
+	return Rect2(Vector2(Config.VIEW.x / 2.0 - CHOICE_SIZE.x - 12.0 + i * (CHOICE_SIZE.x + 24.0), CHOICE_Y), CHOICE_SIZE)
+
+
+## 보스 뒤 선택 (docs/CONCEPT.md, 화면 구성): the screen fades toward 저승 어귀, the rift opens over it, the whole bag
+## is laid out (what is at stake), then 돌아가기 or 더 깊이 가기.
+func _choice() -> void:
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), UNDER)
+	var rift := _texture("rift%d" % Painter.frame_at(Sprites.RIFT_TIMING, world.steps, true))
+	var rs: Vector2 = rift.get_size() * RIFT_SCALE
+	draw_texture_rect(rift, Rect2(Vector2((Config.VIEW.x - rs.x) / 2.0, 70.0), rs), false)
+	_label("%s를 쓰러뜨렸다" % Config.ENEMIES[world.segs().back().boss].name, Vector2(0.0, 40.0), HUGE, GOLD, Config.VIEW.x, true)
+	var loot: Array = world.loot
+	_label("가방 (%d개)" % loot.size(), Vector2(0.0, 206.0), BIG, PAPER, Config.VIEW.x, true)
+	var per_row := 12
+	for i in loot.size():
+		var it: Dictionary = loot[i]
+		var at := Vector2(Config.VIEW.x / 2.0 - mini(loot.size(), per_row) * 30.0 / 2.0 + (i % per_row) * 30.0, 228.0 + (i / per_row) * 30.0)
+		var name: String = "orb_%s%d_0" % [it.kind, clampi(it.level, 1, 3)] if it.type == "spirit" else "gear_%s_%s" % [GEAR_ART[it.kind], GRADE_ART.get(it.grade, "low")]
+		draw_texture_rect(_texture(name), Rect2(at, Vector2(26.0, 26.0)), false)
+	var say := [["돌아가기", "가방을 모두 가져간다"], ["더 깊이 가기", "저승 어귀 3구간과 저승차사\n보상의 질과 인연 2배 · 쓰러지면 1개만 남는다"]]
+	for i in 2:
+		var r := choice_rect(i)
+		draw_rect(r.grow(2.0), GOLD if i == focus else INK)
+		draw_rect(r, PANEL)
+		_label("%d  %s" % [i + 1, say[i][0]], r.position + Vector2(0.0, 8.0), BIG, GOLD if i == 1 else PAPER, r.size.x, true)
+		_label(say[i][1], r.position + Vector2(10.0, 30.0), SMALL, PAPER, r.size.x - 20.0, true)
+	_label("1 2 또는 클릭: 고르기 · ← →, J: 고르기", Vector2(0.0, CHOICE_Y + CHOICE_SIZE.y + 16.0), SMALL, PAPER, Config.VIEW.x, true)

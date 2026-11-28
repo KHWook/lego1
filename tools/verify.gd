@@ -14,6 +14,8 @@ const ExpeditionTest := preload("res://tools/expedition_test.gd")
 const LoopTest := preload("res://tools/loop_test.gd")
 const ContentTest := preload("res://tools/content_test.gd")
 const SoundTest := preload("res://tools/sound_test.gd")
+
+const UnderworldTest := preload("res://tools/underworld_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -145,6 +147,12 @@ func _initialize() -> void:
 		printerr("sound: " + line)
 	if sound.is_empty():
 		print("sound: situations pick their loops on the beat, the dense layer, the duck, effects once a step, gear and spirits, the setting and the samples hold (%d scenes)" % SoundTest.scenes().size())
+
+	var deep: Array = UnderworldTest.run()
+	for line in deep:
+		printerr("underworld: " + line)
+	if deep.is_empty():
+		print("underworld: the choice, 저승 어귀, 혼, 어둑시니, 저승차사, the deep rewards, the talks and the file hold (%d scenes)" % UnderworldTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

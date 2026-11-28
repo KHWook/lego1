@@ -61,6 +61,11 @@ var layer_hp := 0.0 # what the outer one can still take
 var hardened := 0 # steps a 풀무 귀신's hardening still lasts
 var hardened_by := 1.0
 var grabbed := false # 물귀신: its hand holds him (World.player.grab)
+var underworld := false # 저승 물든 (저승 어귀): drawn faded; it leaves a 혼 when it dies (World._killed)
+var revived := false # got up from its 혼: it leaves none again
+var revive_kind := "" # a 혼: what it gets up as, and with what hp
+var revive_hp := 0.0
+var gazed := 0.0 # 어둑시니: steps of being looked at, toward its next stage
 
 
 func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
@@ -140,7 +145,9 @@ func step(world) -> void:
 		return
 	age += 1
 	hardened = maxi(0, hardened - 1)
-	if T.has("stages"):
+	if T.has("gaze"):
+		_gaze(world)
+	elif T.has("stages"):
 		_grow()
 	cool = maxi(0, cool - 1)
 	for k in cools:
@@ -282,3 +289,25 @@ func _grow() -> void:
 		hp += per * (now.hp - was.hp)
 		max_hp = per * now.hp
 		radius = now.radius
+
+
+## 어둑시니 grows a stage for every grow steps it stands within gaze radians of his facing (the way he looks), to its
+## fourth, and shrinks back one for every shrink steps it does not. Its hp keeps its share through each change.
+func _gaze(world) -> void:
+	var to: Vector2 = pos - world.player.pos
+	var seen: bool = to != Vector2.ZERO and absf(world.player.face.angle_to(to)) <= T.gaze
+	var most: float = T.grow * (T.stages.size() - 1) + T.grow - 1
+	gazed = clampf(gazed + (1.0 if seen else -float(T.grow) / T.shrink), 0.0, most)
+	_restage(clampi(1 + int(gazed / T.grow), 1, T.stages.size()))
+
+
+## Becomes stage s (어둑시니): its radius, and its hp at the same share of the stage's.
+func _restage(s: int) -> void:
+	if s == stage:
+		return
+	var share: float = hp / max_hp
+	var base: float = max_hp / T.stages[stage - 1].hp
+	stage = s
+	max_hp = base * T.stages[stage - 1].hp
+	hp = share * max_hp
+	radius = T.stages[stage - 1].radius

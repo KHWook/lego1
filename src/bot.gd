@@ -38,6 +38,8 @@ const GEAR_ORDER := {
 	"dosa": [["bell", "fan", "norigae"], ["bell", "knife", "fan"]],
 }
 const HOME_NEAR := 40.0
+const DEEP_AT := 0.6 # 보스 뒤 선택: it goes deeper with this share of its hp or more (임시, docs/sessions/6-underworld.md)
+const MARK_ROLL := 8 # it rolls this many steps before 저승차사's name lands (inside the roll's unhurt steps)
 
 
 func frame(w) -> InputFrame:
@@ -45,20 +47,32 @@ func frame(w) -> InputFrame:
 	if w.phase == "pick":
 		f.pressed["pick_%d" % (choose(w) + 1)] = true
 		return f
+	if w.phase == "choice": # 더 깊이 가기 while it has DEEP_AT of its hp (임시), else home
+		f.pressed["pick_2" if w.player.hp >= w.player.max_hp * DEEP_AT else "pick_1"] = true
+		return f
 	if w.phase != "fight":
 		return f
 	var p = w.player
+	var saving := false # a name is written over him: the roll is kept for it
+	for m in w.marks:
+		if m.left <= MARK_ROLL and m.left > 2 and p.roll_cool == 0:
+			f.pressed["dodge"] = true
+			return f
+		saving = saving or m.left <= Config.ROLL.cooldown + MARK_ROLL
+	if p.grab_left > 0 and p.roll_cool == 0 and not saving: # a hand or a chain holds him: roll out
+		f.pressed["dodge"] = true
+		return f
 	var main: Dictionary = p.skills[0]
 	var sk: Dictionary = p.skills[1]
 	var away = _escape(w, p)
 	if away != null:
 		_steer(f, away)
 		var rooted: bool = p.action == "attack" and p.act_t <= main.lock
-		if p.roll_cool == 0 and (rooted or away.length() > ROLL_FROM):
+		if p.roll_cool == 0 and not saving and (rooted or away.length() > ROLL_FROM):
 			f.pressed["dodge"] = true
 		return f
 	var near: Array = w.enemies.filter(func(e): return e.pos.distance_to(p.pos) <= CROWD_NEAR)
-	if near.size() >= CROWD and p.roll_cool == 0:
+	if near.size() >= CROWD and p.roll_cool == 0 and not saving:
 		var middle := Vector2.ZERO
 		for e in near:
 			middle += e.pos

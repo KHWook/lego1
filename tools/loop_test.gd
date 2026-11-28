@@ -182,6 +182,7 @@ static func _return_won() -> Array:
 	var p := Profile.new(1)
 	var w := World.new(1)
 	w.phase = "won"
+	w.bosses = 1 # the boss is down
 	w.passed = 5
 	w.loot = [{ "type": "spirit", "kind": "fire", "level": 1, "trait": "lasting", "option": "", "grade": 0.0 },
 		{ "type": "spirit", "kind": "fire", "level": 1, "trait": "spread", "option": "", "grade": 0.0 },

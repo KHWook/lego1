@@ -16,7 +16,11 @@ var inyeon := 0
 var unlocked: Array = [] # Config.UNLOCKS ids, in the order they were bought
 var bag: Array = [] # items
 var next_id := 1
-var codex := { "spirit": [], "form": [], "resonance": [] } # what has been brought home (spirit ids, gear forms) and set off (resonance keys, "coop:main/support")
+var codex := { "spirit": [], "form": [], "resonance": [], "yokai": [] } # what has been brought home (spirit ids, gear forms) and set off (resonance keys, "coop:main/support"); yokai: kinds downed (their codex words, src/story.gd)
+var deep_open: Array = [] # places whose boss has fallen: 저승 어귀 opens through them (더 깊이 가기)
+var chasa_down: Array = [] # places through which 저승차사 has fallen
+var secrets: Array = [] # resonance keys whose parts the codex shows (공명 비결, Config.SECRETS)
+var talks_read: Array = [] # the inn talks read (src/story.gd ids)
 var runs := 0
 var wins := 0
 var settings := { "sharp": false, "auto": false, "music": true }
@@ -113,6 +117,8 @@ func build() -> Dictionary:
 			slot.gear = g.kind
 			slot.option = g.option
 			slot.grade = g.grade
+			slot.option2 = g.get("option2", "")
+			slot.grade2 = g.get("grade2", 0.0)
 		if s != null:
 			slot.spirit = s.kind
 			slot.level = mini(s.level, spirit_cap())
@@ -135,7 +141,7 @@ func support() -> Dictionary:
 	var slot := {}
 	var g = item(loadout.support_gear)
 	if g != null:
-		slot = { "gear": g.kind, "option": g.option, "grade": g.grade }
+		slot = { "gear": g.kind, "option": g.option, "grade": g.grade, "option2": g.get("option2", ""), "grade2": g.get("grade2", 0.0) }
 	return { "character": loadout.support, "slot": slot }
 
 
@@ -150,14 +156,16 @@ func return_from(w) -> Dictionary:
 		kept = [loot[rng.index(loot.size())]]
 	elif not won:
 		kept = []
-	var parts := { "segment": w.passed * Config.INYEON.segment, "boss": Config.INYEON.boss if won else 0, "codex": 0 }
+	var x: int = Config.INYEON.deep # 저승 어귀 pays this many times over
+	var parts := { "segment": (w.passed + w.deep_passed * x) * Config.INYEON.segment,
+		"boss": (Config.INYEON.boss if w.bosses >= 1 else 0) + (Config.INYEON.boss * x if w.bosses >= 2 else 0), "codex": 0 }
 	var new := []
 	for it in kept:
 		var entry := codex_entry(it)
 		if not codex[entry[0]].has(entry[1]):
 			codex[entry[0]].append(entry[1])
 			new.append(entry)
-			parts.codex += Config.INYEON.codex
+			parts.codex += Config.INYEON.codex * (x if it.get("deep", false) else 1)
 		add(it)
 	parts["resonance"] = 0
 	for key in w.resonated:
@@ -165,6 +173,17 @@ func return_from(w) -> Dictionary:
 			codex.resonance.append(key)
 			new.append(["resonance", key])
 			parts.resonance += Config.INYEON.resonance
+	for kind in w.met:
+		if not codex.yokai.has(kind):
+			codex.yokai.append(kind)
+	var place: String = w.options.place
+	if w.bosses >= 1 and not deep_open.has(place):
+		deep_open.append(place)
+	if w.deep and w.bosses >= 2 and not chasa_down.has(place): # 저승차사 first downed through this place: its secret
+		chasa_down.append(place)
+		if not secrets.has(Config.SECRETS[place]):
+			secrets.append(Config.SECRETS[place])
+			new.append(["secret", Config.SECRETS[place]])
 	var earned: int = parts.segment + parts.boss + parts.codex + parts.resonance
 	inyeon += earned
 	runs += 1
@@ -282,23 +301,29 @@ func _remove(id: int, instead: int) -> void:
 # --- Drawing loot (the world calls these with its drop rng) --------------------------------------------------
 
 ## One thing that falls in place, drawn from r: a spirit or a gear piece, the place's own more often.
-static func draw_item(r, place: String, cap: int) -> Dictionary:
+static func draw_item(r, place: String, cap: int, deep := false) -> Dictionary:
 	var favour: Dictionary = Config.PLACE_LIST[place]
 	if r.next() < Config.LOOT.spirit:
 		var kind := _favoured(r, Config.SPIRITS.keys(), favour.spirit)
 		var level := 1
 		var roll: float = r.next()
-		for i in Config.LOOT.levels.size():
-			roll -= Config.LOOT.levels[i]
+		var levels: Array = Config.DEEP_LOOT.levels if deep else Config.LOOT.levels
+		for i in levels.size():
+			roll -= levels[i]
 			if roll < 0.0:
 				level = i + 1
 				break
 		var traits := traits_of(kind)
 		return { "type": "spirit", "kind": kind, "level": mini(level, cap), "trait": traits[r.index(traits.size())],
-			"option": "", "grade": 0.0 }
+			"option": "", "grade": 0.0, "deep": deep }
 	var gear := _favoured(r, Config.GEAR.keys(), favour.gear)
 	var options: Array = Config.OPTIONS.keys()
-	return { "type": "gear", "kind": gear, "level": 0, "trait": "", "option": options[r.index(options.size())], "grade": draw_grade(r) }
+	var it := { "type": "gear", "kind": gear, "level": 0, "trait": "", "option": options[r.index(options.size())], "grade": draw_grade(r), "deep": deep }
+	if deep: # 저승 어귀: a second option, not the first again
+		var others: Array = options.filter(func(o): return o != it.option)
+		it["option2"] = others[r.index(others.size())]
+		it["grade2"] = draw_grade(r)
+	return it
 
 
 static func _favoured(r, kinds: Array, own: String) -> String:
@@ -333,7 +358,8 @@ static func traits_of(spirit: String) -> Array:
 func to_dict() -> Dictionary:
 	return { "seed": seed_value, "rng": str(rng.state()), "inyeon": inyeon, "unlocked": unlocked.duplicate(),
 		"bag": bag.duplicate(true), "next_id": next_id, "codex": codex.duplicate(true), "runs": runs, "wins": wins,
-		"settings": settings.duplicate(), "loadout": loadout.duplicate(true) }
+		"settings": settings.duplicate(), "loadout": loadout.duplicate(true), "deep_open": deep_open.duplicate(),
+		"chasa_down": chasa_down.duplicate(), "secrets": secrets.duplicate(), "talks_read": talks_read.duplicate() }
 
 
 ## A profile from what to_dict gave (src/save.gd has checked its types). Unknown unlocks, items of kinds this
@@ -353,11 +379,17 @@ static func from_dict(d: Dictionary):
 			copy.id = int(it.id)
 			copy.level = int(it.get("level", 0))
 			copy.grade = float(it.get("grade", 0.0))
+			if copy.has("grade2"):
+				copy.grade2 = float(copy.grade2)
 			p.bag.append(copy)
 	p.next_id = maxi(int(d.get("next_id", 1)), 1 + p.bag.reduce(func(m, it): return maxi(m, it.id), 0))
 	var cx = d.get("codex", {})
 	if typeof(cx) == TYPE_DICTIONARY:
-		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate(), "resonance": cx.get("resonance", []).duplicate() }
+		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate(), "resonance": cx.get("resonance", []).duplicate(),
+			"yokai": cx.get("yokai", []).duplicate() }
+	for k in ["deep_open", "chasa_down", "secrets", "talks_read"]: # stage 6 (version 3); an older file has none
+		var v = d.get(k, [])
+		p.set(k, v.filter(func(x): return typeof(x) == TYPE_STRING) if typeof(v) == TYPE_ARRAY else [])
 	p.runs = int(d.get("runs", 0))
 	p.wins = int(d.get("wins", 0))
 	var st = d.get("settings", {})
@@ -388,7 +420,8 @@ static func _known(it: Dictionary) -> bool:
 		return false
 	if it.get("type") == "spirit":
 		return Config.SPIRITS.has(it.get("kind", "")) and Config.TRAITS.has(it.get("trait", ""))
-	return it.get("type") == "gear" and Config.GEAR.has(it.get("kind", "")) and Config.OPTIONS.has(it.get("option", ""))
+	return it.get("type") == "gear" and Config.GEAR.has(it.get("kind", "")) and Config.OPTIONS.has(it.get("option", "")) \
+		and (it.get("option2", "") == "" or Config.OPTIONS.has(it.option2))
 
 
 ## How near the loadout is to each resonance (Config.RESONANCES), the nearest first: { key, name, have (of 3 parts:

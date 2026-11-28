@@ -26,7 +26,7 @@ static func expedition(p, seed_value: int) -> Dictionary:
 			break
 	var ret: Dictionary = p.return_from(w)
 	var bought: Array = Bot.spend(p)
-	return { "won": ret.won, "segment": w.segment + 1, "earned": ret.inyeon, "parts": ret.parts, "kept": ret.kept.size(),
+	return { "won": ret.won, "deep": w.deep, "chasa": w.bosses >= 2, "segment": w.segment + 1, "earned": ret.inyeon, "parts": ret.parts, "kept": ret.kept.size(),
 		"bought": bought }
 
 
@@ -53,17 +53,18 @@ static func grow(profile_seed: int, runs: int, detail: bool, trials := true) -> 
 			var top := 0
 			for s in spirits:
 				top = maxi(top, s.level)
-			lines.append("  run %2d: %-4s %s  +%3d (segments %d, boss %d, codex %d)  인연 %3d  bag %d spirits (best Lv%d), %d gear  %s" % [
-				r, "won" if e.won else "fell", ("" if e.won else "in %d" % e.segment).rpad(5), e.earned, e.parts.segment,
+			lines.append("  run %2d: %-9s %s  +%3d (segments %d, boss %d, codex %d)  인연 %3d  bag %d spirits (best Lv%d), %d gear  %s" % [
+				r, ("won" if e.won else "fell") + (" deep" if e.deep else ""), ("" if e.won else "in %d" % e.segment).rpad(5), e.earned, e.parts.segment,
 				e.parts.boss, e.parts.codex, p.inyeon, spirits.size(), top, p.bag.size() - spirits.size(),
 				("opened " + ", ".join(e.bought.map(func(id): return Config.UNLOCKS[id].name))) if not e.bought.is_empty() else ""])
 	return { "lines": lines, "opened": opened, "all_at": all_at, "profile": p, "at_open": at_open }
 
 
-## How often the bot ends an expedition to place with profile p as it is (cards on), over TRIAL_SEEDS seeds. The
-## target (docs/sessions/5-content.md): about 60% on the run the place opens.
-static func trial(p, place: String) -> int:
-	var won := 0
+## How the bot fares going to place with profile p as it is (cards on), over TRIAL_SEEDS seeds: { boss: how often
+## the place's boss fell (docs/sessions/5-content.md: about 60% on the run the place opens), deep: how often it went
+## on into 저승 어귀, chasa: how often 저승차사 fell too (6-underworld.md: 40-50% of the boss kills, at 쇠부리터's opening) }.
+static func trial(p, place: String) -> Dictionary:
+	var out := { "boss": 0, "deep": 0, "chasa": 0 }
 	var copy = Profile.from_dict(p.to_dict()) # world_options draws the drop seed: the profile itself is left as it was
 	for s in range(1, TRIAL_SEEDS + 1):
 		var o: Dictionary = copy.world_options()
@@ -74,8 +75,10 @@ static func trial(p, place: String) -> int:
 			w.step(bot.frame(w))
 			if w.phase == "won" or w.phase == "dead":
 				break
-		won += int(w.phase == "won")
-	return won
+		out.boss += int(w.bosses >= 1)
+		out.deep += int(w.deep)
+		out.chasa += int(w.bosses >= 2)
+	return out
 
 
 static func run(runs := RUNS) -> String:
@@ -95,9 +98,19 @@ static func run(runs := RUNS) -> String:
 		var shares := []
 		for o in opens:
 			if o.has(place):
-				shares.append(100.0 * o[place][1] / TRIAL_SEEDS)
+				shares.append(100.0 * o[place][1].boss / TRIAL_SEEDS)
 		var mean: float = shares.reduce(func(a, b): return a + b, 0.0) / maxi(1, shares.size())
 		lines.append("progress: %s (tier %d): with the bag each profile has on the run it opens, the bot ends it on %s (mean %d%%, %d seeds each); target about 60%%" % [
 			Config.PLACES[place].name, Config.PLACES[place].tier, ", ".join(shares.map(func(x): return "%d%%" % roundi(x))), roundi(mean), TRIAL_SEEDS])
+	var boss := 0
+	var deep := 0
+	var chasa := 0
+	for o in opens:
+		if o.has("soebu"):
+			boss += o.soebu[1].boss
+			deep += o.soebu[1].deep
+			chasa += o.soebu[1].chasa
+	lines.append("progress: 저승 어귀 (tier 4) with the bags 쇠부리터 opens with: of %d boss kills it went deeper %d times and downed 저승차사 %d times (%d%% of the boss kills); target 40-50%%" % [
+		boss, deep, chasa, roundi(100.0 * chasa / maxi(1, boss))])
 	lines.append("progress: everything open by run %s over %d profiles (0: not within %d runs); target 10-20" % [", ".join(alls.map(func(n): return str(n))), PROFILES, runs])
 	return "\n".join(lines)

@@ -22,7 +22,7 @@ static func play(seed_value: int, build: Dictionary = {}, cards_on := true, opti
 		if w.phase == "won" or w.phase == "dead":
 			break
 	return { "seed": seed_value, "phase": w.phase, "segment": w.segment + 1, "time": w.time, "hp": w.player.hp,
-		"kills": w.kills, "cards": w.cards.size() }
+		"kills": w.kills, "cards": w.cards.size(), "boss": w.bosses >= 1, "deep": w.deep, "chasa": w.bosses >= 2 }
 
 
 static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -> String:
@@ -32,11 +32,15 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 		var won := 0
 		var fell := {} # segment -> how many fell there
 		var row := []
+		var deeper := 0
+		var chasa := 0
 		for s in range(1, seeds + 1):
 			var r := play(s, b, cards_on, { "place": place })
-			if r.phase == "won":
+			deeper += int(r.deep)
+			chasa += int(r.chasa)
+			if r.boss: # the place's boss down: the expedition is won, whatever came after it
 				won += 1
-				row.append("W")
+				row.append("C" if r.chasa else ("D" if r.deep else "W"))
 			else:
 				fell[r.segment] = fell.get(r.segment, 0) + 1
 				row.append(str(r.segment))
@@ -46,4 +50,6 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 				where.append("%d구간 %d" % [seg, fell[seg]])
 		lines.append("  %s: won %d of %d (%d%%); fell in %s  [%s]" % ["with cards" if cards_on else "no cards  ", won, seeds,
 			roundi(100.0 * won / seeds), ", ".join(where) if not where.is_empty() else "none", " ".join(row)])
+		lines.append("              저승 어귀: went in after %d of %d boss kills, downed 저승차사 in %d (%d%% of those that went in)  [W home, D fell deep, C 저승차사 down]" % [
+			deeper, won, chasa, roundi(100.0 * chasa / maxi(1, deeper))])
 	return "\n".join(lines)
