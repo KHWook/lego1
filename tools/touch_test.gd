@@ -185,7 +185,7 @@ static func _again() -> Array:
 		out.append("a press started the segment again mid-fight")
 	if Main.asks_again("dead", Main.AGAIN_AFTER - 1, { "attack": true }, false):
 		out.append("a press started again before the ending had shown %d steps" % Main.AGAIN_AFTER)
-	if not Main.asks_again("clear", Main.AGAIN_AFTER, { "dodge": true }, false):
+	if not Main.asks_again("won", Main.AGAIN_AFTER, { "dodge": true }, false):
 		out.append("dodge after the ending had shown did not start again")
 	if Main.asks_again("dead", 999, { "left": true }, false):
 		out.append("walking started the segment again")

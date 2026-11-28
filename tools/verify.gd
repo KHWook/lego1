@@ -10,6 +10,8 @@ const WalkTest := preload("res://tools/walk_test.gd")
 const TouchTest := preload("res://tools/touch_test.gd")
 const RulesTest := preload("res://tools/rules_test.gd")
 const PartsTest := preload("res://tools/parts_test.gd")
+const ExpeditionTest := preload("res://tools/expedition_test.gd")
+const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
 const Variety := preload("res://tools/variety.gd")
@@ -102,6 +104,20 @@ func _initialize() -> void:
 		printerr("parts: " + line)
 	if parts.is_empty():
 		print("parts: forms, spirits, levels, traits, options, hardness, builds and the resonance slot do what they say (%d tests)" % PartsTest.parts().size())
+	else:
+		failed = true
+	var exp: Array = ExpeditionTest.run()
+	for line in exp:
+		printerr("expedition: " + line)
+	if exp.is_empty():
+		print("expedition: segments, elites, the boss, the cards and their rules, the 숯가마골 yokai, armor and affinity hold (%d scenes)" % ExpeditionTest.scenes().size())
+	else:
+		failed = true
+	var fonts: Array = Hud.font_problems()
+	for line in fonts:
+		printerr("fonts: " + line)
+	if fonts.is_empty():
+		print("fonts: every character the game writes is in the pixel font (selftest ok)")
 	else:
 		failed = true
 	if not args.has("--check"):

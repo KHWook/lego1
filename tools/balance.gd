@@ -1,5 +1,7 @@
-## How the bot (src/bot.gd) fares in the segment over many seeds: whether it clears the wave or falls, when, with how
-## much hp, after how many kills. A tuning aid: ./verify --balance.
+## How the bot (src/bot.gd) fares on whole expeditions over many seeds: how far it gets (which segment it falls in,
+## or the boss down), when, with how many kills; once taking the cards it is offered, once with no cards at all. The
+## difficulty target (docs/CONCEPT.md, 자는 동안 정한 것): without cards the bot mostly falls in segments 4-5; with
+## cards it ends the expedition on about 60% of seeds. A tuning aid: ./verify --balance [--build=...].
 extends RefCounted
 
 const World := preload("res://src/sim/world.gd")
@@ -8,39 +10,40 @@ const Config := preload("res://src/sim/config.gd")
 const Build := preload("res://src/sim/build.gd")
 
 const SEEDS := 20
-const MOST := 60 * 240 # steps before a run that has not ended is called (it should never come to this)
+const MOST := 60 * 60 * 20 # steps before a run that has not ended is called (it should never come to this)
 
 
-## One run: { seed, phase, time, hp, kills, came }.
-static func play(seed_value: int, build: Dictionary = {}) -> Dictionary:
-	var w = World.new(seed_value, build)
+## One expedition: { seed, phase, segment, time, hp, kills, cards }.
+static func play(seed_value: int, build: Dictionary = {}, cards_on := true) -> Dictionary:
+	var w = World.new(seed_value, build, cards_on)
 	var bot = Bot.new()
 	for s in MOST:
 		w.step(bot.frame(w))
-		if w.phase != "fight":
+		if w.phase == "won" or w.phase == "dead":
 			break
-	return { "seed": seed_value, "phase": w.phase, "time": w.time, "hp": w.player.hp, "kills": w.kills,
-		"came": w.came + w.plan.size() }
+	return { "seed": seed_value, "phase": w.phase, "segment": w.segment + 1, "time": w.time, "hp": w.player.hp,
+		"kills": w.kills, "cards": w.cards.size() }
 
 
 static func run(build: Dictionary = {}, seeds := SEEDS) -> String:
 	var b: Dictionary = build if not build.is_empty() else Build.basic()
-	var lines := ["balance: the bot as %s in one segment (%.0f s wave), seeds 1-%d" % [Build.say(b), Config.WAVE.length, seeds]]
-	var cleared := 0
-	var hp_left := 0
-	var fell_at := []
-	for s in range(1, seeds + 1):
-		var r := play(s, b)
-		lines.append("  seed %2d: %-5s at %5.1fs, hp %d/%d, %d of %d dokkaebi down" % [s, r.phase, r.time, r.hp,
-			Config.PLAYER.hp, r.kills, r.came])
-		if r.phase == "clear":
-			cleared += 1
-			hp_left += r.hp
-		elif r.phase == "dead":
-			fell_at.append(r.time)
-	var mean_fell := 0.0
-	for t in fell_at:
-		mean_fell += t / fell_at.size()
-	lines.append("balance: cleared %d of %d (hp left on average %.1f); fell in %d%s" % [cleared, seeds,
-		float(hp_left) / maxi(1, cleared), fell_at.size(), (", on average at %.1fs" % mean_fell) if not fell_at.is_empty() else ""])
+	var lines := ["balance: the bot as %s on whole expeditions (%d segments), seeds 1-%d" % [Build.say(b), Config.SEGMENTS.size(), seeds]]
+	for cards_on in [true, false]:
+		var won := 0
+		var fell := {} # segment -> how many fell there
+		var row := []
+		for s in range(1, seeds + 1):
+			var r := play(s, b, cards_on)
+			if r.phase == "won":
+				won += 1
+				row.append("W")
+			else:
+				fell[r.segment] = fell.get(r.segment, 0) + 1
+				row.append(str(r.segment))
+		var where := []
+		for seg in range(1, Config.SEGMENTS.size() + 1):
+			if fell.has(seg):
+				where.append("%d구간 %d" % [seg, fell[seg]])
+		lines.append("  %s: won %d of %d (%d%%); fell in %s  [%s]" % ["with cards" if cards_on else "no cards  ", won, seeds,
+			roundi(100.0 * won / seeds), ", ".join(where) if not where.is_empty() else "none", " ".join(row)])
 	return "\n".join(lines)

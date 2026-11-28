@@ -342,11 +342,17 @@ static func _options() -> Array:
 	w.step(_frame(["right"]))
 	if not is_equal_approx(w.player.pos.x - from.x, Config.PLAYER.speed * 1.1 * Config.STEP):
 		out.append("options: 발걸음 상 did not make him 10% quicker")
-	w = _scene(_b("swordsman", _slot("", "", 1, "", "vigor", 1.0)), [Vector2(30, 0)], false)
-	w.player.hp = 2
-	w.strike(w.enemies[0], 10.0, w.player.skills[0], w.player.pos, 0.0, "test", false)
-	if w.player.hp != 4:
-		out.append("options: 생기 상: a kill left him at %d hp, not 4" % w.player.hp)
+	for g in [[0.0, 8], [0.5, 6], [1.0, 4]]: # 하 8, 중 6, 상 4 kills a heal (자는 동안 정한 것)
+		w = _scene(_b("swordsman", _slot("", "", 1, "", "vigor", g[0])), [], false)
+		w.player.hp = 2
+		var at: Array = []
+		for k in g[1]:
+			var foe := Enemy.new(w.player.pos + Vector2(30, 0), k + 1)
+			w.enemies.append(foe)
+			w.strike(foe, 10.0, w.player.skills[0], w.player.pos, 0.0, "test", false)
+			at.append(w.player.hp)
+		if at[g[1] - 2] != 2 or at[g[1] - 1] != 3:
+			out.append("options: 생기 (grade %.1f) healed after %s kills, not after every %d" % [g[0], at, g[1]])
 	return out
 
 

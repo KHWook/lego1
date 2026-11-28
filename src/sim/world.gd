@@ -1,21 +1,27 @@
-## The simulation: one segment of an expedition. Pure data (S1): no nodes, no engine input, no clock.
+## The simulation: one expedition (docs/CONCEPT.md, 원정의 구조). Pure data (S1): no nodes, no engine input, no clock.
 ## Same seed + same inputs = same game, step for step (tools/replay_test.gd holds us to it).
 ##
-## phase: "fight", then "clear" (the wave is over and every enemy that came is down) or "dead" (he fell).
-## Time goes on in both endings, so the motions finish; nothing else happens. Cards come in stage 3.
-## The wave (Config.WAVE) is drawn from the seed when the world is made: plan holds { at, pos, kind } for each enemy.
+## phase: "fight", "pick" (time stands still while a card is chosen: on killing the segment's elite and at its end),
+## then "won" (the boss is down) or "dead" (he fell). Time goes on in both endings, so the motions finish.
+## segment counts from 0 to Config.SEGMENTS.size() - 1; each draws its wave from the seed when it begins: plan holds
+## { at, pos, kind } for each enemy to come, the elite among them; the last segment's boss comes when its wave has.
 ## freeze is hit-stop (Config.FREEZE): while it counts down, a step only keeps the presses for the step after.
-## What his skills leave in the field: shots in flight, rains about to land, seals and thorn patches on the ground.
-## Every blow goes through strike(): the gear option, the spirit's damage and effect, hardness.
+## What his skills leave in the field: shots, rains, seals and thorn patches (zones). What the enemies leave: coals in
+## flight (coals) and burning patches (hazards) that hurt him while he stands in them. Every blow of his goes through
+## strike(): the cards, the gear option, the spirit's damage and effect, the place's affinity, 상극, hardness.
+## cards: the cards he holds, id -> level (Config.CARDS); offer: the cards on the table while picking.
 ##
 ## events is how the world tells whoever shows it what happened in the last step. The rules only add to it and
 ## never read it (E1). Kinds: "swing" and "roll" { pos, dir } when he starts one, "dash" { pos, dir } when a rush sets
 ## off, "shot" { pos, dir } when a shot flies; "hit" { pos, dir, what, element } for a blow that lands on an enemy and
 ## "kill" { pos, dir, element } for one that kills; "burst" { pos, radius, element } where something bursts,
 ## "rain" { pos, radius } where a rain lands, "seal" { pos } where a seal is laid, "chain" { from, to } for a metal
-## chain, "freeze" { pos } and "thaw" { pos }; "telegraph" { pos, radius, steps } when an enemy raises its weapon (it
-## lands there after steps), "smash" { pos, radius } when it lands; "hurt" { pos, dir } when he is hit, "healed"
-## { pos, amount }; "spawn" { pos } when an enemy comes; "fell" { pos } when he falls and "clear" {} at the end.
+## chain, "freeze" { pos } and "thaw" { pos }; "telegraph" { pos, steps, enemy } when an enemy begins an attack (its
+## blow lands after steps), "smash" { pos, radius } where an enemy's blow lands, "throw" { from, to } when a coal
+## leaves a hand, "fire" { pos } where a patch starts burning; "hurt" { pos, dir } when he is hit, "healed"
+## { pos, amount }; "spawn" { pos, kind }, "elite" { pos } and "boss" { pos } when such an enemy comes; "offer"
+## { why } when cards are put on the table, "took" { id } when one is taken; "segment" { index } when one begins;
+## "fell" { pos } when he falls and "won" {} when the boss is down.
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
@@ -25,33 +31,49 @@ const Enemy := preload("res://src/sim/enemy.gd")
 const Build := preload("res://src/sim/build.gd")
 const InputFrame := preload("res://src/sim/input_frame.gd")
 const W := Config.WAVE
+const P := Config.PICKS
 
 var seed_value: int
 var build: Dictionary
+var cards_on := true # false: no cards are offered (the balance tool's run without cards)
 var rng
 var phase := "fight"
-var time := 0.0 # seconds into the segment; stands still during hit-stop
+var segment := 0
+var seg_time := 0.0 # seconds into this segment's wave; stands still during hit-stop and picking
+var time := 0.0 # seconds into the expedition, the same way
 var steps := 0 # every step, frozen ones too
-var ticks := 0 # steps that ran (not frozen): what rains and seals count by
+var ticks := 0 # steps that ran (not frozen, not picking): what rains, seals and coals count by
 var schedule: Array = [] # [{ "at": time, "fn": Callable }]: things that happen later (D3)
 var player
 var enemies: Array = []
-var plan: Array = [] # enemies still to come: { at, pos, kind }, soonest first
-var came := 0 # how many have come
+var plan: Array = [] # enemies still to come this segment: { at, pos, kind, elite }, soonest first
+var boss_due := false # the last segment's boss is yet to come
+var came := 0 # how many have come, the whole expedition
 var kills := 0
 var dealt := 0.0 # all the damage his skills have done (the variety tool reads it)
+var held := 0.0 # enemy-seconds his effects have held enemies (frozen, rooted, reeling, slowed by its share)
+var vigor_kills := [0, 0] # kills toward each slot's next 생기 heal
 var forest_kills := 0 # kills toward the next heal of the trait 숲기운
 var freeze := 0
 var kept := {} # presses made during hit-stop, for the next step that runs
-var shots: Array = [] # { pos, dir, speed, left, radius, spec, hit (enemies it went through) }
+var shots: Array = [] # { pos, dir, speed, left, radius, spec, hit, done, mult }
 var rains: Array = [] # { pos, radius, at (ticks), spec }
-var zones: Array = [] # seals and thorn patches: { pos, shape, radius, length, width, dir, left, tick, next, damage, spec, what }
+var zones: Array = [] # seals, thorn patches, rolled ground: { pos, shape, radius, length, width, dir, left, tick, next, damage, spec, what }
+var coals: Array = [] # thrown coals: { from, to, at (ticks it lands), flight, radius, damage, burn }
+var hazards: Array = [] # burning patches: { shape, pos, dir, radius, inner, length, width, left, what }
+var cards := {} # id -> level
+var filled := {} # filler id -> how many taken (Config.FILLERS)
+var offer: Array = []
+var offer_why := "" # "elite" or "segment"
+var rerolls: int = P.rerolls
+var taken: Array = [] # card ids taken, in order (fillers too), for the result screen
 var events: Array = [] # what happened in the last step; see the top of this file
 
 
-func _init(seed_value_: int = 1, build_: Dictionary = {}) -> void:
+func _init(seed_value_: int = 1, build_: Dictionary = {}, cards_on_ := true) -> void:
 	seed_value = seed_value_
 	build = build_ if not build_.is_empty() else Build.basic()
+	cards_on = cards_on_
 	reset()
 
 
@@ -63,29 +85,69 @@ func reset() -> void:
 	ticks = 0
 	schedule = []
 	events = []
+	came = 0
+	kills = 0
+	dealt = 0.0
+	held = 0.0
+	vigor_kills = [0, 0]
+	forest_kills = 0
+	freeze = 0
+	kept = {}
+	cards = {}
+	filled = {}
+	offer = []
+	rerolls = P.rerolls
+	taken = []
+	player = Player.new(build, Config.PLAYER)
+	begin_segment(0)
+
+
+## Starts segment i: the field cleared of what was left, its wave drawn from the seed.
+func begin_segment(i: int) -> void:
+	segment = i
+	seg_time = 0.0
 	enemies = []
 	shots = []
 	rains = []
 	zones = []
-	came = 0
-	kills = 0
-	dealt = 0.0
-	forest_kills = 0
-	freeze = 0
-	kept = {}
-	player = Player.new(build, Config.PLAYER)
-	plan = wave_plan()
+	coals = []
+	hazards = []
+	var seg: Dictionary = Config.SEGMENTS[i]
+	plan = wave_plan(seg)
+	boss_due = seg.boss != ""
+	phase = "fight"
+	tell("segment", { "index": i })
 
 
-## The wave this seed brings: when and where each dokkaebi comes (Config.WAVE).
-func wave_plan() -> Array:
+## The wave a segment brings: when, where and what each enemy is (Config.SEGMENTS, WAVE), its elite among them.
+func wave_plan(seg: Dictionary) -> Array:
 	var out := []
 	var at: float = W.first
-	while at < W.length:
-		out.append({ "at": at, "pos": _edge_point(), "kind": "dokkaebi" })
-		var gap: float = lerpf(W.gap_start, W.gap_end, at / W.length)
+	while at < seg.length:
+		var kind := _kind(seg.mix)
+		var pos := _edge_point()
+		var count: int = W.pack if kind == "bul" else 1
+		for k in count:
+			out.append({ "at": at, "pos": (pos + Vector2.from_angle(TAU * k / count) * W.pack_spread * (1 if count > 1 else 0)).clamp(Config.FIELD.position, Config.FIELD.end), "kind": kind, "elite": false })
+		var gap: float = lerpf(seg.gap[0], seg.gap[1], at / seg.length)
 		at += gap * rng.range_f(1.0 - W.jitter, 1.0 + W.jitter)
+	if seg.elite != "":
+		out.append({ "at": seg.length * W.elite_at, "pos": _edge_point(), "kind": seg.elite, "elite": true })
+		out.sort_custom(func(a, b): return a.at < b.at)
 	return out
+
+
+## A kind drawn from a mix, by its weights.
+func _kind(mix: Dictionary) -> String:
+	var total := 0.0
+	for k in mix:
+		total += mix[k]
+	var roll: float = rng.next() * total
+	for k in mix:
+		roll -= mix[k]
+		if roll < 0.0:
+			return k
+	return mix.keys().back()
 
 
 ## A point just inside one of the field's four edges, drawn from the rng.
@@ -127,6 +189,9 @@ func step(inp) -> void:
 		f.pressed.merge(inp.pressed)
 		kept = {}
 		inp = f
+	if phase == "pick":
+		_answer(inp)
+		return
 	ticks += 1
 	time += Config.STEP
 	if not schedule.is_empty():
@@ -138,30 +203,73 @@ func step(inp) -> void:
 		if player.dead():
 			player.act_t += 1
 		return
+	seg_time += Config.STEP
 	_spawn()
 	player.step(self, inp)
 	_shots()
 	_rains()
 	_zones()
+	_coals()
 	for e in enemies:
 		if not e.dead:
 			e.step(self)
+			_bump(e)
+			held += _held(e) * Config.STEP
+	_hazards()
 	enemies = enemies.filter(func(e): return not e.dead)
 	if player.dead():
 		phase = "dead"
 		tell("fell", { "pos": player.pos })
-	elif plan.is_empty() and enemies.is_empty():
-		phase = "clear"
-		tell("clear", {})
+	elif phase == "fight" and plan.is_empty() and not boss_due and enemies.is_empty():
+		_segment_over()
+
+
+## How held an enemy is this step, from 0 to about 1 (the variety tool sums it): frozen or rooted 1; reeling, by how
+## hard it was pushed against a plain slash's push (wood pushes harder); slowed, by the share it is slowed.
+func _held(e) -> float:
+	if e.frozen > 0 or e.root > 0:
+		return 1.0
+	var reel: float = e.knock.length() / Config.CHARACTERS.swordsman.main.push if e.stagger > 0 else 0.0
+	return maxf(reel, e.slow)
 
 
 func _spawn() -> void:
-	while not plan.is_empty() and plan[0].at <= time and enemies.size() < W.alive_most:
+	var seg: Dictionary = Config.SEGMENTS[segment]
+	while not plan.is_empty() and plan[0].at <= seg_time and (enemies.size() < seg.alive or plan[0].elite):
 		var p: Dictionary = plan.pop_front()
-		came += 1
-		enemies.append(Enemy.new(p.pos, came, p.get("kind", "dokkaebi")))
-		tell("spawn", { "pos": p.pos })
+		_come(p.kind, p.pos, seg.hp, p.elite)
+	if plan.is_empty() and boss_due:
+		boss_due = false
+		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0), 1.0, false)
+		b.boss = true
+		tell("boss", { "pos": b.pos })
 
+
+func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
+	came += 1
+	var e := Enemy.new(at, came, kind, hp_mult)
+	e.elite = elite
+	enemies.append(e)
+	tell("elite" if elite else "spawn", { "pos": at, "kind": kind })
+	return e
+
+
+## The segment is over: the last one ends the expedition (its boss is down); another brings the herb pouch's heal
+## and the card offer, and the next segment once a card is taken.
+func _segment_over() -> void:
+	if segment >= Config.SEGMENTS.size() - 1:
+		phase = "won"
+		tell("won", {})
+		return
+	if card("herb_pouch") > 0:
+		var amount: int = maxi(1, roundi(player.max_hp * value("herb_pouch")))
+		player.heal(amount)
+		tell("healed", { "pos": player.pos, "amount": amount })
+	if not _offer("segment"):
+		begin_segment(segment + 1)
+
+
+# --- His skills -----------------------------------------------------------------------------------------------
 
 ## Where a skill from from facing face goes (docs/CONCEPT.md, 조작): toward the nearest enemy within range_px and
 ## Config.AIM.cone of the facing, turned at most Config.AIM.bend from it; the facing itself when there is none.
@@ -191,16 +299,18 @@ static func in_arc(from: Vector2, dir: Vector2, reach: float, half_arc: float, a
 	return absf(dir.angle_to(to)) <= half_arc + asin(minf(1.0, r / d))
 
 
-## Sweep i of a melee skill cuts, this step: every enemy in it that it has not hit yet.
-func sweep(p, s: Dictionary, i: int) -> void:
+## Sweep i of a melee skill cuts, this step: every enemy in it that it has not hit yet (key: which pass of it).
+func sweep(p, s: Dictionary, i: int, key = null) -> void:
 	var sw: Dictionary = s.sweeps[i]
 	var dir: Vector2 = p.aim.rotated(sw.angle)
-	if not p.struck.has(i):
-		p.struck[i] = []
+	var k = key if key != null else i
+	if not p.struck.has(k):
+		p.struck[k] = []
 	for e in enemies:
-		if not e.dead and not p.struck[i].has(e) and in_arc(p.pos, dir, sw.reach, sw.half_arc, e.pos, e.T.radius):
-			p.struck[i].append(e)
-			strike(e, s.damage * sw.share, s, p.pos, s.push, "slash")
+		if not e.dead and not p.struck[k].has(e) and in_arc(p.pos, dir, sw.reach, sw.half_arc, e.pos, e.T.radius):
+			p.struck[k].append(e)
+			p.last_struck = e
+			strike(e, s.damage * sw.share * p.blow_mult(s), s, p.pos, s.push, "slash")
 
 
 ## Dash i of a rush cuts, this step: every enemy within its radius that it has not hit yet.
@@ -210,6 +320,7 @@ func rush(p, s: Dictionary, i: int) -> void:
 	for e in enemies:
 		if not e.dead and not p.struck[i].has(e) and e.pos.distance_to(p.pos) <= s.radius + e.T.radius:
 			p.struck[i].append(e)
+			p.last_struck = e
 			strike(e, s.damage, s, p.pos - p.aim * s.radius, s.push, "dash")
 
 
@@ -218,15 +329,31 @@ func burst(at: Vector2, radius: float, damage: float, s: Dictionary, what: Strin
 	tell("burst", { "pos": at, "radius": radius, "element": s.get("spirit", "") })
 	for e in enemies.duplicate():
 		if not e.dead and not spared.has(e) and e.pos.distance_to(at) <= radius + e.T.radius:
-			strike(e, damage, s, at, s.push, what)
+			strike(e, damage, s, at, s.get("push", 0.0), what)
+
+
+## The card 끝에서 터짐: a burst at the last enemy a piercing skill went through.
+func pierce_end(p, s: Dictionary, last) -> void:
+	if card("pierce_burst") > 0 and s.pierce and last != null and not last.dead:
+		burst(last.pos, Config.CARDS.pierce_burst.radius, s.damage * value("pierce_burst"), s, "burst", [])
+
+
+## The card 발도 연계: a free wide cut where a rush ends.
+func free_cut(p) -> void:
+	var s: Dictionary = p.skills[0]
+	tell("burst", { "pos": p.pos, "radius": Config.CARDS.iai_chain.reach, "element": s.get("spirit", "") })
+	for e in enemies.duplicate():
+		if not e.dead and e.pos.distance_to(p.pos) <= Config.CARDS.iai_chain.reach + e.T.radius:
+			strike(e, s.damage * value("iai_chain"), s, p.pos, s.push, "slash")
 
 
 ## A shot skill fires: count shots, spread apart, along his aim.
 func fire(p, s: Dictionary) -> void:
+	var mult: float = p.blow_mult(s)
 	for i in s.count:
 		var dir: Vector2 = p.aim.rotated((i - (s.count - 1) / 2.0) * s.spread)
 		shots.append({ "pos": p.pos + Vector2(0.0, -12.0), "dir": dir, "speed": s.speed, "left": s.range,
-			"radius": s.radius, "spec": s, "hit": [], "done": false })
+			"radius": s.radius, "spec": s, "hit": [], "done": false, "mult": mult, "from": p.pos })
 		tell("shot", { "pos": p.pos, "dir": dir })
 
 
@@ -237,23 +364,42 @@ func _shots() -> void:
 		sh.pos += sh.dir * go
 		sh.left -= go
 		var ground: Vector2 = sh.pos + Vector2(0.0, 12.0) # where on the ground it flies over
+		var boost: float = 1.5 if card("charm_stack") > 0 and zones.any(func(z): return z.what == "seal" and in_zone(z, ground, 0.0)) else 1.0
 		for e in enemies.duplicate():
 			if e.dead or sh.hit.has(e) or e.pos.distance_to(ground) > sh.radius + e.T.radius:
 				continue
 			sh.hit.append(e)
-			strike(e, s.damage, s, ground - sh.dir * 8.0, s.push, "shot")
+			var amount: float = s.damage * sh.mult * _range_bonus(s, sh.from, e.pos)
+			strike(e, amount, s, ground - sh.dir * 8.0, s.push, "shot")
+			if card("one_more") > 0 and s.character == "archer" and not sh.get("extra", false):
+				var next = _nearest(e.pos, Config.CARDS.one_more.range, [e])
+				if next != null:
+					tell("chain", { "from": e.pos, "to": next.pos })
+					strike(next, amount * value("one_more"), s, e.pos, s.push, "shot")
+			if s.pierce and s.get("touch_burst", 0.0) > 0.0:
+				burst(ground, s.touch_burst, s.damage * boost, s, "burst", [e])
 			if not s.pierce:
 				if s.burst > 0.0:
-					burst(ground, s.burst, s.burst_damage, s, "burst", [e])
+					burst(ground, s.burst, s.burst_damage * boost, s, "burst", [e])
 				sh.done = true
 				break
 		if not sh.done and (sh.left <= 0.0 or not Config.FIELD.grow(16.0).has_point(ground)):
 			sh.done = true
 			if s.pierce and s.end_burst > 0.0:
-				burst(ground, s.end_burst, s.end_damage, s, "burst")
+				burst(ground, s.end_burst, s.end_damage * boost, s, "burst")
 			elif not s.pierce and s.burst > 0.0:
-				burst(ground, s.burst, s.burst_damage, s, "burst")
+				burst(ground, s.burst, s.burst_damage * boost, s, "burst")
+			if s.pierce and not sh.hit.is_empty():
+				pierce_end(player, s, sh.hit.back())
 	shots = shots.filter(func(sh): return not sh.done)
+
+
+## The card 거리 재기: more damage the farther the target was from where the arrow left.
+func _range_bonus(s: Dictionary, from: Vector2, at: Vector2) -> float:
+	if card("range") == 0 or s.character != "archer":
+		return 1.0
+	var c: Dictionary = Config.CARDS.range
+	return 1.0 + value("range") * clampf((from.distance_to(at) - c.near) / (c.far - c.near), 0.0, 1.0)
 
 
 ## The points a rain or a seal falls on: the nearest enemies within reach, as many as count (a seal's three are a
@@ -305,12 +451,33 @@ func seal(p, s: Dictionary) -> void:
 		tell("seal", { "pos": at })
 
 
-## Whether an enemy's feet (radius r at at) are in a zone.
-static func in_zone(z: Dictionary, at: Vector2, r: float) -> bool:
-	if z.shape == "band":
-		var local: Vector2 = (at - z.pos).rotated(-z.dir.angle())
-		return local.x >= -r and local.x <= z.length + r and absf(local.y) <= z.width / 2.0 + r
+## The card 구른 자리: a patch where he rolled, of his main attack's spirit.
+func rolled(p) -> void:
+	var c: Dictionary = Config.CARDS.rolled_ground
+	var s: Dictionary = p.skills[0].duplicate()
+	s.push = 0.0
+	zones.append({ "pos": p.pos, "shape": "circle", "radius": c.radius, "length": 0.0, "width": 0.0, "dir": Vector2.RIGHT,
+		"left": c.duration, "tick": c.tick, "next": 1, "damage": value("rolled_ground"), "spec": s, "what": "rolled" })
+
+
+## Whether a point (with r of slack) is in a zone, a warning or a hazard shape: "circle" (radius), "ring" (between
+## inner x radius and radius), "line" (length by width from pos along dir), "cone" (radius, 90 degrees along dir).
+static func in_shape(z: Dictionary, at: Vector2, r: float) -> bool:
+	match z.shape:
+		"band", "line":
+			var local: Vector2 = (at - z.pos).rotated(-z.dir.angle())
+			return local.x >= -r and local.x <= z.length + r and absf(local.y) <= z.width / 2.0 + r
+		"ring":
+			var d: float = at.distance_to(z.pos)
+			return d <= z.radius + r and d >= z.radius * z.inner - r
+		"cone":
+			var to: Vector2 = at - z.pos
+			return to.length() <= z.radius + r and absf(z.dir.angle_to(to)) <= PI / 4.0
 	return at.distance_to(z.pos) <= z.radius + r
+
+
+static func in_zone(z: Dictionary, at: Vector2, r: float) -> bool:
+	return in_shape(z, at, r)
 
 
 func _zones() -> void:
@@ -326,8 +493,9 @@ func _zones() -> void:
 
 
 ## A blow lands on e: amount, from a skill s, from from_pos, pushing push px/s. The gear option and the spirit's
-## damage, 상극, hardness (pierce ignores it), then the spirit's effect and what a kill brings. stops: whether it makes
-## hit-stop and staggers (damage over time does neither). chained: a metal chain's blow, which chains no further.
+## damage, the place's affinity, 상극, hardness (pierce ignores it), the card 수 (a frozen one shatters), then the
+## spirit's effect and what a kill brings. stops: whether it makes hit-stop and staggers (damage over time does
+## neither). chained: a metal chain's blow, which chains no further.
 func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, what: String, stops := true, chained := false) -> void:
 	if e.dead:
 		return
@@ -337,12 +505,25 @@ func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, wha
 	if s.get("crit", 0.0) > 0.0 and rng.chance(s.crit):
 		d *= Config.OPTIONS.vital.crit
 	var spirit: String = s.get("spirit", "")
-	if spirit != "" and s.trait == "hunter" and Config.BEATS.get(Config.SPIRITS[spirit].element, "") == e.T.element:
-		d *= Config.TRAITS.hunter.damage
+	if spirit != "":
+		var element: String = Config.SPIRITS[spirit].element
+		var place: Dictionary = Config.PLACES[Config.PLACE]
+		if element == place.strong and e.T.element != "":
+			d *= place.resist
+		elif element == place.weak and e.T.element != "":
+			d *= place.suffer
+		if s.trait == "hunter" and Config.BEATS.get(element, "") == e.T.element:
+			d *= Config.TRAITS.hunter.damage
 	if not s.get("pierce", false):
 		d *= e.T.hard
+	if card("water") > 0 and e.frozen > 0 and spirit == "water":
+		d *= value("water")
+		e.frozen = 0
+		tell("thaw", { "pos": e.pos })
 	if spirit == "wood" and s.trait != "root":
 		push += Config.SPIRITS.wood.push * s.strength
+		if card("wood") > 0:
+			e.set_meta("bump", s)
 	var dir: Vector2 = (e.pos - from_pos).normalized()
 	dealt += minf(d, maxf(e.hp, 0.0)) if not e.dummy else d
 	var killed: bool = e.hurt(d, from_pos, push, stops)
@@ -376,6 +557,9 @@ func _affect(e, s: Dictionary) -> void:
 			e.burn_dps = maxf(e.burn_dps, sp.dps * s.strength)
 			e.burn_left = roundi(sp.time * lasting)
 			e.embers = e.embers or s.trait == "ember"
+			if card("fire") > 0 and e.burn_stacks >= Config.CARDS.fire.stacks:
+				e.burn_stacks = 0
+				burst(e.pos, Config.CARDS.fire.radius, value("fire"), { "push": 0.0 }, "burst")
 		"water":
 			var was_slow: bool = e.slow_left > 0
 			var deep: float = Config.TRAITS.deep.slow if s.trait == "deep" else 1.0
@@ -385,10 +569,16 @@ func _affect(e, s: Dictionary) -> void:
 			if was_slow and e.frozen == 0:
 				e.wet += 1
 				if e.wet >= sp.freeze_hits - 1: # the blow that slowed it was the first
-					e.frozen = roundi(sp.freeze * lasting)
 					e.wet = 0
-					e.state = "walk" if e.state == "attack" else e.state
-					tell("freeze", { "pos": e.pos })
+					if e.armored(): # an elite or a boss only slows, hard (자는 동안 정한 것)
+						e.slow = maxf(e.slow, Config.ARMOR_ICE_SLOW)
+						e.slow_left = maxi(e.slow_left, roundi(sp.freeze * lasting))
+					else:
+						e.frozen = roundi(sp.freeze * lasting)
+						if e.state == "attack":
+							e.state = "walk"
+							e.warns = []
+						tell("freeze", { "pos": e.pos })
 		"wood":
 			if s.trait == "root":
 				e.root = roundi(Config.TRAITS.root.root * lasting)
@@ -398,6 +588,7 @@ func _affect(e, s: Dictionary) -> void:
 func _chain(from_e, amount: float, s: Dictionary) -> void:
 	var sp: Dictionary = Config.SPIRITS.metal
 	var jumps: int = sp.jumps + (Config.TRAITS.clang.jumps if s.trait == "clang" else 0)
+	var share: float = value("metal") if card("metal") > 0 else sp.share * s.strength
 	var at = from_e
 	var done := [from_e]
 	for j in jumps:
@@ -408,7 +599,7 @@ func _chain(from_e, amount: float, s: Dictionary) -> void:
 		if s.trait == "magnet":
 			next.pos += (at.pos - next.pos).normalized() * minf(Config.TRAITS.magnet.pull, next.pos.distance_to(at.pos))
 		done.append(next)
-		strike(next, amount * sp.share * s.strength, s, at.pos, 0.0, "chain", false, true)
+		strike(next, amount * share, s, at.pos, 0.0, "chain", false, true)
 		at = next
 
 
@@ -425,17 +616,40 @@ func _nearest(from: Vector2, within: float, skip: Array):
 	return best
 
 
-## An enemy fell to a blow or to its burn: told, counted, and what the kill brings (vigor, 숲기운, 불씨터짐, 번짐).
+## The card 목: a reeling enemy his wood spirit knocked that runs into the field's edge or another enemy is hurt.
+func _bump(e) -> void:
+	if not e.has_meta("bump") or e.dead:
+		return
+	if e.stagger == 0 or e.knock.length() < Config.CARDS.wood.speed:
+		e.remove_meta("bump")
+		return
+	var walled: bool = not Config.FIELD.grow(-1.0).has_point(e.pos)
+	var other = _nearest(e.pos, e.T.radius * 2.0, [e])
+	if walled or other != null:
+		var s: Dictionary = e.get_meta("bump")
+		e.remove_meta("bump")
+		strike(e, value("wood"), s, e.pos - e.knock.normalized(), 0.0, "bump", false)
+
+
+## An enemy fell to a blow or to its burn: told, counted, and what the kill brings (생기, 숲기운, 불씨터짐, 번짐, the
+## card 터지는 원한); the elite brings a card offer, the boss the end.
 func _killed(e, dir: Vector2, s: Dictionary) -> void:
 	kills += 1
 	tell("kill", { "pos": e.pos, "dir": dir, "element": s.get("spirit", "") })
-	var heal: int = player.skills[0].vigor + player.skills[1].vigor
+	var heal := 0
+	for i in 2:
+		var every: int = player.skills[i].vigor
+		if every > 0:
+			vigor_kills[i] += 1
+			if vigor_kills[i] >= every:
+				vigor_kills[i] = 0
+				heal += 1
 	if s.get("spirit", "") == "wood" and s.trait == "forest":
 		forest_kills += 1
 		if forest_kills >= Config.TRAITS.forest.kills:
 			forest_kills = 0
 			heal += 1
-	if heal > 0 and player.hp < player.P.hp:
+	if heal > 0 and player.hp < player.max_hp:
 		player.heal(heal)
 		tell("healed", { "pos": player.pos, "amount": heal })
 	if e.embers and e.burning():
@@ -450,6 +664,15 @@ func _killed(e, dir: Vector2, s: Dictionary) -> void:
 			next.slow_left = maxi(next.slow_left, e.slow_left)
 			next.spreads = true
 			next.effect_spec = e.effect_spec
+	if card("grudge_burst") > 0:
+		burst(e.pos, Config.CARDS.grudge_burst.radius, value("grudge_burst"), { "push": 0.0 }, "grudge", [e])
+	if e.boss:
+		for o in enemies:
+			o.dead = true # the boss's fall clears the field
+		phase = "won"
+		tell("won", {})
+	elif e.elite:
+		_offer("elite")
 
 
 ## A burn's damage for this step (Enemy._effects): no hit-stop, no stagger.
@@ -472,12 +695,136 @@ func thaw(e) -> void:
 			o.slow_left = maxi(o.slow_left, Config.SPIRITS.water.time)
 
 
-## An enemy's blow lands on its mark.
-func smash(e) -> void:
-	tell("smash", { "pos": e.mark, "radius": e.T.smash_radius })
-	if player.pos.distance_to(e.mark) <= e.T.smash_radius + player.P.radius and player.hurt(e.pos):
-		tell("hurt", { "pos": player.pos, "dir": (player.pos - e.pos).normalized() })
+# --- The enemies' attacks -------------------------------------------------------------------------------------
+
+## Picks e's attack, if one fits now (within reach of him, off its cooldown, below its hp share): a random one among
+## those, from the rng. Starts it and tells its warning. False when none fits.
+func pick_attack(e) -> bool:
+	var to: Vector2 = player.pos - e.pos
+	var d := to.length()
+	var fit: Array = e.T.attacks.filter(func(a): return d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
+	if fit.is_empty():
+		return false
+	var row: Dictionary = fit[rng.index(fit.size())] if fit.size() > 1 else fit[0]
+	var dir: Vector2 = to.normalized() if to != Vector2.ZERO else e.face
+	e.begin(row, dir, warns_for(e, row, dir))
+	tell("telegraph", { "pos": e.pos, "steps": row.telegraph, "enemy": e.kind })
+	return true
+
+
+## The ground warning of an attack: its shapes (World.in_shape), sized and turned by the attack's numbers.
+func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
+	match row.do:
+		"smash":
+			return [{ "shape": "circle", "pos": e.pos + dir * row.ahead, "radius": row.radius }]
+		"burst":
+			return [{ "shape": "circle", "pos": e.pos, "radius": row.radius }]
+		"throw":
+			return [{ "shape": "circle", "pos": player.pos, "radius": row.radius }]
+		"ring":
+			return [{ "shape": "ring", "pos": e.pos, "radius": row.radius, "inner": row.inner }]
+		"charge":
+			return [{ "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }]
+		"pillars":
+			var out := []
+			for i in row.count:
+				out.append({ "shape": "circle", "pos": (e.pos + Vector2.from_angle(dir.angle() + TAU * i / row.count) * row.ahead).clamp(Config.FIELD.position, Config.FIELD.end), "radius": row.radius })
+			return out
+	return []
+
+
+## One step of e's attack: the blow lands when its warning is over (the charge rushes along its line from then).
+func attack_step(e) -> void:
+	var a: Dictionary = e.attack
+	match a.do:
+		"smash", "ring":
+			if e.t == a.telegraph:
+				_lands(e, e.warns, a)
+		"burst":
+			if e.t == a.telegraph:
+				_lands(e, e.warns, a)
+				_burning(e.warns[0], a.burn)
+				e.dead = true # it is spent: no kill of his
+		"pillars":
+			if e.t == a.telegraph:
+				_lands(e, e.warns, a)
+				for w in e.warns:
+					_burning(w, a.burn)
+		"throw":
+			if e.t == a.throw_at and not e.thrown:
+				e.thrown = true
+				coals.append({ "from": e.pos, "to": e.warns[0].pos, "at": ticks + a.flight, "flight": a.flight,
+					"warn": e.warns[0], "damage": a.damage, "burn": a.burn })
+				tell("throw", { "from": e.pos, "to": e.warns[0].pos })
+		"charge":
+			if e.t > a.telegraph and e.t <= a.telegraph + a.move:
+				var line: Dictionary = e.warns[0]
+				var from: Vector2 = e.pos
+				e.pos = (e.pos + line.dir * line.length / a.move).clamp(Config.FIELD.position, Config.FIELD.end)
+				if not e.get_meta("charged", false) and _segment_hits(from, e.pos, line.width / 2.0 + player.P.radius):
+					e.set_meta("charged", true)
+					_hurt_him(e.pos)
+				if e.t == a.telegraph + a.move:
+					e.remove_meta("charged")
+					hazards.append({ "shape": "line", "pos": line.pos, "dir": line.dir, "length": line.pos.distance_to(e.pos),
+						"width": line.width * 0.4, "left": a.trail, "what": "trail" })
+					tell("fire", { "pos": e.pos })
+		"summon":
+			if e.t == a.telegraph:
+				for k in a.count:
+					var at: Vector2 = (e.pos + Vector2.from_angle(TAU * k / a.count) * 60.0).clamp(Config.FIELD.position, Config.FIELD.end)
+					for j in W.pack:
+						_come("bul", (at + Vector2.from_angle(TAU * j / W.pack) * W.pack_spread).clamp(Config.FIELD.position, Config.FIELD.end), 1.0)
+
+
+## Whether he stands within r of the segment a -> b (a charge's path this step).
+func _segment_hits(a: Vector2, b: Vector2, r: float) -> bool:
+	return Geometry2D.get_closest_point_to_segment(player.pos, a, b).distance_to(player.pos) <= r
+
+
+## An attack's blow lands on its warning's shapes: he is hit if he stands in one.
+func _lands(e, shapes: Array, a: Dictionary) -> void:
+	for w in shapes:
+		tell("smash", { "pos": w.pos, "radius": w.get("radius", 0.0) })
+	if shapes.any(func(w): return in_shape(w, player.pos, player.P.radius)):
+		_hurt_him(e.pos)
+
+
+func _hurt_him(from: Vector2) -> void:
+	if player.hurt(from):
+		tell("hurt", { "pos": player.pos, "dir": (player.pos - from).normalized() })
 		freeze = maxi(freeze, Config.FREEZE.hurt)
+
+
+## A patch that burns for steps where a blow of fire landed.
+func _burning(w: Dictionary, steps_left: int) -> void:
+	if steps_left <= 0:
+		return
+	var h: Dictionary = w.duplicate()
+	h["left"] = steps_left
+	h["what"] = "burn"
+	h["radius"] = w.radius * 0.7
+	hazards.append(h)
+	tell("fire", { "pos": w.pos })
+
+
+func _coals() -> void:
+	for c in coals:
+		if ticks >= c.at:
+			tell("smash", { "pos": c.to, "radius": c.warn.radius })
+			if in_shape(c.warn, player.pos, player.P.radius):
+				_hurt_him(c.to)
+			_burning(c.warn, c.burn)
+	coals = coals.filter(func(c): return ticks < c.at)
+
+
+## Burning patches hurt him while he stands in them, and burn out.
+func _hazards() -> void:
+	for h in hazards:
+		h.left -= 1
+		if in_shape(h, player.pos, player.P.radius * 0.5):
+			_hurt_him(h.pos)
+	hazards = hazards.filter(func(h): return h.left > 0)
 
 
 ## How fast e is pushed off the enemies standing too close to it, px/s.
@@ -487,7 +834,145 @@ func apart(e) -> Vector2:
 		if o == e or o.dead:
 			continue
 		var d: Vector2 = e.pos - o.pos
-		var gap: float = e.T.apart - d.length()
+		var gap: float = maxf(e.T.apart, o.T.apart) - d.length()
 		if gap > 0.0:
 			push += (d.normalized() if d != Vector2.ZERO else Vector2.RIGHT.rotated(e.id)) * gap * e.T.apart_push
 	return push
+
+
+# --- Cards ----------------------------------------------------------------------------------------------------
+
+## The level he holds a card at (0: not held).
+func card(id: String) -> int:
+	return cards.get(id, 0)
+
+
+## A held card's number at its level (Config.CARDS values).
+func value(id: String) -> float:
+	var lv := card(id)
+	return Config.CARDS[id].values[lv - 1] if lv > 0 else 0.0
+
+
+static func max_level(id: String) -> int:
+	return mini(P.max_level, Config.CARDS[id].text.size())
+
+
+## Whether holding this card uses one of its side's slots: a combined card takes none.
+static func takes_slot(id: String) -> bool:
+	return not Config.CARDS[id].has("needs")
+
+
+func slots_used(side: String) -> int:
+	var used := 0
+	for id in cards:
+		if Config.CARDS[id].side == side and takes_slot(id):
+			used += 1
+	return used
+
+
+## Whether a build card's condition holds: the build has that character, form (in either slot) or spirit.
+func fits_build(id: String) -> bool:
+	var only: Dictionary = Config.CARDS[id].get("only", {})
+	if only.has("character"):
+		return build.character == only.character
+	if only.has("form"):
+		return player.skills.any(func(s): return s.form == only.form)
+	if only.has("spirit"):
+		return build.slots.any(func(sl): return sl.spirit == only.spirit)
+	return true
+
+
+## Whether a card may come in an offer now: not ★ (locked until stage 4), not a support card (until stage 5), its
+## build condition holds, both cards it combines are held, it has a level left, and it is held already, takes no
+## slot, or its side has a slot free.
+func can_offer(id: String) -> bool:
+	var row: Dictionary = Config.CARDS[id]
+	if row.get("locked", false) or (row.side == "support" and not P.support_open) or not fits_build(id):
+		return false
+	if not row.get("needs", []).all(func(part): return card(part) > 0):
+		return false
+	if card(id) >= max_level(id):
+		return false
+	return card(id) > 0 or not takes_slot(id) or slots_used(row.side) < P.slots[row.side]
+
+
+## A filler may come when it gives something: rest only while he is hurt.
+func can_fill(id: String) -> bool:
+	return not Config.FILLERS[id].has("heal") or player.hp < player.max_hp
+
+
+## A card's chance of being drawn, against 1.
+static func weight(id: String) -> float:
+	var row: Dictionary = Config.CARDS.get(id, {})
+	if row.has("needs"):
+		return P.combo_weight
+	return P.rare_weight if row.get("rare", false) else 1.0
+
+
+## Takes one card out of pool and returns it: one roll over the cards' weights.
+func _draw(pool: Array) -> String:
+	var total := 0.0
+	for id in pool:
+		total += weight(id)
+	var roll: float = rng.next() * total
+	for i in pool.size():
+		roll -= weight(pool[i])
+		if roll < 0.0:
+			return pool.pop_at(i)
+	return pool.pop_back()
+
+
+## Puts Config.PICKS.offer cards on the table and stops the clock: cards that may come (can_offer), by weight, and
+## where those run short, fillers. shown: the cards of the offer this replaces (a reroll), which come back only where
+## there are not enough others. False (no offer) when cards are off.
+func _offer(why: String, shown: Array = []) -> bool:
+	if not cards_on:
+		return false
+	offer = []
+	for table in [Config.CARDS.keys().filter(can_offer), Config.FILLERS.keys().filter(can_fill)]:
+		for again in [false, true]:
+			var pool: Array = table.filter(func(id): return shown.has(id) == again)
+			while offer.size() < P.offer and not pool.is_empty():
+				offer.append(_draw(pool))
+	if offer.is_empty():
+		return false
+	offer_why = why
+	phase = "pick"
+	tell("offer", { "why": why })
+	return true
+
+
+## Whether a reroll would do anything now.
+func can_reroll() -> bool:
+	return phase == "pick" and rerolls > 0 and Config.CARDS.keys().filter(can_offer).any(func(id): return not offer.has(id))
+
+
+## While picking: a pick_N takes card N; reroll draws the offer again (when it can).
+func _answer(inp) -> void:
+	if inp.is_pressed("reroll") and can_reroll():
+		rerolls -= 1
+		_offer(offer_why, offer)
+		return
+	for i in offer.size():
+		if inp.is_pressed("pick_%d" % (i + 1)):
+			take(offer[i])
+			return
+
+
+## Takes an offered card (or filler): it joins his cards, his skills are put together again with it, and the fight
+## goes on (after a segment's last offer, into the next segment).
+func take(id: String) -> void:
+	offer = []
+	taken.append(id)
+	tell("took", { "id": id })
+	if Config.FILLERS.has(id):
+		var row: Dictionary = Config.FILLERS[id]
+		filled[id] = filled.get(id, 0) + 1
+		if row.has("heal"):
+			player.heal(row.heal)
+	else:
+		cards[id] = card(id) + 1
+	player.refit(cards, filled)
+	phase = "fight"
+	if offer_why == "segment":
+		begin_segment(segment + 1)

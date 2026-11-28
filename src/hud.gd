@@ -1,51 +1,250 @@
-## The fight's HUD (docs/CONCEPT.md, 화면 구성), only what stage 1 has: the swordsman's hp at the top left and the
-## segment's progress at the top middle (a bar for the wave's time, and five marks for the five segments, the first
-## lit). And how a segment ends: the screen warms when the wave is cleared and darkens red when he falls. No words
-## yet: the pixel font is chosen with the HUD's words (docs/DECISIONS.md, stage 1). Reads the world only (D4).
+## The expedition's HUD (docs/CONCEPT.md, 화면 구성) and its two screens. HUD: his hp at the top left, the segment's
+## progress at the top middle (a bar for the wave's time and five marks, the done ones gold and this one lit), the
+## boss's hp under it while the boss is up. The card screen while the world picks (World.offer): three cards with
+## their art-3 icons (card_<id>), names, levels and what they do, the one in focus framed; keys 1 2 3 or a click take
+## one, R draws again. The result screen once the expedition is over: won or fallen, how far, kills, time, the cards
+## taken; a press starts a new one (src/main.gd). Words are Labels (C1) in the pixel font; it reads the world only (D4).
 extends Node2D
 
 const Config := preload("res://src/sim/config.gd")
+const Sprites := preload("res://src/art/sprites.gd")
 
 const HP_AT := Vector2(20.0, 18.0) # the first hp mark's middle
 const HP_GAP := 18.0
 const HP_SIZE := 6.0 # half a mark's height
 const BAR := Rect2(380.0, 14.0, 200.0, 6.0) # the wave's time
-const MARKS := 5 # segments in an expedition (docs/CONCEPT.md, 원정의 구조)
 const MARK_GAP := 14.0
 const MARK_SIZE := 3.0
 const MARK_Y := 30.0
+const BOSS_BAR := Rect2(330.0, 44.0, 300.0, 7.0)
+const CARD_SIZE := Vector2(200.0, 150.0)
+const CARD_GAP := 24.0
+const CARD_Y := 170.0
+const ICON_SCALE := 4 # a card's 16x16 icon drawn this many times its size
+const RESULT_ICON := 2
 const INK := Color("#1b1726")
 const RED := Color("#e0483a")
 const EMPTY := Color("#3a3550")
 const GOLD := Color("#ffd96b")
 const PAPER := Color("#f3ecdc")
-const CLEAR := Color(1.0, 0.85, 0.45, 0.18)
-const FELL := Color(0.25, 0.02, 0.05, 0.45)
+const PANEL := Color("#2a2433")
+const DIM := Color(0.05, 0.04, 0.08, 0.6)
+const WON := Color(1.0, 0.85, 0.45, 0.22)
+const FELL := Color(0.25, 0.02, 0.05, 0.55)
+const SMALL := 10
+const BIG := 12
+const HUGE := 16
+const FONT_FILES := { SMALL: "res://assets/fonts/Galmuri9.woff", BIG: "res://assets/fonts/Galmuri11-Bold.woff", HUGE: "res://assets/fonts/Galmuri14.woff" }
+const WHY := { "elite": "정예를 쓰러뜨렸다", "segment": "구간을 지났다" }
+const KINDS := { "stat": "수치", "rule": "규칙", "build": "빌드", "support": "보조", "combo": "결합" }
+const OUTLINE := 2
+const SPRITES_FILE := "res://src/art/sprites.gd"
+const FONT_OK := "# fonts-ok"
+
+static var _fonts := {}
 
 var world
+var focus := 0 # the card in focus on the card screen
+var textures := {}
+var labels: Array = [] # Labels made as they are needed, reused each frame
+var used := 0
+
+
+static func font(size: int) -> Font:
+	if not _fonts.has(size):
+		var f := FontFile.new()
+		if f.load_dynamic_font(FONT_FILES[size]) != OK:
+			f = null
+		if f != null:
+			f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+			f.hinting = TextServer.HINTING_NONE
+			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			f.allow_system_fallback = true
+		_fonts[size] = f
+	return _fonts[size]
+
+
+## A4: every character in a string in src/ that is not plain ASCII is in each pixel font, so no word falls back to
+## another font. src/art/sprites.gd's strings are pixel grids, never shown, and a line marked FONT_OK is skipped
+## (the selftest's own missing character). Plus its own bad/good pair.
+static func font_problems() -> Array:
+	var out := []
+	if not missing("가·").is_empty() or missing("ก").is_empty(): # fonts-ok: the selftest's missing character
+		out.append("[A4] selftest: the font check does not tell a covered character from a missing one.")
+	var strings := RegEx.create_from_string("\"[^\"]*\"")
+	for path in _scripts("res://src"):
+		if path == SPRITES_FILE:
+			continue
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if line.contains(FONT_OK):
+				continue
+			for m in strings.search_all(line):
+				for c in missing(m.get_string()):
+					out.append("%s: [A4] '%s' (U+%04X) is not in the pixel font. Fix: use another character." % [path, c, c.unicode_at(0)])
+	return out
+
+
+static func missing(text: String) -> Array:
+	var out := []
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c <= 0x7e or out.has(char(c)):
+			continue
+		for size in FONT_FILES:
+			var f := font(size)
+			if f == null or not f.has_char(c):
+				out.append(char(c))
+				break
+	return out
+
+
+static func _scripts(dir: String) -> Array:
+	var out := []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for sub in d.get_directories():
+		out.append_array(_scripts(dir.path_join(sub)))
+	return out
 
 
 func show_world(w) -> void:
 	world = w
+	focus = clampi(focus, 0, maxi(0, w.offer.size() - 1))
 	queue_redraw()
 
 
+## Which card of the offer a click at pos is on (from 0), or -1.
+func card_at(pos: Vector2) -> int:
+	if world == null or world.phase != "pick":
+		return -1
+	for i in world.offer.size():
+		if card_rect(i, world.offer.size()).has_point(pos):
+			return i
+	return -1
+
+
+static func card_rect(i: int, count: int) -> Rect2:
+	var total := count * CARD_SIZE.x + (count - 1) * CARD_GAP
+	return Rect2(Vector2((Config.VIEW.x - total) / 2.0 + i * (CARD_SIZE.x + CARD_GAP), CARD_Y), CARD_SIZE)
+
+
+func _texture(name: String) -> ImageTexture:
+	if not textures.has(name):
+		textures[name] = ImageTexture.create_from_image(Sprites.image(name))
+	return textures[name]
+
+
+func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0, centre := false) -> void:
+	var l: Label
+	if used < labels.size():
+		l = labels[used]
+	else:
+		l = Label.new()
+		l.add_theme_color_override("font_outline_color", INK)
+		l.add_theme_constant_override("outline_size", OUTLINE)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(l)
+		labels.append(l)
+	used += 1
+	var f := font(size)
+	if f != null:
+		l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	l.text = text
+	l.position = at
+	l.size = Vector2(width, 0.0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
+	l.visible = true
+
+
 func _draw() -> void:
-	if world == null:
-		return
-	if world.phase == "clear":
-		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), CLEAR)
-	elif world.phase == "dead":
-		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), FELL)
-	for i in Config.PLAYER.hp:
-		_diamond(HP_AT + Vector2(HP_GAP * i, 0.0), HP_SIZE, RED if i < world.player.hp else EMPTY)
+	used = 0
+	if world != null:
+		_bars()
+		if world.phase == "pick":
+			_cards()
+		elif world.phase == "won" or world.phase == "dead":
+			_result()
+	for i in range(used, labels.size()):
+		labels[i].visible = false
+
+
+func _bars() -> void:
+	var p = world.player
+	for i in p.max_hp:
+		_diamond(HP_AT + Vector2(HP_GAP * i, 0.0), HP_SIZE, RED if i < p.hp else EMPTY)
+	var seg: Dictionary = Config.SEGMENTS[world.segment]
 	draw_rect(BAR.grow(1.0), INK)
 	draw_rect(BAR, EMPTY)
-	var done: float = 1.0 if world.phase == "clear" else clampf(world.time / Config.WAVE.length, 0.0, 1.0)
-	draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * done, BAR.size.y)), GOLD if world.phase == "clear" else PAPER)
-	var left := BAR.get_center().x - MARK_GAP * (MARKS - 1) / 2.0
-	for i in MARKS:
-		_diamond(Vector2(left + MARK_GAP * i, MARK_Y), MARK_SIZE, GOLD if i == 0 else EMPTY)
+	draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * clampf(world.seg_time / seg.length, 0.0, 1.0), BAR.size.y)), PAPER)
+	var count: int = Config.SEGMENTS.size()
+	var left := BAR.get_center().x - MARK_GAP * (count - 1) / 2.0
+	for i in count:
+		var c := GOLD if i < world.segment else (PAPER if i == world.segment else EMPTY)
+		_diamond(Vector2(left + MARK_GAP * i, MARK_Y), MARK_SIZE + (1.0 if i == count - 1 else 0.0), c)
+	for e in world.enemies:
+		if e.boss:
+			draw_rect(BOSS_BAR.grow(1.0), INK)
+			draw_rect(BOSS_BAR, EMPTY)
+			draw_rect(Rect2(BOSS_BAR.position, Vector2(BOSS_BAR.size.x * maxf(e.hp, 0.0) / e.max_hp, BOSS_BAR.size.y)), RED)
+			_label(e.T.name, Vector2(BOSS_BAR.position.x, BOSS_BAR.end.y + 2.0), SMALL, PAPER, BOSS_BAR.size.x, true)
+
+
+func _cards() -> void:
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
+	_label("강화 카드", Vector2(0.0, 96.0), HUGE, GOLD, Config.VIEW.x, true)
+	_label(WHY.get(world.offer_why, ""), Vector2(0.0, 122.0), SMALL, PAPER, Config.VIEW.x, true)
+	var n: int = world.offer.size()
+	for i in n:
+		var id: String = world.offer[i]
+		var r := card_rect(i, n)
+		draw_rect(r.grow(2.0), GOLD if i == focus else INK)
+		draw_rect(r, PANEL)
+		var filler: bool = Config.FILLERS.has(id)
+		var row: Dictionary = Config.FILLERS[id] if filler else Config.CARDS[id]
+		var icon_at := Vector2(r.position.x + (r.size.x - 16 * ICON_SCALE) / 2.0, r.position.y + 10.0)
+		if not filler:
+			draw_texture_rect(_texture("card_" + id), Rect2(icon_at, Vector2(16, 16) * ICON_SCALE), false)
+		else:
+			draw_rect(Rect2(icon_at, Vector2(16, 16) * ICON_SCALE), INK)
+		var lv: int = 0 if filler else world.card(id) + 1
+		var head: String = row.name + ("  Lv %d" % lv if not filler and world.max_level(id) > 1 else "")
+		_label("%d" % (i + 1), r.position + Vector2(6.0, 4.0), BIG, GOLD)
+		_label(head, Vector2(r.position.x, icon_at.y + 16 * ICON_SCALE + 6.0), BIG, PAPER, r.size.x, true)
+		var text: String = row.text if filler else row.text[lv - 1]
+		var kind: String = "덤" if filler else KINDS[row.kind] + (" · 희귀" if row.get("rare", false) else "")
+		_label(text, Vector2(r.position.x + 8.0, icon_at.y + 16 * ICON_SCALE + 24.0), SMALL, PAPER, r.size.x - 16.0, true)
+		_label(kind, Vector2(r.position.x, r.end.y - 16.0), SMALL, GOLD if row.get("rare", false) else EMPTY.lightened(0.4), r.size.x, true)
+	var hint := "1 2 3 또는 클릭: 고르기 · ← →, J: 고르기 · R: 다시 뽑기 (%d)" % world.rerolls
+	_label(hint, Vector2(0.0, CARD_Y + CARD_SIZE.y + 24.0), SMALL, PAPER, Config.VIEW.x, true)
+
+
+func _result() -> void:
+	var won: bool = world.phase == "won"
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), WON if won else FELL)
+	var box := Rect2(280.0, 150.0, 400.0, 240.0)
+	draw_rect(box.grow(2.0), GOLD if won else INK)
+	draw_rect(box, PANEL)
+	_label("원정 성공" if won else "쓰러졌다", Vector2(box.position.x, box.position.y + 16.0), HUGE, GOLD if won else RED, box.size.x, true)
+	var reached: String = "화마를 쓰러뜨렸다" if won else "%d구간에서 (%d구간 중)" % [world.segment + 1, Config.SEGMENTS.size()]
+	_label(reached, Vector2(box.position.x, box.position.y + 50.0), BIG, PAPER, box.size.x, true)
+	var secs: int = int(world.time)
+	_label("처치 %d · 시간 %d:%02d" % [world.kills, secs / 60, secs % 60], Vector2(box.position.x, box.position.y + 74.0), SMALL, PAPER, box.size.x, true)
+	var ids: Array = world.cards.keys()
+	var x0: float = box.get_center().x - ids.size() * (16 * RESULT_ICON + 6) / 2.0
+	for i in ids.size():
+		var at := Vector2(x0 + i * (16 * RESULT_ICON + 6), box.position.y + 110.0)
+		draw_texture_rect(_texture("card_" + ids[i]), Rect2(at, Vector2(16, 16) * RESULT_ICON), false)
+		if world.card(ids[i]) > 1:
+			_label("%d" % world.card(ids[i]), at + Vector2(16 * RESULT_ICON - 6, 16 * RESULT_ICON - 8), SMALL, GOLD)
+	_label("고른 카드 %d장" % world.taken.size(), Vector2(box.position.x, box.position.y + 150.0), SMALL, PAPER, box.size.x, true)
+	_label("J · Space · 터치: 새 원정", Vector2(box.position.x, box.end.y - 28.0), SMALL, GOLD, box.size.x, true)
 
 
 func _diamond(at: Vector2, half: float, color: Color) -> void:
