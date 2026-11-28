@@ -1,13 +1,17 @@
 ## Saves every sprite enlarged as one PNG, so the art can be looked at without running the game. Exits 1 and saves
-## nothing when a grid is broken (Sprites.problems()).
+## nothing when a grid is broken (Sprites.problems()), and exits 1 when the sheet cannot be saved.
 ## godot --headless --path . --script res://tools/art_sheet.gd -- [out.png] [scale] [name-prefix]
+## The sprites are packed in rows (shelves) by their own sizes, in name order, WIDTH pixels wide. An image can be at
+## most MOST pixels on a side (Godot's limit), so the scale steps down from the one asked for until the sheet fits:
+## with 1500 sprites, uniform cells at 6x came to about 86000 pixels high and the sheet silently stopped saving.
 extends SceneTree
 
 const Sprites := preload("res://src/art/sprites.gd")
 
 const BACK := Color("#5b4b4c") # the canyon ground, so contrast is judged against what the game shows
-const GAP := 2 # sprite pixels between cells
-const COLUMNS := 8
+const GAP := 2 # sprite pixels between sprites
+const WIDTH := 4096 # the sheet's width, in sheet pixels
+const MOST := 16384 # Image's largest side
 
 
 func _initialize() -> void:
@@ -19,23 +23,51 @@ func _initialize() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "res://docs/shots/sprites.png"
-	var scale: int = int(args[1]) if args.size() > 1 else 6
+	var asked: int = int(args[1]) if args.size() > 1 else 6
 	var prefix: String = args[2] if args.size() > 2 else ""
 	var names: Array = Sprites.names().filter(func(n): return n.begins_with(prefix))
-	var biggest := 0
+	var images := {}
 	for n in names:
-		var img: Image = Sprites.image(n)
-		biggest = maxi(biggest, maxi(img.get_width(), img.get_height()))
-	var cell := (biggest + GAP) * scale
-	var lines := ceili(float(names.size()) / COLUMNS)
-	var sheet := Image.create_empty(COLUMNS * cell, lines * cell, false, Image.FORMAT_RGBA8)
+		images[n] = Sprites.image(n)
+	var scale := asked
+	var placed := pack(names, images, scale)
+	while placed.height > MOST and scale > 1:
+		scale -= 1
+		placed = pack(names, images, scale)
+	if placed.height > MOST:
+		print("art_sheet: %d sprites do not fit one %dx%d sheet even at 1x; pass a name prefix" % [names.size(), WIDTH, MOST])
+		quit(1)
+		return
+	var sheet := Image.create_empty(WIDTH, maxi(1, placed.height), false, Image.FORMAT_RGBA8)
 	sheet.fill(BACK)
-	for i in names.size():
-		var img: Image = Sprites.image(names[i])
+	for n in names:
+		var img: Image = images[n].duplicate()
 		img.resize(img.get_width() * scale, img.get_height() * scale, Image.INTERPOLATE_NEAREST)
-		sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(i % COLUMNS, i / COLUMNS) * cell + Vector2i(scale, scale))
-	sheet.save_png(out)
-	for line in lines:
-		print("row %d: %s" % [line + 1, ", ".join(names.slice(line * COLUMNS, (line + 1) * COLUMNS))])
-	print("art_sheet: wrote %s" % out)
+		sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), placed.at[n])
+	var err := sheet.save_png(out)
+	if err != OK:
+		print("art_sheet: could not save %s (error %d)" % [out, err])
+		quit(1)
+		return
+	print("art_sheet: wrote %s: %d sprites at %dx%s, %dx%d" % [out, names.size(), scale, " (asked %dx)" % asked if scale != asked else "", WIDTH, placed.height])
 	quit(0)
+
+
+## Where each sprite goes on a sheet WIDTH wide at scale: { at: name -> Vector2i, height }. Rows fill left to right
+## in name order; a row is as tall as its tallest sprite.
+static func pack(names: Array, images: Dictionary, scale: int) -> Dictionary:
+	var at := {}
+	var x := 0
+	var y := 0
+	var row := 0
+	for n in names:
+		var size: Vector2i = images[n].get_size() * scale
+		var step: int = GAP * scale
+		if x > 0 and x + size.x + step > WIDTH:
+			x = 0
+			y += row + step
+			row = 0
+		at[n] = Vector2i(x + step, y + step)
+		x += size.x + step
+		row = maxi(row, size.y)
+	return { "at": at, "height": y + row + GAP * scale * 2 }

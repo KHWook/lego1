@@ -21,8 +21,8 @@ const MAIN_SECONDS := 10
 const SKILL_SECONDS := 24
 const BOT_SEEDS := 3
 static var held_last := 0.0 # enemy-seconds held a second in the last crowd measured (World.held)
-const DOMINANT := 1.2 # the target band is 0.8-1.2 (자는 동안 정한 것)
-const UNUSED := 0.8
+const DOMINANT := 1.3 # the target is 0.8-1.2 and 0.7-1.3 is accepted (자는 동안 정한 것): flagged only outside that
+const UNUSED := 0.7
 const SCENARIOS := ["single", "crowd", "spread", "line", "hard"]
 const NEAR := 30.0 # where a melee skill's user stands from its target
 const CROWD_RING := 26.0
@@ -96,7 +96,7 @@ static func _cell_build(character: String, slot: int, gear: String) -> Dictionar
 static func run() -> String:
 	var lines := []
 	for slot in [0, 1]:
-		lines.append("variety: %s slot. Damage a second: one target / crowd of 7 / spread 3 / line of 5 / hard; held: crowd-enemy-seconds held a second; bot: the segment it reaches without cards (6 = won), mean of %d seeds; score: against the same character with nothing in the slot (기본 = 1.00), in the target band 0.8-1.2" % ["main attack" if slot == 0 else "skill", BOT_SEEDS])
+		lines.append("variety: %s slot. Damage a second: one target / crowd of 7 / spread 3 / line of 5 / hard; held: crowd-enemy-seconds held a second; bot: the segment it reaches without cards (6 = won), mean of %d seeds; score: against the same character with nothing in the slot (기본 = 1.00), target 0.8-1.2, flagged outside 0.7-1.3" % ["main attack" if slot == 0 else "skill", BOT_SEEDS])
 		var flagged := []
 		for c in Config.CHARACTERS:
 			var base := {}

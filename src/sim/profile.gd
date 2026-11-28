@@ -1,0 +1,357 @@
+## What lasts between expeditions (docs/CONCEPT.md, 구조에 미치는 영향): 인연 points, what is unlocked, the loot bag
+## and the codex, the loadout last chosen, the settings, and the drop rng. Pure data like the world (S1): src/save.gd
+## writes it to its file and reads it back (to_dict, from_dict). The world of an expedition gets its drop seed from
+## here (drop_seed), so the same save and the same inputs give the same drops (the replay holds).
+## An item is { id, type ("spirit" or "gear"), kind (a spirit or a gear id), level, trait, option, grade }.
+extends RefCounted
+
+const Config := preload("res://src/sim/config.gd")
+const SimRng := preload("res://src/sim/rng.gd")
+const Skill := preload("res://src/sim/skill.gd")
+const Build := preload("res://src/sim/build.gd")
+
+var seed_value := 1
+var rng
+var inyeon := 0
+var unlocked: Array = [] # Config.UNLOCKS ids, in the order they were bought
+var bag: Array = [] # items
+var next_id := 1
+var codex := { "spirit": [], "form": [] } # what has been brought home: spirit ids, gear forms
+var runs := 0
+var wins := 0
+var settings := { "sharp": false, "auto": false }
+## The loadout last chosen on the prep screen: the place, the character, each slot's gear and spirit (item ids, 0 for
+## none), the support character and its gear (chosen now, fighting from stage 5).
+var loadout := { "place": "sutgamagol", "character": "swordsman", "slots": [{ "gear": 0, "spirit": 0 }, { "gear": 0, "spirit": 0 }],
+	"support": "archer", "support_gear": 0 }
+
+
+func _init(seed_value_: int = 1) -> void:
+	seed_value = seed_value_
+	rng = SimRng.new(seed_value)
+
+
+# --- What is open ---------------------------------------------------------------------------------------------
+
+func characters() -> Array:
+	var out: Array = Config.STARTING.characters.duplicate()
+	for id in unlocked:
+		if Config.UNLOCKS[id].has("character"):
+			out.append(Config.UNLOCKS[id].character)
+	return out
+
+
+## The places unlocked (shown on the prep screen); only those with a fight (PLACE_LIST open) can be chosen.
+func places() -> Array:
+	var out: Array = Config.STARTING.places.duplicate()
+	for id in unlocked:
+		if Config.UNLOCKS[id].has("place"):
+			out.append(Config.UNLOCKS[id].place)
+	return out
+
+
+func spirit_cap() -> int:
+	var cap: int = Config.STARTING.spirit_cap
+	for id in unlocked:
+		cap = maxi(cap, Config.UNLOCKS[id].get("cap", 0))
+	return cap
+
+
+## The ★ cards the innkeeper has opened (World offers them).
+func cards_open() -> Array:
+	var out := []
+	for id in unlocked:
+		out.append_array(Config.UNLOCKS[id].get("cards", []))
+	return out
+
+
+## The next unlock in a person's line, or "".
+func next_in_line(who: String) -> String:
+	var best := ""
+	for id in Config.UNLOCKS:
+		var row: Dictionary = Config.UNLOCKS[id]
+		if row.who == who and not unlocked.has(id) and (best == "" or row.order < Config.UNLOCKS[best].order):
+			best = id
+	return best
+
+
+## Whether an unlock can be bought now: the next in its line, and the 인연 to pay for it.
+func can_unlock(id: String) -> bool:
+	return next_in_line(Config.UNLOCKS[id].who) == id and inyeon >= Config.UNLOCKS[id].cost
+
+
+func unlock(id: String) -> bool:
+	if not can_unlock(id):
+		return false
+	inyeon -= Config.UNLOCKS[id].cost
+	unlocked.append(id)
+	return true
+
+
+# --- An expedition: out and back ------------------------------------------------------------------------------
+
+## A seed for the next expedition's drops, drawn from the profile's rng.
+func drop_seed() -> int:
+	return 1 + rng.index(999999)
+
+
+func item(id: int):
+	for it in bag:
+		if it.id == id:
+			return it
+	return null
+
+
+## The build the loadout makes (Build): the items' kinds, levels, traits and options in each slot.
+func build() -> Dictionary:
+	var b := Build.basic(loadout.character)
+	for i in 2:
+		var slot: Dictionary = b.slots[i]
+		var g = item(loadout.slots[i].gear)
+		var s = item(loadout.slots[i].spirit)
+		if g != null:
+			slot.gear = g.kind
+			slot.option = g.option
+			slot.grade = g.grade
+		if s != null:
+			slot.spirit = s.kind
+			slot.level = mini(s.level, spirit_cap())
+			slot.trait = s.trait
+	return b
+
+
+## What the world of the next expedition is given besides the build: its drop seed, the spirit cap, the open ★
+## cards, the place.
+func world_options() -> Dictionary:
+	return { "drop_seed": drop_seed(), "cap": spirit_cap(), "cards_open": cards_open(), "place": loadout.place }
+
+
+## Brings an expedition home (귀환): on a win the whole bag, on a fall one thing from it at random (the profile's
+## rng); 인연 for each segment passed, the boss, and each codex entry the kept things open. Returns { kept, inyeon,
+## parts (what each was for), new (codex entries) }.
+func return_from(w) -> Dictionary:
+	var won: bool = w.phase == "won"
+	var loot: Array = w.loot.duplicate(true)
+	var kept: Array = loot
+	if not won and not loot.is_empty():
+		kept = [loot[rng.index(loot.size())]]
+	elif not won:
+		kept = []
+	var parts := { "segment": w.passed * Config.INYEON.segment, "boss": Config.INYEON.boss if won else 0, "codex": 0 }
+	var new := []
+	for it in kept:
+		var entry := codex_entry(it)
+		if not codex[entry[0]].has(entry[1]):
+			codex[entry[0]].append(entry[1])
+			new.append(entry)
+			parts.codex += Config.INYEON.codex
+		add(it)
+	var earned: int = parts.segment + parts.boss + parts.codex
+	inyeon += earned
+	runs += 1
+	if won:
+		wins += 1
+	return { "kept": kept, "inyeon": earned, "parts": parts, "new": new, "won": won }
+
+
+## The codex entry an item fills: ["spirit", its spirit] or ["form", its gear's form].
+static func codex_entry(it: Dictionary) -> Array:
+	return ["spirit", it.kind] if it.type == "spirit" else ["form", Config.GEAR[it.kind].form]
+
+
+## Puts an item in the bag, with an id of its own.
+func add(it: Dictionary) -> Dictionary:
+	var copy := it.duplicate()
+	copy["id"] = next_id
+	next_id += 1
+	bag.append(copy)
+	return copy
+
+
+func equipped(id: int) -> bool:
+	if id == 0:
+		return false
+	for s in loadout.slots:
+		if s.gear == id or s.spirit == id:
+			return true
+	return loadout.support_gear == id
+
+
+# --- The bag (겹친 물건 처리) ------------------------------------------------------------------------------------
+
+## Whether two spirits can be merged: the same spirit at the same level, below the cap.
+func can_merge(a: int, b: int) -> bool:
+	var x = item(a)
+	var y = item(b)
+	return x != null and y != null and a != b and x.type == "spirit" and y.type == "spirit" and x.kind == y.kind \
+		and x.level == y.level and x.level < spirit_cap()
+
+
+## Merges two spirits into one a level higher, with the trait of the one named keep (a or b). The merged spirit keeps
+## a's id, and a slot that held b now holds it.
+func merge(a: int, b: int, keep: int) -> bool:
+	if not can_merge(a, b) or (keep != a and keep != b):
+		return false
+	var x = item(a)
+	x.level += 1
+	x.trait = item(keep).trait
+	_remove(b, a)
+	return true
+
+
+func can_melt(id: int) -> bool:
+	var it = item(id)
+	return it != null and it.type == "gear" and not equipped(id)
+
+
+## Melts a gear piece into 인연 (Config.LOOT.melt).
+func melt(id: int) -> bool:
+	if not can_melt(id):
+		return false
+	_remove(id, 0)
+	inyeon += Config.LOOT.melt
+	return true
+
+
+## Whether keep's option can be drawn again by spending use: two of the same gear piece.
+func can_reroll(keep: int, use: int) -> bool:
+	var x = item(keep)
+	var y = item(use)
+	return x != null and y != null and keep != use and x.type == "gear" and y.type == "gear" and x.kind == y.kind \
+		and not equipped(use)
+
+
+## Spends use to draw keep's option again (the profile's rng): another of the eight, its grade drawn again.
+func reroll(keep: int, use: int) -> bool:
+	if not can_reroll(keep, use):
+		return false
+	var x = item(keep)
+	var others: Array = Config.OPTIONS.keys().filter(func(o): return o != x.option)
+	x.option = others[rng.index(others.size())]
+	x.grade = draw_grade(rng)
+	_remove(use, 0)
+	return true
+
+
+## Takes an item out of the bag; a slot that held it holds instead (0: empty).
+func _remove(id: int, instead: int) -> void:
+	bag = bag.filter(func(it): return it.id != id)
+	for s in loadout.slots:
+		if s.gear == id:
+			s.gear = instead
+		if s.spirit == id:
+			s.spirit = instead
+	if loadout.support_gear == id:
+		loadout.support_gear = instead
+
+
+# --- Drawing loot (the world calls these with its drop rng) --------------------------------------------------
+
+## One thing that falls in place, drawn from r: a spirit or a gear piece, the place's own more often.
+static func draw_item(r, place: String, cap: int) -> Dictionary:
+	var favour: Dictionary = Config.PLACE_LIST[place]
+	if r.next() < Config.LOOT.spirit:
+		var kind := _favoured(r, Config.SPIRITS.keys(), favour.spirit)
+		var level := 1
+		var roll: float = r.next()
+		for i in Config.LOOT.levels.size():
+			roll -= Config.LOOT.levels[i]
+			if roll < 0.0:
+				level = i + 1
+				break
+		var traits := traits_of(kind)
+		return { "type": "spirit", "kind": kind, "level": mini(level, cap), "trait": traits[r.index(traits.size())],
+			"option": "", "grade": 0.0 }
+	var gear := _favoured(r, Config.GEAR.keys(), favour.gear)
+	var options: Array = Config.OPTIONS.keys()
+	return { "type": "gear", "kind": gear, "level": 0, "trait": "", "option": options[r.index(options.size())], "grade": draw_grade(r) }
+
+
+static func _favoured(r, kinds: Array, own: String) -> String:
+	var total := 0.0
+	for k in kinds:
+		total += Config.LOOT.favour if k == own else 1.0
+	var roll: float = r.next() * total
+	for k in kinds:
+		roll -= Config.LOOT.favour if k == own else 1.0
+		if roll < 0.0:
+			return k
+	return kinds.back()
+
+
+static func draw_grade(r) -> float:
+	var roll: float = r.next()
+	var grades := [0.0, 0.5, 1.0]
+	for i in Config.LOOT.grades.size():
+		roll -= Config.LOOT.grades[i]
+		if roll < 0.0:
+			return grades[i]
+	return grades.back()
+
+
+## The traits a spirit can have: the four common and its own two.
+static func traits_of(spirit: String) -> Array:
+	return Config.TRAITS.keys().filter(func(t): return Config.TRAITS[t].spirit == "" or Config.TRAITS[t].spirit == spirit)
+
+
+# --- To and from the file (src/save.gd) -----------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	return { "seed": seed_value, "rng": str(rng.state()), "inyeon": inyeon, "unlocked": unlocked.duplicate(),
+		"bag": bag.duplicate(true), "next_id": next_id, "codex": codex.duplicate(true), "runs": runs, "wins": wins,
+		"settings": settings.duplicate(), "loadout": loadout.duplicate(true) }
+
+
+## A profile from what to_dict gave (src/save.gd has checked its types). Unknown unlocks, items of kinds this
+## version does not know and loadout ids no item has are left out.
+static func from_dict(d: Dictionary):
+	var p = load("res://src/sim/profile.gd").new(int(d.get("seed", 1)))
+	var state = d.get("rng") # a string: a 64-bit state does not survive as a JSON number
+	if typeof(state) == TYPE_STRING and state.is_valid_int():
+		p.rng.set_state(state.to_int())
+	p.inyeon = int(d.get("inyeon", 0))
+	var u = d.get("unlocked", [])
+	p.unlocked = u.filter(func(id): return Config.UNLOCKS.has(id)) if typeof(u) == TYPE_ARRAY else []
+	var items = d.get("bag", [])
+	for it in (items if typeof(items) == TYPE_ARRAY else []):
+		if typeof(it) == TYPE_DICTIONARY and _known(it):
+			var copy: Dictionary = it.duplicate()
+			copy.id = int(it.id)
+			copy.level = int(it.get("level", 0))
+			copy.grade = float(it.get("grade", 0.0))
+			p.bag.append(copy)
+	p.next_id = maxi(int(d.get("next_id", 1)), 1 + p.bag.reduce(func(m, it): return maxi(m, it.id), 0))
+	var cx = d.get("codex", {})
+	if typeof(cx) == TYPE_DICTIONARY:
+		p.codex = { "spirit": cx.get("spirit", []).duplicate(), "form": cx.get("form", []).duplicate() }
+	p.runs = int(d.get("runs", 0))
+	p.wins = int(d.get("wins", 0))
+	var st = d.get("settings", {})
+	if typeof(st) == TYPE_DICTIONARY:
+		for k in p.settings:
+			if typeof(st.get(k)) == TYPE_BOOL:
+				p.settings[k] = st[k]
+	var lo = d.get("loadout", {})
+	if typeof(lo) == TYPE_DICTIONARY:
+		if p.characters().has(lo.get("character", "")):
+			p.loadout.character = lo.character
+		if p.characters().has(lo.get("support", "")):
+			p.loadout.support = lo.support
+		if Config.PLACE_LIST.has(lo.get("place", "")):
+			p.loadout.place = lo.place
+		var slots = lo.get("slots", [])
+		for i in mini(2, slots.size() if typeof(slots) == TYPE_ARRAY else 0):
+			for k in ["gear", "spirit"]:
+				var id := int(slots[i].get(k, 0)) if typeof(slots[i]) == TYPE_DICTIONARY else 0
+				p.loadout.slots[i][k] = id if p.item(id) != null else 0
+		var sg := int(lo.get("support_gear", 0))
+		p.loadout.support_gear = sg if p.item(sg) != null else 0
+	return p
+
+
+static func _known(it: Dictionary) -> bool:
+	if typeof(it.get("id")) != TYPE_FLOAT and typeof(it.get("id")) != TYPE_INT:
+		return false
+	if it.get("type") == "spirit":
+		return Config.SPIRITS.has(it.get("kind", "")) and Config.TRAITS.has(it.get("trait", ""))
+	return it.get("type") == "gear" and Config.GEAR.has(it.get("kind", "")) and Config.OPTIONS.has(it.get("option", ""))

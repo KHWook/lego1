@@ -4,6 +4,7 @@
 # ./verify --update-golden  re-record the golden on purpose, then add a docs/DECISIONS.md entry
 # ./verify --balance [--build=...]  the bot over 20 seeds in one segment (tuning aid)
 # ./verify --variety        how the 12 form cells and the spirits compare (tuning aid)
+# ./verify --progress       the bot on one profile over many expeditions: what opens when (tuning aid)
 # --hook                    for Claude Code hooks: on failure print to stderr and exit 2
 cd "$(dirname "$0")"
 GODOT="${GODOT:-godot}"

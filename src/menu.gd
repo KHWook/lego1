@@ -1,0 +1,608 @@
+## The screens between expeditions (docs/CONCEPT.md, 화면 구성): the inn, the expedition prep, the bag, the codex and
+## the settings. It reads and changes the profile through Profile's own rules (unlock, merge, melt, reroll, the
+## loadout) and asks main.gd to save after each change (changed) and to set off (depart).
+## The inn is A4's yard (Sprites.inn_scene) with its three people on Sprites.INN_SPOTS; a person tapped opens their
+## line of unlocks. The prep screen's slots open a list from the bag to tap (no dragging). Words are Labels (C1).
+## Everything is tapped or clicked (touch comes as a mouse click); Esc goes back.
+extends Node2D
+
+const Config := preload("res://src/sim/config.gd")
+const Sprites := preload("res://src/art/sprites.gd")
+const Hud := preload("res://src/hud.gd")
+
+signal changed # the profile changed: save it
+signal depart # the prep screen's 출발
+
+const INK := Color("#1b1726")
+const PAPER := Color("#f3ecdc")
+const GOLD := Color("#ffd96b")
+const PANEL := Color(0.16, 0.13, 0.2, 0.94)
+const DIM := Color(0.06, 0.05, 0.09, 0.82)
+const GREY := Color("#8a8494")
+const RED := Color("#e0483a")
+const SMALL := 10
+const BIG := 12
+const HUGE := 16
+const FEET := Vector2(20.0, 42.0)
+const FOLK_HIT := Rect2(-24.0, -50.0, 48.0, 56.0) # a person's tap area round their feet
+const TOP_BUTTONS := ["codex", "bag", "settings"]
+const TOP_NAMES := { "codex": "도감", "bag": "가방", "settings": "설정" }
+const BUTTON := Vector2(64.0, 22.0)
+const DEPART := Rect2(400.0, 486.0, 160.0, 32.0)
+const LINE_PANEL := Rect2(250.0, 44.0, 460.0, 226.0) # above the people's heads
+const BACK := Rect2(20.0, 500.0, 90.0, 24.0)
+const SLOT := 40.0 # a slot box on the prep and bag screens (ui_slot drawn 2x)
+const BAG_AT := Vector2(40.0, 80.0)
+const BAG_COLUMNS := 10
+const GEAR_ART := { "fan": "fan", "norigae": "norigae", "knife": "eunjangdo", "bell": "bells" } # gear ids -> art-4 names
+const GRADE_ART := { 0.0: "low", 0.5: "mid", 1.0: "high" }
+const GRADE_NAMES := { 0.0: "하", 0.5: "중", 1.0: "상" }
+
+var profile
+var screen := "inn" # "inn", "prep", "bag", "codex", "settings"
+var person := "" # the inn person whose line is open, or ""
+var picking = null # the prep screen's open list: { slot: 0 | 1 | "support", part: "gear" | "spirit" }, or null
+var selected := 0 # the bag item tapped, or 0
+var mode := "" # the bag's: "" or "merge" or "reroll" (waiting for the second item), "trait" (choosing a trait)
+var second := 0 # the second item of a merge, while its trait is chosen
+var note := "" # a line the bag shows after an action
+var steps := 0
+var textures := {}
+var labels: Array = []
+var used := 0
+var inn: ImageTexture
+
+
+func _ready() -> void:
+	inn = ImageTexture.create_from_image(Sprites._compose({ "size": Sprites.INN_SIZE, "layers": Sprites.inn_scene() }))
+
+
+func open(p, which := "inn") -> void:
+	profile = p
+	screen = which
+	person = ""
+	picking = null
+	selected = p.bag[0].id if which == "bag" and not p.bag.is_empty() else 0
+	mode = ""
+	visible = true
+	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		steps += 1
+		queue_redraw()
+
+
+func _texture(name: String) -> ImageTexture:
+	if not textures.has(name):
+		textures[name] = ImageTexture.create_from_image(Sprites.image(name))
+	return textures[name]
+
+
+## The icon of a bag item: a spirit's orb at its level, a gear piece's icon in its grade's frame.
+static func icon(it: Dictionary, frame := 0) -> String:
+	if it.type == "spirit":
+		return "orb_%s%d_%d" % [it.kind, clampi(it.level, 1, 3), frame]
+	return "gear_%s_%s" % [GEAR_ART[it.kind], GRADE_ART.get(it.grade, "low")]
+
+
+## A bag item's name and what it has, in words.
+static func describe(it: Dictionary) -> String:
+	if it.type == "spirit":
+		return "%s령 %d레벨 · %s" % [Config.SPIRITS[it.kind].name, it.level, Config.TRAITS[it.trait].name]
+	return "%s · %s %s" % [Config.GEAR[it.kind].name, Config.OPTIONS[it.option].name, GRADE_NAMES.get(it.grade, "하")]
+
+
+func _label(text: String, at: Vector2, size: int, colour := PAPER, width := 0.0, centre := false) -> void:
+	var l: Label
+	if used < labels.size():
+		l = labels[used]
+	else:
+		l = Label.new()
+		l.add_theme_color_override("font_outline_color", INK)
+		l.add_theme_constant_override("outline_size", 2)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(l)
+		labels.append(l)
+	used += 1
+	var f := Hud.font(size)
+	if f != null:
+		l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	l.text = text
+	l.position = at
+	l.size = Vector2(width, 0.0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width > 0.0 else TextServer.AUTOWRAP_OFF # no width: one line, never a letter a line
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
+	l.visible = true
+
+
+func _button(r: Rect2, text: String, on := true, lit := false) -> void:
+	draw_rect(r.grow(1.0), GOLD if lit else INK)
+	draw_rect(r, PANEL if on else Color(PANEL, 0.5))
+	_label(text, Vector2(r.position.x, r.position.y + (r.size.y - 14.0) / 2.0), BIG if r.size.y >= 28.0 else SMALL, PAPER if on else GREY, r.size.x, true)
+
+
+# --- Where things are (also what a tap asks) -------------------------------------------------------------------
+
+static func top_button(i: int) -> Rect2:
+	return Rect2(Vector2(Config.VIEW.x - 20.0 - (TOP_BUTTONS.size() - i) * (BUTTON.x + 8.0), 16.0), BUTTON)
+
+
+static func folk_rect(who: String) -> Rect2:
+	var feet := Vector2(Sprites.INN_SPOTS[Config.FOLK[who].spot])
+	return Rect2(feet + FOLK_HIT.position, FOLK_HIT.size)
+
+
+## The unlock rows of an open line, in order.
+static func line_of(who: String) -> Array:
+	var ids: Array = Config.UNLOCKS.keys().filter(func(id): return Config.UNLOCKS[id].who == who)
+	ids.sort_custom(func(a, b): return Config.UNLOCKS[a].order < Config.UNLOCKS[b].order)
+	return ids
+
+
+static func unlock_button(i: int) -> Rect2:
+	return Rect2(LINE_PANEL.end.x - 90.0, LINE_PANEL.position.y + 66.0 + i * 40.0, 74.0, 24.0)
+
+
+static func place_rect(i: int) -> Rect2:
+	return Rect2(30.0, 90.0 + i * 54.0, 200.0, 44.0)
+
+
+static func character_rect(i: int) -> Rect2:
+	return Rect2(270.0 + i * 92.0, 76.0, 84.0, 24.0)
+
+
+## The prep screen's slot boxes: main attack and skill rows (gear, spirit), then the support's gear.
+static func slot_rect(slot, part: String) -> Rect2:
+	if typeof(slot) == TYPE_STRING:
+		return Rect2(Vector2(470.0, 380.0), Vector2(SLOT, SLOT))
+	return Rect2(Vector2(470.0 + (0 if part == "gear" else 56.0), 150.0 + slot * 70.0), Vector2(SLOT, SLOT))
+
+
+static func support_rect(i: int) -> Rect2:
+	return Rect2(270.0 + i * 92.0, 330.0, 84.0, 24.0)
+
+
+static func list_rect(i: int) -> Rect2:
+	return Rect2(Vector2(680.0, 90.0 + i * 30.0), Vector2(250.0, 26.0))
+
+
+static func bag_rect(i: int) -> Rect2:
+	return Rect2(BAG_AT + Vector2((i % BAG_COLUMNS) * (SLOT + 6.0), (i / BAG_COLUMNS) * (SLOT + 6.0)), Vector2(SLOT, SLOT))
+
+
+static func bag_action(i: int) -> Rect2:
+	return Rect2(620.0 + i * 104.0, 420.0, 96.0, 26.0)
+
+
+static func toggle_rect(i: int) -> Rect2:
+	return Rect2(330.0, 150.0 + i * 50.0, 300.0, 34.0)
+
+
+## The bag items a prep slot's list offers: that part's type (gear or spirit).
+func choices(part: String) -> Array:
+	return profile.bag.filter(func(it): return it.type == part)
+
+
+# --- Taps ------------------------------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	var click := event as InputEventMouseButton
+	var k := event as InputEventKey
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		tap(click.position)
+		get_viewport().set_input_as_handled()
+	elif k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
+		back()
+		get_viewport().set_input_as_handled()
+
+
+func back() -> void:
+	if picking != null:
+		picking = null
+	elif mode != "":
+		mode = ""
+	elif person != "":
+		person = ""
+	elif screen != "inn":
+		screen = "inn"
+	queue_redraw()
+
+
+## What a tap at pos does on the screen up now.
+func tap(pos: Vector2) -> void:
+	match screen:
+		"inn":
+			_tap_inn(pos)
+		"prep":
+			_tap_prep(pos)
+		"bag":
+			_tap_bag(pos)
+		"codex", "settings":
+			_tap_other(pos)
+	queue_redraw()
+
+
+func _tap_inn(pos: Vector2) -> void:
+	if person != "":
+		var ids := line_of(person)
+		for i in ids.size():
+			if unlock_button(i).has_point(pos) and profile.unlock(ids[i]):
+				note = "%s 열림" % Config.UNLOCKS[ids[i]].name
+				changed.emit()
+				return
+		if not LINE_PANEL.has_point(pos):
+			person = ""
+		return
+	for i in TOP_BUTTONS.size():
+		if top_button(i).has_point(pos):
+			screen = TOP_BUTTONS[i]
+			selected = profile.bag[0].id if screen == "bag" and not profile.bag.is_empty() else 0
+			mode = ""
+			note = ""
+			return
+	if DEPART.has_point(pos):
+		screen = "prep"
+		return
+	for who in Config.FOLK:
+		if folk_rect(who).has_point(pos):
+			person = who
+			return
+
+
+func _tap_prep(pos: Vector2) -> void:
+	if picking != null:
+		var list := choices(picking.part)
+		for i in list.size() + 1:
+			if list_rect(i).has_point(pos):
+				set_slot(picking.slot, picking.part, 0 if i == list.size() else list[i].id)
+				picking = null
+				changed.emit()
+				return
+		picking = null
+		return
+	if BACK.has_point(pos):
+		screen = "inn"
+		return
+	if DEPART.has_point(pos):
+		if Config.PLACE_LIST[profile.loadout.place].open:
+			depart.emit()
+		return
+	var places: Array = Config.PLACE_LIST.keys()
+	for i in places.size():
+		if place_rect(i).has_point(pos) and Config.PLACE_LIST[places[i]].open and profile.places().has(places[i]):
+			profile.loadout.place = places[i]
+			changed.emit()
+			return
+	var chars: Array = profile.characters()
+	for i in chars.size():
+		if character_rect(i).has_point(pos):
+			profile.loadout.character = chars[i]
+			changed.emit()
+			return
+		if support_rect(i).has_point(pos):
+			profile.loadout.support = chars[i]
+			changed.emit()
+			return
+	for slot in [0, 1, "support"]:
+		for part in (["gear"] if typeof(slot) == TYPE_STRING else ["gear", "spirit"]):
+			if slot_rect(slot, part).has_point(pos):
+				picking = { "slot": slot, "part": part }
+				return
+
+
+## Puts an item (or nothing: 0) in a prep slot. An item already in another slot moves here.
+func set_slot(slot, part: String, id: int) -> void:
+	if id != 0:
+		for s in profile.loadout.slots:
+			if s[part] == id:
+				s[part] = 0
+		if part == "gear" and profile.loadout.support_gear == id:
+			profile.loadout.support_gear = 0
+	if typeof(slot) == TYPE_STRING:
+		profile.loadout.support_gear = id
+	else:
+		profile.loadout.slots[slot][part] = id
+
+
+func _tap_bag(pos: Vector2) -> void:
+	if BACK.has_point(pos):
+		screen = "inn"
+		mode = ""
+		return
+	if mode == "trait":
+		for i in 2:
+			if bag_action(i).has_point(pos):
+				var keep: int = selected if i == 0 else second
+				if profile.merge(selected, second, keep):
+					note = "합쳤다: %s" % describe(profile.item(selected))
+					changed.emit()
+				mode = ""
+				return
+		mode = ""
+		return
+	for i in profile.bag.size():
+		if bag_rect(i).has_point(pos):
+			var id: int = profile.bag[i].id
+			if mode == "merge":
+				if profile.can_merge(selected, id):
+					second = id
+					mode = "trait"
+				else:
+					note = "같은 정령, 같은 레벨이어야 합친다 (상한 %d레벨)" % profile.spirit_cap()
+					mode = ""
+			elif mode == "reroll":
+				if profile.reroll(selected, id):
+					note = "다시 뽑았다: %s" % describe(profile.item(selected))
+					changed.emit()
+				else:
+					note = "같은 장비가 하나 더 있어야 한다 (끼고 있지 않은 것)"
+				mode = ""
+			else:
+				selected = id
+				note = ""
+			return
+	var it = profile.item(selected)
+	if it == null:
+		return
+	if bag_action(0).has_point(pos) and it.type == "spirit":
+		mode = "merge"
+		note = "합칠 정령을 고른다"
+	elif bag_action(1).has_point(pos) and it.type == "gear":
+		if profile.melt(selected):
+			note = "녹였다: 인연 +%d" % Config.LOOT.melt
+			selected = 0
+			changed.emit()
+		else:
+			note = "끼고 있는 장비는 녹이지 못한다"
+	elif bag_action(2).has_point(pos) and it.type == "gear":
+		mode = "reroll"
+		note = "옵션을 다시 뽑는 데 쓸 같은 장비를 고른다"
+
+
+func _tap_other(pos: Vector2) -> void:
+	if BACK.has_point(pos):
+		screen = "inn"
+		return
+	if screen == "settings":
+		var keys: Array = profile.settings.keys()
+		for i in keys.size():
+			if toggle_rect(i).has_point(pos):
+				profile.settings[keys[i]] = not profile.settings[keys[i]]
+				changed.emit()
+
+
+# --- Drawing ---------------------------------------------------------------------------------------------------
+
+func _draw() -> void:
+	used = 0
+	if profile != null:
+		match screen:
+			"inn":
+				_inn()
+			"prep":
+				_prep()
+			"bag":
+				_bag()
+			"codex":
+				_codex()
+			"settings":
+				_settings()
+	for i in range(used, labels.size()):
+		labels[i].visible = false
+
+
+func _points() -> void:
+	draw_texture_rect(_texture("ui_inyeon"), Rect2(20.0, 18.0, 24.0, 22.0), false)
+	_label("인연 %d" % profile.inyeon, Vector2(50.0, 20.0), BIG, GOLD)
+
+
+func _inn() -> void:
+	draw_texture(inn, Vector2.ZERO)
+	for who in Config.FOLK:
+		var feet := Vector2(Sprites.INN_SPOTS[Config.FOLK[who].spot])
+		var talking: bool = who == person
+		var timing: Array = Sprites.FOLK_TIMING["talk" if talking else "idle"]
+		var total := 0
+		for d in timing:
+			total += d
+		var t := posmod(steps + Config.FOLK[who].spot * 11, total)
+		var frame := 0
+		var end := 0
+		for i in timing.size():
+			end += timing[i]
+			if t < end:
+				frame = i
+				break
+		draw_texture(_texture("%s_%s%d" % [Config.FOLK[who].art, "talk" if talking else "idle", frame]), (feet - FEET).round())
+		_label(Config.FOLK[who].name, feet + Vector2(-40.0, 4.0), SMALL, GOLD if profile.next_in_line(who) != "" and profile.can_unlock(profile.next_in_line(who)) else PAPER, 80.0, true)
+	_points()
+	for i in TOP_BUTTONS.size():
+		_button(top_button(i), TOP_NAMES[TOP_BUTTONS[i]])
+	_button(DEPART, "원정 떠나기", true, true)
+	_label("원정 %d번 · 성공 %d번" % [profile.runs, profile.wins], Vector2(20.0, 46.0), SMALL, PAPER)
+	if note != "":
+		_label(note, Vector2(0.0, 456.0), SMALL, GOLD, Config.VIEW.x, true)
+	if person != "":
+		_line(person)
+
+
+## A person's line: their unlocks in order, on a rope of beads (open, or not yet), each with its cost and, for the
+## next one, a button to buy it. The talk is a place kept for stage 6.
+func _line(who: String) -> void:
+	draw_rect(LINE_PANEL.grow(2.0), GOLD)
+	draw_rect(LINE_PANEL, PANEL)
+	_label(Config.FOLK[who].name, LINE_PANEL.position + Vector2(16.0, 10.0), HUGE, GOLD)
+	_label(Config.FOLK[who].line, LINE_PANEL.position + Vector2(16.0, 36.0), SMALL, PAPER, LINE_PANEL.size.x - 32.0)
+	var ids := line_of(who)
+	var rope := _texture("ui_rope")
+	for i in ids.size():
+		var row: Dictionary = Config.UNLOCKS[ids[i]]
+		var y: float = LINE_PANEL.position.y + 70.0 + i * 40.0
+		var open: bool = profile.unlocked.has(ids[i])
+		if i < ids.size() - 1:
+			for k in 5:
+				draw_texture_rect(rope, Rect2(LINE_PANEL.position.x + 22.0, y + 14.0 + k * 5.0, 2.0, 8.0), false)
+		draw_texture_rect(_texture("ui_bead_open" if open else "ui_bead_locked"), Rect2(LINE_PANEL.position.x + 16.0, y, 16.0, 16.0), false)
+		_label(row.name, Vector2(LINE_PANEL.position.x + 42.0, y), BIG, PAPER if open else GREY)
+		var what: String = "열림" if open else "인연 %d" % row.cost
+		if row.has("place") and open:
+			what = "열림 · 갈 수 있는 것은 5단계부터"
+		_label(what, Vector2(LINE_PANEL.position.x + 180.0, y + 2.0), SMALL, GOLD if open else PAPER)
+		if not open and profile.next_in_line(who) == ids[i]:
+			_button(unlock_button(i), "열기", profile.can_unlock(ids[i]), profile.can_unlock(ids[i]))
+	_label("이야기 (6단계)", Vector2(LINE_PANEL.position.x, LINE_PANEL.end.y - 22.0), SMALL, GREY, LINE_PANEL.size.x, true)
+
+
+func _prep() -> void:
+	draw_texture(inn, Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
+	_label("원정 준비", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
+	_points()
+	_label("장소", Vector2(30.0, 70.0), BIG, GOLD)
+	var places: Array = Config.PLACE_LIST.keys()
+	for i in places.size():
+		var id: String = places[i]
+		var r := place_rect(i)
+		var known: bool = profile.places().has(id)
+		var can: bool = known and Config.PLACE_LIST[id].open
+		draw_rect(r.grow(1.0), GOLD if profile.loadout.place == id else INK)
+		draw_rect(r, PANEL if can else Color(PANEL, 0.5))
+		_label(Config.PLACE_LIST[id].name, r.position + Vector2(10.0, 4.0), BIG, PAPER if can else GREY)
+		var sub := "잘 나오는 것: %s령, %s" % [Config.SPIRITS[Config.PLACE_LIST[id].spirit].name, Config.GEAR[Config.PLACE_LIST[id].gear].name]
+		_label(sub if can else ("열림 · 5단계부터 갈 수 있다" if known else "보부상에게서 연다"), r.position + Vector2(10.0, 24.0), SMALL, PAPER if can else GREY)
+		if not known:
+			draw_texture_rect(_texture("ui_lock"), Rect2(r.end.x - 26.0, r.position.y + 10.0, 20.0, 22.0), false)
+	_label("주 캐릭터", Vector2(270.0, 56.0), BIG, GOLD)
+	var chars: Array = profile.characters()
+	for i in chars.size():
+		_button(character_rect(i), Config.CHARACTERS[chars[i]].name, true, profile.loadout.character == chars[i])
+	for slot in 2:
+		_label(["주 공격", "보조 기술"][slot], Vector2(270.0, 160.0 + slot * 70.0), BIG, PAPER)
+		for part in ["gear", "spirit"]:
+			_slot_box(slot_rect(slot, part), profile.loadout.slots[slot][part], picking != null and picking.slot is int and picking.slot == slot and picking.part == part)
+		var line := []
+		for part in ["gear", "spirit"]:
+			var it = profile.item(profile.loadout.slots[slot][part])
+			if it != null:
+				line.append(describe(it))
+		_label(" / ".join(line) if not line.is_empty() else "비어 있음 (기본형)", Vector2(270.0, 182.0 + slot * 70.0), SMALL, PAPER, 190.0)
+	_label("보조 캐릭터 (5단계부터 함께 싸운다)", Vector2(270.0, 308.0), BIG, PAPER)
+	for i in chars.size():
+		_button(support_rect(i), Config.CHARACTERS[chars[i]].name, true, profile.loadout.support == chars[i])
+	_label("보조의 장비", Vector2(270.0, 390.0), SMALL, PAPER)
+	_slot_box(slot_rect("support", "gear"), profile.loadout.support_gear, picking != null and typeof(picking.slot) == TYPE_STRING)
+	var reson := Rect2(560.0, 380.0, 100.0, 40.0)
+	draw_rect(reson, Color(PANEL, 0.5))
+	_label("공명 (5단계)", reson.position + Vector2(0.0, 12.0), SMALL, GREY, reson.size.x, true)
+	_button(BACK, "돌아가기")
+	_button(DEPART, "출발", Config.PLACE_LIST[profile.loadout.place].open, true)
+	if picking != null:
+		_list(choices(picking.part))
+
+
+func _slot_box(r: Rect2, id: int, lit: bool) -> void:
+	draw_texture_rect(_texture("ui_slot_selected" if lit else "ui_slot"), r, false)
+	var it = profile.item(id)
+	if it != null:
+		draw_texture_rect(_texture(icon(it, (steps / 10) % 4)), Rect2(r.position + Vector2(4.0, 2.0), Vector2(32.0, 36.0) if it.type == "spirit" else Vector2(32.0, 32.0)), false)
+
+
+## The list a prep slot opened: the bag's items of that type, then 비우기.
+func _list(items: Array) -> void:
+	var box := Rect2(670.0, 60.0, 270.0, 30.0 * (items.size() + 1) + 40.0)
+	draw_rect(box.grow(2.0), GOLD)
+	draw_rect(box, PANEL)
+	_label("가방에서 고르기", Vector2(box.position.x + 10.0, box.position.y + 6.0), SMALL, GOLD)
+	for i in items.size() + 1:
+		var r := list_rect(i)
+		if i == items.size():
+			_button(r, "비우기")
+			continue
+		var it: Dictionary = items[i]
+		draw_rect(r, Color(INK, 0.6))
+		draw_texture_rect(_texture(icon(it)), Rect2(r.position + Vector2(4.0, 3.0), Vector2(20.0, 20.0)), false)
+		_label(describe(it) + (" (끼는 중)" if profile.equipped(it.id) else ""), r.position + Vector2(30.0, 5.0), SMALL, PAPER)
+
+
+func _bag() -> void:
+	draw_texture(inn, Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
+	_label("가방", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
+	_points()
+	for i in profile.bag.size():
+		var it: Dictionary = profile.bag[i]
+		var r := bag_rect(i)
+		var lit: bool = it.id == selected or (mode == "trait" and it.id == second)
+		draw_texture_rect(_texture("ui_slot_selected" if lit else "ui_slot"), r, false)
+		draw_texture_rect(_texture(icon(it, (steps / 10 + i) % 4)), Rect2(r.position + Vector2(4.0, 2.0), Vector2(32.0, 36.0) if it.type == "spirit" else Vector2(32.0, 32.0)), false)
+		if profile.equipped(it.id):
+			draw_rect(Rect2(r.end - Vector2(8.0, 8.0), Vector2(6.0, 6.0)), GOLD)
+	if profile.bag.is_empty():
+		_label("비어 있다. 원정에서 혼불과 장비를 가져온다", BAG_AT + Vector2(0.0, 10.0), BIG, PAPER)
+	var it = profile.item(selected)
+	var panel := Rect2(600.0, 80.0, 330.0, 320.0)
+	draw_rect(panel, Color(INK, 0.6))
+	if it != null:
+		draw_texture_rect(_texture(icon(it, (steps / 10) % 4)), Rect2(panel.position + Vector2(130.0, 16.0), Vector2(64.0, 72.0) if it.type == "spirit" else Vector2(64.0, 64.0)), false)
+		_label(describe(it), panel.position + Vector2(0.0, 100.0), BIG, PAPER, panel.size.x, true)
+		var says: String = ("개성: " + Config.TRAITS[it.trait].name) if it.type == "spirit" else "형태: %s" % Config.FORMS[Config.GEAR[it.kind].form].name
+		_label(says, panel.position + Vector2(0.0, 124.0), SMALL, GOLD, panel.size.x, true)
+		if profile.equipped(it.id):
+			_label("원정 준비에서 끼고 있다", panel.position + Vector2(0.0, 146.0), SMALL, PAPER, panel.size.x, true)
+	if mode == "trait":
+		var a = profile.item(selected)
+		var b = profile.item(second)
+		_label("남길 개성을 고른다", Vector2(600.0, 396.0), SMALL, GOLD)
+		_button(bag_action(0), Config.TRAITS[a.trait].name, true, true)
+		_button(bag_action(1), Config.TRAITS[b.trait].name, true, true)
+	elif it != null:
+		_button(bag_action(0), "합치기", it.type == "spirit", mode == "merge")
+		_button(bag_action(1), "녹이기 (+%d)" % Config.LOOT.melt, it.type == "gear" and profile.can_melt(it.id))
+		_button(bag_action(2), "다시 뽑기", it.type == "gear", mode == "reroll")
+	if note != "":
+		_label(note, Vector2(0.0, 460.0), SMALL, GOLD, Config.VIEW.x, true)
+	_button(BACK, "돌아가기")
+
+
+func _codex() -> void:
+	draw_texture(inn, Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
+	_label("도감", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
+	var rows := [["정령", "spirit", Config.SPIRITS.keys()], ["장비 형태", "form", Config.FORMS.keys()], ["공명 (5단계)", "", []]]
+	for r in rows.size():
+		var y := 100.0 + r * 120.0
+		_label(rows[r][0], Vector2(120.0, y), BIG, GOLD)
+		for i in rows[r][2].size():
+			var id: String = rows[r][2][i]
+			var at := Vector2(280.0 + i * 120.0, y - 10.0)
+			var seen: bool = profile.codex[rows[r][1]].has(id)
+			var name := "orb_%s1_0" % id if r == 0 else "gear_icon_%s" % GEAR_ART[_gear_of(id)]
+			draw_texture_rect(_texture(name if seen else "ui_codex_empty"), Rect2(at, Vector2(48.0, 48.0)), false)
+			var label: String = (Config.SPIRITS[id].name + "령" if r == 0 else Config.FORMS[id].name) if seen else "?"
+			_label(label, at + Vector2(-20.0, 52.0), SMALL, PAPER, 88.0, true)
+	_button(BACK, "돌아가기")
+
+
+static func _gear_of(form: String) -> String:
+	for g in Config.GEAR:
+		if Config.GEAR[g].form == form:
+			return g
+	return "fan"
+
+
+func _settings() -> void:
+	draw_texture(inn, Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
+	_label("설정", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
+	var names := { "sharp": "선명하게 (정수 배율만)", "auto": "주 공격 자동" }
+	var keys: Array = profile.settings.keys()
+	for i in keys.size():
+		_button(toggle_rect(i), "%s: %s" % [names.get(keys[i], keys[i]), "켬" if profile.settings[keys[i]] else "끔"], true, profile.settings[keys[i]])
+	_button(BACK, "돌아가기")

@@ -11,10 +11,12 @@ const TouchTest := preload("res://tools/touch_test.gd")
 const RulesTest := preload("res://tools/rules_test.gd")
 const PartsTest := preload("res://tools/parts_test.gd")
 const ExpeditionTest := preload("res://tools/expedition_test.gd")
+const LoopTest := preload("res://tools/loop_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
 const Variety := preload("res://tools/variety.gd")
+const Progress := preload("res://tools/progress.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Painter := preload("res://src/art/painter.gd")
 
@@ -52,6 +54,11 @@ func _initialize() -> void:
 					return
 				b = read.build
 		print(Balance.run(b))
+		print("verify: PASS")
+		quit(0)
+		return
+	if args.has("--progress"):
+		print(Progress.run())
 		print("verify: PASS")
 		quit(0)
 		return
@@ -111,6 +118,13 @@ func _initialize() -> void:
 		printerr("expedition: " + line)
 	if exp.is_empty():
 		print("expedition: segments, elites, the boss, the cards and their rules, the 숯가마골 yokai, armor and affinity hold (%d scenes)" % ExpeditionTest.scenes().size())
+	else:
+		failed = true
+	var loop: Array = LoopTest.run()
+	for line in loop:
+		printerr("loop: " + line)
+	if loop.is_empty():
+		print("loop: the profile and its file, drops, the return, unlocks, the bag, the ★ cards and the menus hold (%d scenes)" % LoopTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

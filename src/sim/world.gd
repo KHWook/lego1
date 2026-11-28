@@ -21,7 +21,9 @@
 ## leaves a hand, "fire" { pos } where a patch starts burning; "hurt" { pos, dir } when he is hit, "healed"
 ## { pos, amount }; "spawn" { pos, kind }, "elite" { pos } and "boss" { pos } when such an enemy comes; "offer"
 ## { why } when cards are put on the table, "took" { id } when one is taken; "segment" { index } when one begins;
-## "fell" { pos } when he falls and "won" {} when the boss is down.
+## "shield" { pos } when 부적 방패 takes a hit;
+## "drop" { pos, type, kind } when something falls (World.loot); "fell" { pos } when he falls and "won" {} when the boss
+## is down.
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
@@ -32,10 +34,17 @@ const Build := preload("res://src/sim/build.gd")
 const InputFrame := preload("res://src/sim/input_frame.gd")
 const W := Config.WAVE
 const P := Config.PICKS
+const Profile := preload("res://src/sim/profile.gd")
+const GUARD_REACH := 70.0 # 금강: how far round him the block throws enemies back
+const GUARD_PUSH := 260.0
 
 var seed_value: int
 var build: Dictionary
 var cards_on := true # false: no cards are offered (the balance tool's run without cards)
+var options: Dictionary # from the profile (Profile.world_options): drop_seed, cap, cards_open, place
+var drop_rng # the drops' own stream (from the profile's drop seed), apart from the fight's rng
+var loot: Array = [] # what has fallen this expedition (Profile.draw_item), carried home by Profile.return_from
+var passed := 0 # segments passed, for 인연
 var rng
 var phase := "fight"
 var segment := 0
@@ -70,7 +79,9 @@ var taken: Array = [] # card ids taken, in order (fillers too), for the result s
 var events: Array = [] # what happened in the last step; see the top of this file
 
 
-func _init(seed_value_: int = 1, build_: Dictionary = {}, cards_on_ := true) -> void:
+func _init(seed_value_: int = 1, build_: Dictionary = {}, cards_on_ := true, options_: Dictionary = {}) -> void:
+	options = { "drop_seed": seed_value_, "cap": Config.STARTING.spirit_cap, "cards_open": [], "place": Config.PLACE }
+	options.merge(options_, true)
 	seed_value = seed_value_
 	build = build_ if not build_.is_empty() else Build.basic()
 	cards_on = cards_on_
@@ -98,6 +109,9 @@ func reset() -> void:
 	offer = []
 	rerolls = P.rerolls
 	taken = []
+	loot = []
+	passed = 0
+	drop_rng = SimRng.new(options.drop_seed)
 	player = Player.new(build, Config.PLAYER)
 	begin_segment(0)
 
@@ -257,6 +271,8 @@ func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
 ## The segment is over: the last one ends the expedition (its boss is down); another brings the herb pouch's heal
 ## and the card offer, and the next segment once a card is taken.
 func _segment_over() -> void:
+	passed += 1
+	_drop(Config.LOOT.drops.segment, player.pos)
 	if segment >= Config.SEGMENTS.size() - 1:
 		phase = "won"
 		tell("won", {})
@@ -514,6 +530,10 @@ func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, wha
 			d *= place.suffer
 		if s.trait == "hunter" and Config.BEATS.get(element, "") == e.T.element:
 			d *= Config.TRAITS.hunter.damage
+	if card("first_strike") > 0 and e.hp >= e.max_hp:
+		d *= 1.0 + value("first_strike")
+	if card("counter_element") > 0 and spirit != "" and Config.BEATS.get(Config.SPIRITS[spirit].element, "") == e.T.element:
+		d *= 1.0 + value("counter_element")
 	if not s.get("pierce", false):
 		d *= e.T.hard
 	if card("water") > 0 and e.frozen > 0 and spirit == "water":
@@ -667,11 +687,14 @@ func _killed(e, dir: Vector2, s: Dictionary) -> void:
 	if card("grudge_burst") > 0:
 		burst(e.pos, Config.CARDS.grudge_burst.radius, value("grudge_burst"), { "push": 0.0 }, "grudge", [e])
 	if e.boss:
+		passed += 1
+		_drop(Config.LOOT.drops.boss, e.pos)
 		for o in enemies:
 			o.dead = true # the boss's fall clears the field
 		phase = "won"
 		tell("won", {})
 	elif e.elite:
+		_drop(Config.LOOT.drops.elite, e.pos)
 		_offer("elite")
 
 
@@ -791,6 +814,13 @@ func _lands(e, shapes: Array, a: Dictionary) -> void:
 
 
 func _hurt_him(from: Vector2) -> void:
+	if player.shield():
+		tell("shield", { "pos": player.pos })
+		if card("diamond_guard") > 0: # 금강: the block throws back the enemies round him
+			for e in enemies:
+				if not e.dead and e.pos.distance_to(player.pos) <= GUARD_REACH:
+					e.hurt(0.0, player.pos, GUARD_PUSH)
+		return
 	if player.hurt(from):
 		tell("hurt", { "pos": player.pos, "dir": (player.pos - from).normalized() })
 		freeze = maxi(freeze, Config.FREEZE.hurt)
@@ -887,7 +917,7 @@ func fits_build(id: String) -> bool:
 ## slot, or its side has a slot free.
 func can_offer(id: String) -> bool:
 	var row: Dictionary = Config.CARDS[id]
-	if row.get("locked", false) or (row.side == "support" and not P.support_open) or not fits_build(id):
+	if (row.get("locked", false) and not options.cards_open.has(id)) or (row.side == "support" and not P.support_open) or not fits_build(id):
 		return false
 	if not row.get("needs", []).all(func(part): return card(part) > 0):
 		return false
@@ -976,3 +1006,13 @@ func take(id: String) -> void:
 	phase = "fight"
 	if offer_why == "segment":
 		begin_segment(segment + 1)
+
+
+# --- Loot -------------------------------------------------------------------------------------------------------
+
+## count things fall at at (Profile.draw_item, from the drops' own rng): into this expedition's loot, told "drop".
+func _drop(count: int, at: Vector2) -> void:
+	for i in count:
+		var it := Profile.draw_item(drop_rng, options.place, options.cap)
+		loot.append(it)
+		tell("drop", { "pos": at, "type": it.type, "kind": it.kind })

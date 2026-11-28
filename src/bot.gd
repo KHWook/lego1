@@ -28,6 +28,15 @@ const PREFER := ["herb_pouch", "sturdy", "flurry", "edge", "quick_hand", "fire",
 	"wider", "pierce_burst", "riposte", "iai_chain", "one_more", "range", "charm_stack", "charm_store", "water", "wood",
 	"wide", "breath", "light_foot", "roll_master", "grudge_burst", "rolled_ground", "rest", "whetstone", "sandals"]
 const HOME := Vector2(480.0, 300.0)
+const KEEP_GEAR := 2 # gear pieces of a kind it keeps; more are melted
+const SPIRIT_ORDER := ["fire", "metal", "water", "wood"] # the spirits it puts in first, at the same level
+## The gear it plays best with, by character, best first (what ./verify --variety's bot column shows).
+## Per slot (main, skill); gear not listed it leaves in the bag.
+const GEAR_ORDER := {
+	"swordsman": [["bell", "norigae"], ["fan", "knife", "norigae"]],
+	"archer": [["bell", "knife"], ["knife", "norigae", "fan"]],
+	"dosa": [["bell", "fan", "norigae"], ["bell", "knife", "fan"]],
+}
 const HOME_NEAR := 40.0
 
 
@@ -195,3 +204,55 @@ func _nearest(from: Vector2, list: Array):
 
 static func _steer(f: InputFrame, dir: Vector2) -> void:
 	f.stick = posmod(roundi(dir.angle() / (TAU / Config.STICK_DIRECTIONS)), Config.STICK_DIRECTIONS)
+
+
+# --- Between expeditions (the --progress tool and --bot demo runs) ---------------------------------------------
+
+## What the bot does at the inn: merges the spirits it can, melts the gear it has three or more of (keeping the two
+## best of a kind), buys every unlock it can (the cheapest first), and puts its best things in its slots.
+static func spend(p) -> Array:
+	var bought := []
+	var merged := true
+	while merged:
+		merged = false
+		for a in p.bag:
+			for b in p.bag:
+				if p.can_merge(a.id, b.id):
+					p.merge(a.id, b.id, a.id)
+					merged = true
+					break
+			if merged:
+				break
+	for kind in Config.GEAR:
+		var pieces: Array = p.bag.filter(func(it): return it.type == "gear" and it.kind == kind)
+		pieces.sort_custom(func(x, y): return x.grade > y.grade)
+		for it in pieces.slice(KEEP_GEAR):
+			p.melt(it.id)
+	var more := true
+	while more:
+		more = false
+		var can: Array = Config.UNLOCKS.keys().filter(func(id): return p.can_unlock(id))
+		can.sort_custom(func(x, y): return Config.UNLOCKS[x].cost < Config.UNLOCKS[y].cost)
+		if not can.is_empty():
+			p.unlock(can[0])
+			bought.append(can[0])
+			more = true
+	equip(p)
+	return bought
+
+
+## Puts the best two spirits (highest level; fire and metal first, the damage ones) and gear pieces (GEAR_ORDER, then
+## the highest grade)
+## in the two slots, the best in the main attack.
+static func equip(p) -> void:
+	var spirits: Array = p.bag.filter(func(it): return it.type == "spirit")
+	spirits.sort_custom(func(x, y): return x.level > y.level or (x.level == y.level and SPIRIT_ORDER.find(x.kind) < SPIRIT_ORDER.find(y.kind)))
+	var taken := []
+	for i in 2:
+		p.loadout.slots[i].spirit = spirits[i].id if i < spirits.size() else 0
+		var order: Array = GEAR_ORDER[p.loadout.character][i]
+		var gear: Array = p.bag.filter(func(it): return it.type == "gear" and order.has(it.kind) and not taken.has(it.id))
+		gear.sort_custom(func(x, y): return order.find(x.kind) < order.find(y.kind) or (x.kind == y.kind and x.grade > y.grade))
+		p.loadout.slots[i].gear = gear[0].id if not gear.is_empty() else 0
+		if not gear.is_empty():
+			taken.append(gear[0].id)

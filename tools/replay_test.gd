@@ -15,14 +15,14 @@ static func digest(w) -> String:
 	var p = w.player
 	var nums := PackedFloat64Array([w.time, w.steps, w.freeze, w.came, w.kills, w.plan.size(), w.enemies.size(),
 		p.pos.x, p.pos.y, p.vel.x, p.vel.y, p.face.x, p.face.y, p.aim.x, p.aim.y, p.hp, p.act_t, p.invuln,
-		p.skill_cool, p.roll_cool, p.walked, w.dealt, w.shots.size(), w.rains.size(), w.zones.size()])
+		p.skill_cool, p.roll_cool, p.walked, w.dealt, w.shots.size(), w.rains.size(), w.zones.size(), w.loot.size()])
 	for e in w.enemies:
 		nums.append_array([e.pos.x, e.pos.y, e.hp, e.t, e.cool, e.stagger, e.face.x, e.face.y, e.burn_stacks, e.slow, e.frozen])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(nums.to_byte_array())
 	var states := ",".join(w.enemies.map(func(e): return e.state))
-	ctx.update(("%s|%s|%s|%s" % [w.rng.state(), w.phase, p.action, states]).to_utf8_buffer())
+	ctx.update(("%s|%s|%s|%s|%s" % [w.rng.state(), w.phase, p.action, states, JSON.stringify(w.loot)]).to_utf8_buffer())
 	return ctx.finish().hex_encode().substr(0, 16)
 
 
