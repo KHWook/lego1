@@ -103,7 +103,7 @@ const STINGS := {
 	] },
 }
 ## The one place a situation picks its music: situation -> a loop of LOOPS (made here), a "res://" path (a recording,
-## loaded), or "" (quiet). The underworld and the choice after the boss come with stage 6; their names are kept here.
+## loaded), or "" (quiet). The choice after the first boss plays the underworld's loop (stage 6).
 const SOURCES := { "inn": "inn", "early": "early", "deep": "deep", "boss": "boss", "underworld": "underworld",
 	"choice": "underworld", "ending": "" }
 ## The dense layer each loop takes below TIGHT_BELOW (none for the inn and the underworld).
@@ -135,6 +135,10 @@ static func situation(w, in_menu: bool) -> String:
 		return "inn"
 	if w.phase == "won" or w.phase == "dead":
 		return "ending"
+	if w.phase == "choice": # 보스 뒤 선택: the rift is open
+		return "choice"
+	if w.deep: # 저승 어귀, its 저승차사 too
+		return "underworld"
 	for e in w.enemies:
 		if e.boss and not e.dead:
 			return "boss"

@@ -306,7 +306,7 @@ func _result() -> void:
 		var p: Dictionary = returned.parts
 		_label("구간 %d · 보스 %d · 도감 새 칸 %d · 공명 %d" % [p.segment, p.boss, p.codex, p.get("resonance", 0)], Vector2(box.position.x, box.position.y + 192.0), SMALL, PAPER, box.size.x, true)
 	if world.deep and world.bosses >= 2: # 저승차사 fell: its words (the first time through a place, it says it will come back)
-		var first: bool = not returned.is_empty() and returned.new.any(func(n): return n[0] == "secret")
+		var first: bool = not returned.is_empty() and returned.new.any(func(n): return n[0] == "secret" and n[1] == Config.SECRETS[world.options.place][0])
 		_label(Story.CHASA.first if first else Story.CHASA.again, Vector2(box.position.x, box.position.y + 212.0), SMALL, RED, box.size.x, true)
 	_label("J · Space · 터치: 주막으로", Vector2(box.position.x, box.end.y - 26.0), SMALL, GOLD, box.size.x, true)
 

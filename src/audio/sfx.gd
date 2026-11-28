@@ -92,6 +92,17 @@ const SOUNDS := {
 	"shards": [{ "kind": "metal", "at": 0.0, "secs": 0.25, "vol": 0.2, "f0": 1700.0, "ratios": [1.0, 1.29, 1.83], "decay": 16.0 },
 		{ "kind": "crackle", "at": 0.0, "secs": 0.2, "vol": 0.25, "rate": 80.0 }],
 	"eat": [{ "kind": "noise", "at": 0.0, "secs": 0.3, "vol": 0.3, "c0": 400.0, "c1": 300.0, "flutter": 25.0 }],
+	# 저승 어귀 (stage 6)
+	"chasa_chain": [{ "kind": "noise", "at": 0.0, "secs": 0.22, "vol": 0.22, "c0": 1800.0, "c1": 900.0, "shape": "swell" },
+		{ "kind": "metal", "at": 0.04, "secs": 0.12, "vol": 0.16, "f0": 1900.0, "ratios": [1.0, 1.43, 2.17], "decay": 26.0 },
+		{ "kind": "metal", "at": 0.1, "secs": 0.12, "vol": 0.16, "f0": 2100.0, "ratios": [1.0, 1.43, 2.17], "decay": 26.0 },
+		{ "kind": "metal", "at": 0.16, "secs": 0.14, "vol": 0.15, "f0": 1750.0, "ratios": [1.0, 1.43, 2.17], "decay": 24.0 }],
+	"mark_land": [{ "kind": "metal", "at": 0.0, "secs": 1.0, "vol": 0.36, "f0": 196.0, "ratios": [1.0, 1.006, 2.4, 3.1], "decay": 3.0 },
+		{ "kind": "noise", "at": 0.0, "secs": 0.2, "vol": 0.34, "c0": 900.0, "c1": 200.0 }],
+	"scatter": [{ "kind": "noise", "at": 0.0, "secs": 0.3, "vol": 0.16, "c0": 2400.0, "c1": 6000.0, "shape": "swell" },
+		{ "kind": "tone", "at": 0.0, "secs": 0.28, "vol": 0.12, "wave": "sine", "f0": 900.0, "f1": 2400.0 }],
+	"pounce": [{ "kind": "noise", "at": 0.0, "secs": 0.5, "vol": 0.24, "c0": 200.0, "c1": 900.0, "shape": "swell" },
+		{ "kind": "voice", "at": 0.05, "secs": 0.45, "vol": 0.1, "f0": 110.0, "f1": 150.0, "formants": [400.0, 900.0] }],
 	# the expedition
 	"segment": [{ "kind": "tone", "at": 0.0, "secs": 0.3, "vol": 0.34, "wave": "sine", "f0": 100.0, "f1": 58.0, "decay": 8.0 },
 		{ "kind": "noise", "at": 0.0, "secs": 0.05, "vol": 0.2, "c0": 1500.0, "c1": 900.0 }],
@@ -114,10 +125,12 @@ const OWN := { "swordsman": "sword", "archer": "", "dosa": "" }
 const SHOTS := { "archer": "arrow", "dosa": "talisman" } # what a character's shot sounds like
 ## The yokai that laugh as they wind up.
 const LAUGH := ["dokkaebi"]
+## The yokai whose wind-up has a sound of its own (on top of the tick), heard as the tick is: near him on screen.
+const WIND_UP := { "eod": "pounce" }
 ## Events that sound as themselves (their kind is a name above).
 const AS_ITSELF := ["kill", "chain", "freeze", "thaw", "burst", "rain", "seal", "hurt", "roll", "dash", "healed", "shield",
 	"ally_up", "ally_hurt", "ally_fell", "boss", "smash", "fire", "throw", "dive", "emerge", "grab", "blown", "harden", "shards",
-	"eat", "segment", "drop", "offer", "took"]
+	"eat", "segment", "drop", "offer", "took", "chasa_chain", "mark_land", "scatter"]
 ## Events that play a sting (src/audio/music.gd STINGS).
 const STING_EVENTS := { "elite": "elite", "won": "return", "fell": "fell" }
 
@@ -288,6 +301,8 @@ class Ears:
 					out.append("warn")
 				elif en != null and _near(w, en):
 					out.append("telegraph")
+				if WIND_UP.has(e.enemy) and en != null and _near(w, en): # 어둑시니 draws in its breath
+					out.append(WIND_UP[e.enemy])
 				if LAUGH.has(e.enemy):
 					out.append("dokkaebi")
 				return out

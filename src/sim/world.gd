@@ -27,7 +27,8 @@
 ## "drop" { pos, type, kind } when something falls (World.loot); "fell" { pos } when he falls and "won" {} when the boss
 ## is down; "choice" {} when the first boss is down and "deeper" {} when he goes on; "scatter" { pos } when a 혼 is
 ## struck and "revive" { pos, kind } when one gets up again; "mark" { pos } when 저승차사 writes his name and
-## "grab" { pos, from } when a hand or a chain takes hold of him.
+## "grab" { pos, from } when a hand or a chain takes hold of him, "chasa_chain" { pos } when 저승차사 throws its chain and
+## "mark_land" { pos } when its name lands on him.
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
@@ -914,6 +915,7 @@ func attack_step(e) -> void:
 		"chain": # 저승차사's chain: caught, he is hurt and pulled to it until he rolls (Player.grab)
 			if e.t == a.telegraph:
 				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "chain" })
+				tell("chasa_chain", { "pos": e.pos })
 				if in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
 					_hurt_him(e.pos, a.damage)
 					player.grab(e, a)
@@ -1417,6 +1419,7 @@ func _marks() -> void:
 		m.left -= 1
 		if m.left == 0:
 			tell("smash", { "pos": player.pos, "radius": m.radius })
+			tell("mark_land", { "pos": player.pos })
 			_hurt_him(player.pos, m.damage)
 	marks = marks.filter(func(m): return m.left > 0)
 
