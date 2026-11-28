@@ -20,6 +20,7 @@ const Hud := preload("res://src/hud.gd")
 const Build := preload("res://src/sim/build.gd")
 const Save := preload("res://src/save.gd")
 const Menu := preload("res://src/menu.gd")
+const Sound := preload("res://src/audio/sound.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -79,6 +80,7 @@ var menu # src/menu.gd
 var in_menu := false
 var build_flag := false # --build=... plays that build instead of the loadout's
 var returned := {} # what the expedition just over brought home (Profile.return_from), once it is over
+var sound # src/audio/sound.gd: it listens to the world and plays
 
 
 func _ready() -> void:
@@ -139,6 +141,8 @@ func _ready() -> void:
 	menu.depart.connect(start)
 	layer.add_child(menu)
 	add_child(layer)
+	sound = Sound.new()
+	add_child(sound)
 	menu.visible = false
 	if bot == null and not build_flag and shot == "" and start_segment == 0:
 		_to_menu("inn")
@@ -268,6 +272,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		world.step(with_auto(f, auto or touch.on))
 	effects.step(world)
+	sound.after_step(world)
 	position = effects.offset() # the field shakes; the HUD and the controls are on their own layer
 	hud.show_world(world)
 	queue_redraw()
@@ -323,8 +328,9 @@ func _again() -> void:
 		_to_menu(screen_first if bot != null else "inn")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	touch.frame()
+	sound.frame(delta, world, in_menu, profile.settings.music)
 	if shot != "" and _shot_now():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot)

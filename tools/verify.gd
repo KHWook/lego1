@@ -13,6 +13,7 @@ const PartsTest := preload("res://tools/parts_test.gd")
 const ExpeditionTest := preload("res://tools/expedition_test.gd")
 const LoopTest := preload("res://tools/loop_test.gd")
 const ContentTest := preload("res://tools/content_test.gd")
+const SoundTest := preload("res://tools/sound_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -137,6 +138,13 @@ func _initialize() -> void:
 		printerr("content: " + line)
 	if content.is_empty():
 		print("content: 물안개 나루 and 쇠부리터's yokai, the tiers, the support character, the resonances and the inn's release, filter and sort hold (%d scenes)" % ContentTest.scenes().size())
+	else:
+		failed = true
+	var sound: Array = SoundTest.run()
+	for line in sound:
+		printerr("sound: " + line)
+	if sound.is_empty():
+		print("sound: situations pick their loops on the beat, the dense layer, the duck, effects once a step, gear and spirits, the setting and the samples hold (%d scenes)" % SoundTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

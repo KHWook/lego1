@@ -19,7 +19,7 @@ var next_id := 1
 var codex := { "spirit": [], "form": [], "resonance": [] } # what has been brought home (spirit ids, gear forms) and set off (resonance keys, "coop:main/support")
 var runs := 0
 var wins := 0
-var settings := { "sharp": false, "auto": false }
+var settings := { "sharp": false, "auto": false, "music": true }
 ## The loadout last chosen on the prep screen: the place, the character, each slot's gear and spirit (item ids, 0 for
 ## none), the support character and its gear (chosen now, fighting from stage 5).
 var loadout := { "place": "sutgamagol", "character": "swordsman", "slots": [{ "gear": 0, "spirit": 0 }, { "gear": 0, "spirit": 0 }],

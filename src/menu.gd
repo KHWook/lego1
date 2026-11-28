@@ -659,7 +659,7 @@ func _settings() -> void:
 	draw_texture(inn, Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
 	_label("설정", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
-	var names := { "sharp": "선명하게 (정수 배율만)", "auto": "주 공격 자동" }
+	var names := { "sharp": "선명하게 (정수 배율만)", "auto": "주 공격 자동", "music": "음악 (효과음은 그대로)" }
 	var keys: Array = profile.settings.keys()
 	for i in keys.size():
 		_button(toggle_rect(i), "%s: %s" % [names.get(keys[i], keys[i]), "켬" if profile.settings[keys[i]] else "끔"], true, profile.settings[keys[i]])
