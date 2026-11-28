@@ -229,8 +229,8 @@ static func _unlocks() -> Array:
 		out.append("unlocks: the costs were not paid")
 	if not p.characters().has("dosa") or not p.places().has("mulangae") or p.spirit_cap() != 3:
 		out.append("unlocks: the dosa, 물안개 나루 or cap 3 did not open")
-	if Config.PLACE_LIST.mulangae.open:
-		out.append("unlocks: 물안개 나루 can be chosen before it has a fight (stage 5)")
+	if not Config.PLACE_LIST.mulangae.open:
+		out.append("unlocks: 물안개 나루 cannot be chosen (it has its fight since stage 5)")
 	var w := World.new(1, Build.basic(), true, p.world_options())
 	if not w.can_offer("double_roll") or w.can_offer("overflow"):
 		out.append("unlocks: card tier 1 did not open exactly its ★ cards")

@@ -83,7 +83,7 @@ func frame(w) -> InputFrame:
 	if ranged and d < KEEP_OFF:
 		_steer(f, -to)
 		return f
-	if d <= reach * IN_REACH + foe.T.radius:
+	if d <= reach * IN_REACH + foe.radius:
 		if absf(p.face.angle_to(to)) > TURN and p.action == "":
 			_steer(f, to) # one step toward it turns the facing
 		else:
@@ -238,7 +238,15 @@ static func spend(p) -> Array:
 			bought.append(can[0])
 			more = true
 	equip(p)
+	_go(p)
 	return bought
+
+
+## Where the bot goes next: the hardest place it can go to (Config.PLACES tier).
+static func _go(p) -> void:
+	for place in p.places():
+		if Config.PLACE_LIST[place].open and Config.PLACES[place].tier > Config.PLACES[p.loadout.place].tier:
+			p.loadout.place = place
 
 
 ## Puts the best two spirits (highest level; fire and metal first, the damage ones) and gear pieces (GEAR_ORDER, then
@@ -256,3 +264,7 @@ static func equip(p) -> void:
 		p.loadout.slots[i].gear = gear[0].id if not gear.is_empty() else 0
 		if not gear.is_empty():
 			taken.append(gear[0].id)
+	var sup_order: Array = GEAR_ORDER[p.loadout.support][0] if GEAR_ORDER.has(p.loadout.support) else []
+	var left: Array = p.bag.filter(func(it): return it.type == "gear" and not taken.has(it.id))
+	left.sort_custom(func(x, y): return sup_order.find(x.kind) < sup_order.find(y.kind) or (x.kind == y.kind and x.grade > y.grade))
+	p.loadout.support_gear = left[0].id if not left.is_empty() else 0

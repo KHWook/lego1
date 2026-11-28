@@ -50,14 +50,14 @@ Godot 내장 물리(`CharacterBody2D`, `move_and_slide`)는 게임 규칙에 쓰
 | A2 | 화면이 이름으로 찾는 그림(검객 다섯 방향의 모든 동작, 도깨비 세 방향, 칼 궤적과 돌진 줄)은 전부 그려져 있다. 그림 세션이 이름을 바꾸면 여기서 잡힌다 | `Painter.problems()` (`./verify`의 art 줄) |
 | A3 | 그림에 묶인 전투 시간(세 캐릭터의 기본 주 공격과 보조 기술이 나가는 스텝과 길이, 구르기, 피격, 모든 적 공격의 길이와 예고: 일반 0.4초, 정예는 더 길게, 보스는 앞에 멈춤(`pre`)을 더해 0.8초 이상)은 그 그림의 프레임 길이(`Sprites.MD_TIMING`, `DOK_TIMING`)와 같다. 칼이 닿는 스텝과 칼이 보이는 프레임이 어긋나지 않게 | `Painter.timing_problems()` (`./verify`의 art 줄, 자체 bad/good은 `walk_test`의 `_a3`) |
 | A4 | 화면에 쓰는 글자(`src/`의 문자열에서 ASCII가 아닌 것, 그림 격자인 `sprites.gd`와 `# fonts-ok` 줄은 빼고)는 전부 픽셀 폰트에 있다 | `Hud.font_problems()` (`./verify`의 fonts 줄, 자체 bad/good 포함) |
-| R1 | 전투 규칙을 더하면 그 규칙을 보여 주는 장면을 `tools/rules_test.gd`(원정·카드·요괴는 `tools/expedition_test.gd`)에, 스킬 부품(형태 칸, 정령, 개성, 옵션)을 더하면 그 부품의 테스트를 `tools/parts_test.gd`에 더한다 | 장면 테스트(`./verify`의 rules 줄) + 글 |
+| R1 | 전투 규칙을 더하면 그 규칙을 보여 주는 장면을 `tools/rules_test.gd`(원정·카드·숯가마골 요괴는 `tools/expedition_test.gd`, 5단계의 장소·요괴·보조 캐릭터·공명은 `tools/content_test.gd`)에, 스킬 부품(형태 칸, 정령, 개성, 옵션)을 더하면 그 부품의 테스트를 `tools/parts_test.gd`에 더한다 | 장면 테스트(`./verify`의 rules 줄) + 글 |
 | V1 | `project.godot`의 뷰포트가 `Config.VIEW`(960×540)와 같다 | check V1(`Checks.project`, 자체 bad/good 포함) |
 | B1 | `src/`와 `tools/`의 스크립트는 전부 컴파일된다. 리플레이가 부르지 않는 화면 쪽 스크립트도 포함 | check B1 |
 
 예외는 그 줄 끝에 `# check-ok: <이유>`. 이유 없는 예외는 받지 않는다.
 
 ## 4. 완료의 정의 (G)
-- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 글자와 폰트 + 사건 대조(빌드 둘이 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
+- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
 - G2. 게임플레이가 바뀌면 `./verify --update-golden`으로 일부러 다시 기록하고 DECISIONS에 남긴다. 골든 직접 편집은 막혀 있다(`.claude/settings.json`의 deny).
 - G3. 말이 아니라 증거. 검사 출력, 렌더한 프레임, 리플레이 결과를 보여준다.
 - G4. 검사도 검사한다. 규칙마다 `bad`/`good` 줄이 있고 `./verify`가 매번 자체 테스트를 돌린다. B1만 예외다(깨진 스크립트를 부르면 통과하는 실행에도 오류 줄이 찍힌다). B1은 심어 본 오류로 확인했다(`docs/DECISIONS.md`).

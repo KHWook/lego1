@@ -12,6 +12,7 @@ const RulesTest := preload("res://tools/rules_test.gd")
 const PartsTest := preload("res://tools/parts_test.gd")
 const ExpeditionTest := preload("res://tools/expedition_test.gd")
 const LoopTest := preload("res://tools/loop_test.gd")
+const ContentTest := preload("res://tools/content_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -53,7 +54,11 @@ func _initialize() -> void:
 					quit(1)
 					return
 				b = read.build
-		print(Balance.run(b))
+		var place := "sutgamagol"
+		for a in args:
+			if a.begins_with("--place="):
+				place = a.substr(8)
+		print(Balance.run(b, Balance.SEEDS, place))
 		print("verify: PASS")
 		quit(0)
 		return
@@ -125,6 +130,13 @@ func _initialize() -> void:
 		printerr("loop: " + line)
 	if loop.is_empty():
 		print("loop: the profile and its file, drops, the return, unlocks, the bag, the ★ cards and the menus hold (%d scenes)" % LoopTest.scenes().size())
+	else:
+		failed = true
+	var content: Array = ContentTest.run()
+	for line in content:
+		printerr("content: " + line)
+	if content.is_empty():
+		print("content: 물안개 나루 and 쇠부리터's yokai, the tiers, the support character, the resonances and the inn's release, filter and sort hold (%d scenes)" % ContentTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

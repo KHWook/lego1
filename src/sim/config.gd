@@ -205,9 +205,43 @@ const OPTIONS := {
 }
 const GRADES := { "하": 0.0, "중": 0.5, "상": 1.0, "low": 0.0, "mid": 0.5, "high": 1.0 }
 
-## Resonances (공명, stage 5): a named skill for one character + gear + spirit. Each will be keyed
-## "character/gear/spirit" and hold the same { time, mul, set } as a FORMS cell, laid over the basic reading. None yet.
-const RESONANCES := {}
+## Resonances (docs/CONCEPT.md, 공명 6): a named skill for one character + gear + spirit in one slot, keyed
+## "character/gear/spirit". Each holds the same { time, mul, set } as a FORMS cell, laid over the basic reading
+## (Skill.assemble), and its slot ("main" or "skill"). What its set's own keys do (World, Player):
+## fire_trail: each sweep leaves a burning patch (radius, steps, damage) where it cut; blade: each sweep also flies as
+## a piercing blade (speed, range, share of the blow); net: the arrows of one volley are joined by metal, and an
+## enemy between two of them takes net_share of a blow once; ice_pierce: an arrow freezes what it goes through (an
+## elite or a boss only slows) and bursts ice (radius, share) at the last one; pull: a seal draws enemies to its middle
+## at this many px/s; and 불비 turns the dosa's charm into falling fire (a rain).
+const RESONANCES := {
+	"swordsman/fan/fire": { "name": "들불", "slot": "main", "text": "벤 자리에 불길이 남는다",
+		"set": { "fire_trail": { "radius": 28.0, "steps": 120, "tick": 20, "damage": 0.1 } } },
+	"swordsman/bell/wood": { "name": "솔바람 검", "slot": "main", "text": "베기가 바람 칼날로 날아간다",
+		"set": { "blade": { "speed": 320.0, "range": 200.0, "radius": 10.0, "share": 0.5 } } },
+	"archer/norigae/metal": { "name": "쇠그물", "slot": "main", "text": "갈래 화살 사이를 쇠 기운이 줄로 잇는다",
+		"set": { "net": { "share": 0.25, "width": 10.0 } } },
+	"archer/knife/water": { "name": "얼음살", "slot": "main", "text": "꿰뚫린 적이 얼고, 마지막 적에서 얼음이 터진다",
+		"set": { "ice_pierce": { "freeze": 30, "radius": 32.0, "share": 0.35 } } },
+	"dosa/fan/water": { "name": "소용돌이", "slot": "skill", "text": "부적진이 적을 가운데로 끌어당긴다",
+		"set": { "pull": 50.0 } },
+	"dosa/norigae/fire": { "name": "불비", "slot": "main", "text": "부적 대신 불덩이가 여러 개 떨어진다",
+		"set": { "kind": "rain", "count": 2, "radius": 22.0, "delay": 20, "reach": 220.0, "ahead": 100.0, "damage": 0.3,
+			"thorns": 0, "thorn_damage": 0.0, "tick": 30, "fireball": true } },
+}
+## Co-op resonances (협동 공명 3): the main character + the support character, keyed "main/support". cover: the
+## support goes first for what the main one last cut; mark: an arrow that hits lays a small seal under the enemy
+## (radius, steps, tick, damage; once every again steps per enemy); guard: the support keeps close and pushes harder.
+const COOPS := {
+	"swordsman/archer": { "name": "엄호", "text": "검객이 벤 적을 궁수가 먼저 노린다", "cover": true },
+	"archer/dosa": { "name": "표적 부적", "text": "궁수가 맞힌 적 발밑에 작은 부적진이 깔린다",
+		"mark": { "radius": 20.0, "steps": 90, "tick": 30, "damage": 0.25, "again": 90 } },
+	"dosa/swordsman": { "name": "호위", "text": "검객이 도사 곁을 지키며 적을 밀어낸다", "guard": { "near": 40.0, "push": 2.0 } },
+}
+
+## The support character (docs/CONCEPT.md, 보조 캐릭터): one slot (its main attack) with one gear piece and no spirit,
+## used by itself (src/sim/ally.gd). hp: what it can take; down: steps it lies after falling (든든한 동료: steady); it
+## keeps within follow px of him, starts follow_from px off, and looks for enemies within look px of him.
+const SUPPORT := { "hp": 3, "down": 900, "follow": 90.0, "look": 220.0, "start": Vector2(-30.0, 10.0) }
 
 ## The roll: slides from step slide_from to slide_until at speed, unhurt until invuln; 26 steps in all (3+3+5+5+4+6).
 ## cooldown: steps from its start until the next (about 1.5 s, docs/CONCEPT.md).
@@ -268,7 +302,7 @@ const ENEMIES := {
 	},
 	"hwama": {
 		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 22.0, "hard": 1.0, "element": "fire",
-		"armor": true, "move": "walk", "reach": 90.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
+		"armor": true, "boss": true, "move": "walk", "reach": 90.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
 		"attacks": [
 			{ "id": "summon", "do": "summon", "motion": "summon", "steps": 64, "telegraph": 48, "pre": 8, "within": 2000.0,
@@ -280,31 +314,119 @@ const ENEMIES := {
 		],
 	},
 	"bulgasari": {
-		"name": "불가사리", "art": "dokkaebi", "ways": 4, "hp": 6.0, "speed": 35.0, "radius": 13.0, "hard": 0.5, "element": "metal",
+		"name": "불가사리", "art": "gsr", "ways": 4, "hp": 5.0, "speed": 32.0, "radius": 13.0, "size_from": "gsr_down_idle0", "hard": 0.5, "element": "metal",
 		"armor": false, "move": "walk", "reach": 36.0, "keep": 0.0, "cooldown": 70, "stagger": 10, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 26.0, "apart_push": 4.0,
-		"attacks": [{ "id": "smash", "do": "smash", "motion": "attack", "steps": 43, "telegraph": 24, "within": 36.0,
-			"cooldown": 0, "damage": 1, "ahead": 20.0, "radius": 22.0 }],
+		"attacks": [{ "id": "roll", "do": "charge", "motion": "roll", "steps": 44, "telegraph": 24, "within": 180.0, "beyond": 50.0,
+			"cooldown": 300, "damage": 1, "length": 130.0, "width": 26.0, "move": 12, "trail": 0 }],
+	},
+	"mul": {
+		"name": "물귀신", "art": "mul", "ways": 4, "hp": 3.0, "speed": 38.0, "radius": 12.0, "hard": 1.0, "element": "water",
+		"armor": false, "move": "walk", "reach": 110.0, "keep": 0.0, "cooldown": 120, "stagger": 15, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 24.0, "apart_push": 4.0,
+		"attacks": [{ "id": "pull", "do": "pull", "motion": "pull", "steps": 51, "telegraph": 24, "within": 140.0,
+			"cooldown": 0, "damage": 1, "length": 150.0, "width": 20.0, "grab": 90, "pull": 90.0, "slow": 0.5 }],
+	},
+	"gsd": {
+		"name": "그슨대", "art": "gsd", "ways": 4, "hp": 2.0, "speed": 45.0, "radius": 7.0, "hard": 1.0, "element": "water",
+		"armor": false, "move": "float", "reach": 16.0, "keep": 0.0, "cooldown": 40, "stagger": 10, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 18.0, "apart_push": 3.0,
+		## it grows a stage every grow steps (three stages): radius, hp share of a stage-1's, speed, its blow's radius
+		"grow": 480, "stages": [{ "radius": 7.0, "hp": 1.0, "speed": 45.0, "blow": 18.0 }, { "radius": 12.0, "hp": 2.2, "speed": 55.0, "blow": 26.0 },
+			{ "radius": 18.0, "hp": 4.0, "speed": 64.0, "blow": 36.0 }],
+		"attacks": [{ "id": "smash", "do": "smash", "motion": "float", "steps": 40, "telegraph": 24, "within": 20.0,
+			"cooldown": 0, "damage": 1, "ahead": 0.0, "radius": 18.0 }],
+	},
+	"jara": {
+		"name": "자라 장군", "art": "jara", "ways": 8, "hp": 22.0, "speed": 32.0, "radius": 20.0, "hard": 1.0, "element": "water",
+		"armor": true, "move": "walk", "reach": 70.0, "keep": 0.0, "cooldown": 60, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 34.0, "apart_push": 4.0,
+		## its shell takes front blows: one that is not pierce from within shell radians of its facing does shell_damage
+		## of itself; while it guards, none gets through
+		"shell": deg_to_rad(70.0), "shell_damage": 0.2,
+		"attacks": [
+			{ "id": "guard", "do": "guard", "motion": "guard", "steps": 52, "telegraph": 8, "within": 70.0, "cooldown": 300, "damage": 0 },
+			{ "id": "spit", "do": "spit", "motion": "spit", "steps": 60, "telegraph": 36, "within": 200.0, "cooldown": 150,
+				"damage": 1, "length": 180.0, "width": 40.0, "push": 320.0 },
+		],
+	},
+	"imugi": {
+		"name": "이무기", "art": "imu", "ways": 8, "hp": 150.0, "speed": 70.0, "radius": 20.0, "hard": 1.0, "element": "water",
+		"armor": true, "boss": true, "move": "walk", "reach": 120.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
+		## its body: segments following the head's path, spacing steps of it apart, each segment_radius (thinning to the tail)
+		"segments": 8, "spacing": 6, "segment_radius": [14.0, 10.0],
+		"attacks": [
+			{ "id": "dive", "do": "dive", "motion": "dive", "steps": 66, "telegraph": 48, "pre": 18, "within": 2000.0, "cooldown": 220,
+				"damage": 1, "radius": 44.0 },
+			{ "id": "jet", "do": "jet", "motion": "jet", "steps": 72, "telegraph": 48, "pre": 24, "within": 300.0, "cooldown": 120,
+				"damage": 1, "length": 320.0, "width": 26.0 },
+			{ "id": "coil", "do": "coil", "motion": "coil", "steps": 80, "telegraph": 54, "within": 220.0, "cooldown": 420,
+				"damage": 1, "radius": 110.0, "inner": 0.82, "trap": 180 },
+		],
+	},
+	"soe": {
+		"name": "쇠도깨비", "art": "soe", "ways": 4, "hp": 4.0, "speed": 50.0, "radius": 12.0, "hard": 1.0, "element": "metal",
+		"armor": false, "move": "keep", "reach": 0.0, "keep": 120.0, "cooldown": 210, "stagger": 15, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 24.0, "apart_push": 4.0,
+		"attacks": [{ "id": "spin", "do": "spin", "motion": "spin", "steps": 41, "telegraph": 24, "within": 170.0,
+			"cooldown": 0, "damage": 1, "count": 5, "length": 150.0, "width": 14.0 }],
+	},
+	"pul": {
+		"name": "풀무 귀신", "art": "pul", "ways": 8, "hp": 18.0, "speed": 40.0, "radius": 16.0, "hard": 1.0, "element": "metal",
+		"armor": true, "move": "keep", "reach": 0.0, "keep": 140.0, "cooldown": 60, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 30.0, "apart_push": 4.0,
+		"attacks": [
+			{ "id": "blow", "do": "blow", "motion": "blow", "steps": 57, "telegraph": 36, "within": 200.0, "cooldown": 160,
+				"damage": 0, "radius": 170.0, "push": 380.0 },
+			{ "id": "harden", "do": "harden", "motion": "harden", "steps": 50, "telegraph": 36, "within": 2000.0, "cooldown": 420,
+				"damage": 0, "radius": 180.0, "harden": 360, "hard": 0.5 },
+		],
+	},
+	"gb": {
+		"name": "거대 불가사리", "art": "gb", "ways": 8, "hp": 50.0, "speed": 40.0, "radius": 24.0, "hard": 1.0, "element": "metal",
+		"armor": true, "boss": true, "move": "walk", "reach": 70.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 44.0, "apart_push": 4.0,
+		## its armour: layers, each layer_hp of damage before the next; while any is on, damage is layer_take of itself but
+		## from fire or pierce; a broken layer drops scraps it can eat to grow a layer back (eat_reach px from one).
+		"layers": 3, "layer_hp": 16.0, "layer_take": 0.5, "scraps": 3, "eat_reach": 40.0,
+		"attacks": [
+			{ "id": "eat", "do": "eat", "motion": "eat", "steps": 30, "telegraph": 14, "within": 2000.0, "cooldown": 120, "damage": 0 },
+			{ "id": "roll", "do": "charge", "motion": "roll", "steps": 70, "telegraph": 48, "pre": 12, "within": 320.0, "beyond": 100.0,
+				"cooldown": 200, "damage": 1, "length": 260.0, "width": 46.0, "move": 12, "trail": 150, "trail_what": "molten" },
+		],
 	},
 }
 const DOKKAEBI := ENEMIES.dokkaebi
 ## What ice does to an elite or a boss instead of freezing it (자는 동안 정한 것): it slows it this much for as long.
 const ARMOR_ICE_SLOW := 0.6
 
-## The places (docs/CONCEPT.md, 장소 3). 숯가마골 is the one built so far. strong: the element its enemies resist (damage from
-## a skill of that spirit x resist); weak: the one they suffer (x suffer). colour: its elite marker's ring.
+## The places (docs/CONCEPT.md, 장소 3). strong: the element its enemies resist (damage from a skill of that spirit x
+## resist); weak: the one they suffer (x suffer); "" for none. colour: its elite marker's ring. tier: its base
+## difficulty (자는 동안 정한 것: 숯가마골 1, 물안개 나루 2, 쇠부리터 3; TIERS says what a tier changes). ground: the
+## prefix of its ground art (<ground>_ground<depth>), decals and props its scattered drawings, fog its mist strips.
 const PLACES := {
 	"sutgamagol": { "name": "숯가마골", "strong": "fire", "weak": "water", "resist": 0.75, "suffer": 1.25,
-		"colour": Color("#ff8a3a") },
+		"colour": Color("#ff8a3a"), "tier": 1, "ground": "sut", "decals": ["sut_ash", "sut_coal", "sut_grass", "sut_ember", "sut_scorch"],
+		"props": ["sut_kiln", "sut_woodpile", "sut_tree"], "fog": "" },
+	"mulangae": { "name": "물안개 나루", "strong": "water", "weak": "", "resist": 0.75, "suffer": 1.25,
+		"colour": Color("#6ac4ff"), "tier": 2, "ground": "naru", "decals": ["naru_reeds", "naru_plank", "naru_post", "naru_pebbles"],
+		"props": [], "fog": "naru_fog" },
+	"soebu": { "name": "쇠부리터", "strong": "metal", "weak": "fire", "resist": 0.75, "suffer": 1.25,
+		"colour": Color("#d8dce6"), "tier": 3, "ground": "sbr", "decals": ["sbr_scrap", "sbr_crucible", "sbr_bellows"],
+		"props": ["sbr_furnace"], "fog": "" },
 }
+## What each tier does to a place's waves: the enemies' hp, the gaps between them (shorter is more), how many more
+## can be up at once.
+const TIERS := { 1: { "hp": 1.0, "gap": 1.0, "alive": 0 }, 2: { "hp": 1.4, "gap": 0.9, "alive": 1 }, 3: { "hp": 1.4, "gap": 0.88, "alive": 1 } }
 
 ## One expedition (docs/CONCEPT.md, 원정의 구조): 5 segments, the last with the boss. Each segment's wave: enemies
 ## come from the field's edges at times drawn from the seed, the first at WAVE.first s, then gaps from gap[0] s
 ## shrinking to gap[1] s by length s, each stretched or shortened by up to WAVE.jitter of itself; mix: how often each
 ## kind comes (a 도깨비불 comes as a pack of WAVE.pack); no more than alive at once. hp: what the enemies' hp is
-## multiplied by. The elite comes at WAVE.elite_at of the wave. The last segment's boss comes when its wave is done.
-## depth: the ground's palette (art-3.md: segments 1-3, 4, 5). A segment is over once its wave has come and is all
-## down; the expedition, once the boss is.
+## multiplied by (and the place's tier on top). The elite comes at WAVE.elite_at of the wave. The last segment's boss
+## comes when its wave is done. depth: the ground's palette (segments 1-3, 4, 5). A segment is over once its wave has
+## come and is all down; the expedition, once the boss is.
 const PLACE := "sutgamagol"
 const SEGMENTS := [
 	{ "depth": 0, "length": 90.0, "gap": [4.6, 2.8], "alive": 5, "hp": 1.0, "mix": { "dokkaebi": 1.0 }, "elite": "gama", "boss": "" },
@@ -313,6 +435,23 @@ const SEGMENTS := [
 	{ "depth": 1, "length": 95.0, "gap": [4.2, 2.6], "alive": 6, "hp": 1.3, "mix": { "dokkaebi": 0.5, "bul": 0.3, "sut": 0.2 }, "elite": "gama", "boss": "" },
 	{ "depth": 2, "length": 70.0, "gap": [3.9, 2.4], "alive": 6, "hp": 1.4, "mix": { "dokkaebi": 0.45, "bul": 0.3, "sut": 0.25 }, "elite": "gama", "boss": "hwama" },
 ]
+const EXPEDITIONS := {
+	"sutgamagol": SEGMENTS,
+	"mulangae": [
+		{ "depth": 0, "length": 90.0, "gap": [4.6, 2.8], "alive": 6, "hp": 1.3, "mix": { "dokkaebi": 0.7, "mul": 0.3 }, "elite": "jara", "boss": "" },
+		{ "depth": 0, "length": 90.0, "gap": [4.4, 2.7], "alive": 6, "hp": 1.4, "mix": { "dokkaebi": 0.5, "mul": 0.25, "gsd": 0.25 }, "elite": "jara", "boss": "" },
+		{ "depth": 0, "length": 95.0, "gap": [4.4, 2.8], "alive": 7, "hp": 1.5, "mix": { "dokkaebi": 0.45, "mul": 0.3, "gsd": 0.25 }, "elite": "jara", "boss": "" },
+		{ "depth": 1, "length": 95.0, "gap": [4.2, 2.6], "alive": 7, "hp": 1.6, "mix": { "dokkaebi": 0.4, "mul": 0.3, "gsd": 0.3 }, "elite": "jara", "boss": "" },
+		{ "depth": 2, "length": 70.0, "gap": [3.9, 2.4], "alive": 7, "hp": 1.7, "mix": { "dokkaebi": 0.35, "mul": 0.3, "gsd": 0.35 }, "elite": "jara", "boss": "imugi" },
+	],
+	"soebu": [
+		{ "depth": 0, "length": 90.0, "gap": [4.6, 2.8], "alive": 5, "hp": 1.0, "mix": { "dokkaebi": 0.7, "bulgasari": 0.3 }, "elite": "pul", "boss": "" },
+		{ "depth": 0, "length": 90.0, "gap": [4.4, 2.7], "alive": 5, "hp": 1.1, "mix": { "dokkaebi": 0.5, "bulgasari": 0.25, "soe": 0.25 }, "elite": "pul", "boss": "" },
+		{ "depth": 0, "length": 95.0, "gap": [4.4, 2.8], "alive": 6, "hp": 1.2, "mix": { "dokkaebi": 0.45, "bulgasari": 0.3, "soe": 0.25 }, "elite": "pul", "boss": "" },
+		{ "depth": 1, "length": 95.0, "gap": [4.2, 2.6], "alive": 6, "hp": 1.3, "mix": { "dokkaebi": 0.4, "bulgasari": 0.3, "soe": 0.3 }, "elite": "pul", "boss": "" },
+		{ "depth": 2, "length": 70.0, "gap": [3.9, 2.4], "alive": 6, "hp": 1.4, "mix": { "dokkaebi": 0.35, "bulgasari": 0.3, "soe": 0.35 }, "elite": "pul", "boss": "gb" },
+	],
+}
 const WAVE := { "first": 1.5, "jitter": 0.3, "edge": 12.0, "pack": 3, "elite_at": 0.5, "pack_spread": 18.0 }
 
 ## Hit-stop: the world stands still for this many steps when a blow lands (hit), when it kills (kill) and when he is
@@ -324,7 +463,7 @@ const FREEZE := { "hit": 3, "kill": 4, "hurt": 5 }
 ## support_open); a combined card takes none. A card taken again goes up a level, to max_level. rerolls: offers drawn
 ## again in an expedition. rare_weight, combo_weight: how likely such a card is drawn against 1.
 const PICKS := { "offer": 3, "slots": { "main": 6, "support": 3 }, "max_level": 3, "rerolls": 2,
-	"rare_weight": 0.5, "combo_weight": 5.0, "support_open": false }
+	"rare_weight": 0.5, "combo_weight": 5.0, "support_open": true }
 ## Each card: kind ("stat", "rule", "build", "support", "combo"; its frame colour in the art), side (whose slots),
 ## text (its levels: one line each; a card with one line has one level), values (its number at each level), rare,
 ## locked (★: opened by the innkeeper, stage 4; never offered until then), only (a build card: offered only when the
@@ -381,19 +520,20 @@ const FILLERS := {
 ## share of the time) or a gear piece; the place's own (PLACE_LOOT) is favour times as likely as each other kind.
 ## A spirit's level is drawn by levels (1, 2, 3; never above the profile's cap), its trait from the six it can have
 ## (the four common and its two). A gear piece's option is one of the eight, its grade by grades (하, 중, 상). melt:
-## 인연 a gear piece melted gives (겹친 물건 처리).
+## 인연 a gear piece melted gives (겹친 물건 처리); release: what a spirit sent back gives (자는 동안 정한 것).
 const LOOT := { "drops": { "elite": 1, "segment": 0, "boss": 1 }, "spirit": 0.5, "favour": 2.0,
-	"levels": [0.8, 0.2, 0.0], "grades": [0.6, 0.3, 0.1], "melt": 5 }
+	"levels": [0.8, 0.2, 0.0], "grades": [0.6, 0.3, 0.1], "melt": 5, "release": 3 }
 ## The places by id: their names, and what falls there most (docs/CONCEPT.md, 장소 3). Only 숯가마골 has a fight so
-## far; the others can be unlocked (UNLOCKS) and are shown, not chosen, until stage 5.
+## open: whether it can be chosen once unlocked (all three since stage 5).
 const PLACE_LIST := {
 	"sutgamagol": { "name": "숯가마골", "spirit": "fire", "gear": "fan", "open": true },
-	"mulangae": { "name": "물안개 나루", "spirit": "water", "gear": "norigae", "open": false },
-	"soebu": { "name": "쇠부리터", "spirit": "metal", "gear": "knife", "open": false },
+	"mulangae": { "name": "물안개 나루", "spirit": "water", "gear": "norigae", "open": true },
+	"soebu": { "name": "쇠부리터", "spirit": "metal", "gear": "knife", "open": true },
 }
 ## 인연 points an expedition earns (인연 포인트 버는 방법): each segment passed, the boss, each new codex entry (a
-## spirit or a gear form first brought home). Kills earn nothing. A fall keeps what was earned until then.
-const INYEON := { "segment": 10, "boss": 30, "codex": 20 }
+## spirit or a gear form first brought home), each resonance (or co-op resonance) first set off. Kills earn nothing. A
+## fall keeps what was earned until then.
+const INYEON := { "segment": 10, "boss": 30, "codex": 20, "resonance": 50 }
 ## What is open before anything is earned (해금): the swordsman and the archer, 숯가마골, spirits up to level 2.
 const STARTING := { "characters": ["swordsman", "archer"], "places": ["sutgamagol"], "spirit_cap": 2 }
 ## The inn's people and their lines (해금: 주막 사람들과의 인연): art names their drawings, spot their place in the

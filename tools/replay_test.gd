@@ -15,9 +15,11 @@ static func digest(w) -> String:
 	var p = w.player
 	var nums := PackedFloat64Array([w.time, w.steps, w.freeze, w.came, w.kills, w.plan.size(), w.enemies.size(),
 		p.pos.x, p.pos.y, p.vel.x, p.vel.y, p.face.x, p.face.y, p.aim.x, p.aim.y, p.hp, p.act_t, p.invuln,
-		p.skill_cool, p.roll_cool, p.walked, w.dealt, w.shots.size(), w.rains.size(), w.zones.size(), w.loot.size()])
+		p.skill_cool, p.roll_cool, p.walked, w.dealt, w.shots.size(), w.rains.size(), w.zones.size(), w.loot.size(), w.hazards.size(), w.scraps.size(), w.ally_down])
+	if w.ally != null:
+		nums.append_array([w.ally.pos.x, w.ally.pos.y, w.ally.hp, w.ally.act_t])
 	for e in w.enemies:
-		nums.append_array([e.pos.x, e.pos.y, e.hp, e.t, e.cool, e.stagger, e.face.x, e.face.y, e.burn_stacks, e.slow, e.frozen])
+		nums.append_array([e.pos.x, e.pos.y, e.hp, e.t, e.cool, e.stagger, e.face.x, e.face.y, e.burn_stacks, e.slow, e.frozen, e.layers, e.layer_hp, e.stage, int(e.hidden), e.hardened])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(nums.to_byte_array())
@@ -28,7 +30,7 @@ static func digest(w) -> String:
 
 static func play(session: Dictionary, steps: int = ReplayScript.STEPS) -> Dictionary:
 	var seed_value: int = session.seed
-	var w = World.new(seed_value, Build.parse(session.build).build)
+	var w = World.new(seed_value, Build.parse(session.build).build, true, session.get("options", {}))
 	var bot = Bot.new()
 	var marks := []
 	var told := {} # how many events of each kind the world reported

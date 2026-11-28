@@ -9,6 +9,10 @@
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
+const Sprites := preload("res://src/art/sprites.gd")
+
+const SIZE_BASE := 32.0 # the drawing width a row's radius is given for
+static var _sizes := {} # drawing -> its width, read once
 
 var kind := "dokkaebi"
 var T: Dictionary # its numbers (Config.ENEMIES[kind])
@@ -47,6 +51,16 @@ var spreads := false # its effects pass on when it dies (the trait 번짐)
 var frostbreak := false # it slows those round it when it thaws (서리깨짐)
 var embers := false # it bursts when it dies burning (불씨터짐)
 var effect_spec = null # the skill whose spirit left its effects, for passing them on
+var radius: float # its body's (size_radius; a 그슨대's grows)
+var stage := 1 # a 그슨대's stage (its row's stages), from 1
+var age := 0 # steps it has been on the field
+var hidden := false # 이무기 under the water: it cannot be hit
+var trail: Array = [] # 이무기: where its head has been, newest first, for its segments
+var layers := 0 # 거대 불가사리: armour layers left
+var layer_hp := 0.0 # what the outer one can still take
+var hardened := 0 # steps a 풀무 귀신's hardening still lasts
+var hardened_by := 1.0
+var grabbed := false # 물귀신: its hand holds him (World.player.grab)
 
 
 func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
@@ -56,6 +70,64 @@ func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
 	T = Config.ENEMIES[kind]
 	hp = T.hp * hp_mult
 	max_hp = hp
+	radius = size_radius(T)
+	layers = T.get("layers", 0)
+	layer_hp = T.get("layer_hp", 0.0)
+	if T.has("segments"):
+		for i in T.segments * T.spacing + 1:
+			trail.append(pos)
+
+
+## Its body's radius: from its drawing's size where its row says so (size_from: the 불가사리, which art redraws
+## bigger), else its row's. A 40 px drawing gives 16 px; the row's radius is for a 32 px one.
+static func size_radius(row: Dictionary) -> float:
+	if not row.has("size_from"):
+		return row.radius
+	if not _sizes.has(row.size_from):
+		_sizes[row.size_from] = Sprites.image(row.size_from).get_width()
+	return row.radius * _sizes[row.size_from] / SIZE_BASE
+
+
+## Where it can be hit: [position, radius] for each part of its body. One for most; 이무기's head and segments
+## (following the head's path); none while it is under the water.
+func parts() -> Array:
+	if hidden:
+		return []
+	var out := [[pos, radius]]
+	if T.has("segments"):
+		for i in T.segments:
+			var share: float = float(i) / maxi(1, T.segments - 1)
+			out.append([trail[mini(trail.size() - 1, (i + 1) * T.spacing)], lerpf(T.segment_radius[0], T.segment_radius[1], share)])
+	return out
+
+
+## Whether something radius r at at touches any part of it.
+func near(at: Vector2, r: float) -> bool:
+	return parts().any(func(pt): return pt[0].distance_to(at) <= pt[1] + r)
+
+
+## The part of it nearest at: [position, radius], or null while it cannot be hit.
+func closest(at: Vector2):
+	var best = null
+	for pt in parts():
+		if best == null or pt[0].distance_to(at) - pt[1] < best[0].distance_to(at) - best[1]:
+			best = pt
+	return best
+
+
+## How much of a blow its hardness lets through now: its row's, halved again while a 풀무 귀신 has hardened it.
+func hard_now() -> float:
+	return T.hard * (hardened_by if hardened > 0 else 1.0)
+
+
+## The share of a blow from from_pos that gets past its shell (자라 장군): a front blow that is not pierce does
+## shell_damage of itself, and while it guards nothing gets through. 1 for any other.
+func shell(from_pos: Vector2, pierce: bool) -> float:
+	if not T.has("shell") or pierce:
+		return 1.0
+	if state == "attack" and attack.do == "guard":
+		return 0.0
+	return T.shell_damage if absf(face.angle_to(from_pos - pos)) <= T.shell else 1.0
 
 
 func armored() -> bool:
@@ -66,6 +138,10 @@ func step(world) -> void:
 	_effects(world)
 	if dead:
 		return
+	age += 1
+	hardened = maxi(0, hardened - 1)
+	if T.has("stages"):
+		_grow()
 	cool = maxi(0, cool - 1)
 	for k in cools:
 		cools[k] = maxi(0, cools[k] - 1)
@@ -74,7 +150,7 @@ func step(world) -> void:
 		stagger = maxi(0, stagger - 1)
 		return
 	var to: Vector2 = world.player.pos - pos
-	var speed: float = T.speed * (1.0 - slow)
+	var speed: float = (T.stages[stage - 1].speed if T.has("stages") else T.speed) * (1.0 - slow)
 	if stagger > 0:
 		stagger -= 1
 		vel = knock * (float(stagger) / maxi(1, T.stagger))
@@ -108,6 +184,9 @@ func step(world) -> void:
 	if root > 0:
 		vel = Vector2.ZERO
 	pos = (pos + (vel + world.apart(self)) * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
+	if not trail.is_empty():
+		trail.push_front(pos)
+		trail.pop_back()
 
 
 ## The way it moves toward (or keeps off from) him, as a unit vector or zero.
@@ -190,3 +269,16 @@ func hurt(damage: float, from_pos: Vector2, push: float, staggers := true) -> bo
 
 func burning() -> bool:
 	return burn_left > 0 and burn_stacks > 0
+
+
+## A 그슨대 grows a stage every grow steps (to its last): bigger, faster, its hp grown by as much as a stage's adds.
+func _grow() -> void:
+	var due: int = mini(T.stages.size(), 1 + age / T.grow)
+	while stage < due:
+		var was: Dictionary = T.stages[stage - 1]
+		stage += 1
+		var now: Dictionary = T.stages[stage - 1]
+		var per: float = max_hp / was.hp
+		hp += per * (now.hp - was.hp)
+		max_hp = per * now.hp
+		radius = now.radius

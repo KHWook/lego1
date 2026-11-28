@@ -3,7 +3,8 @@
 ##
 ## phase: "fight", "pick" (time stands still while a card is chosen: on killing the segment's elite and at its end),
 ## then "won" (the boss is down) or "dead" (he fell). Time goes on in both endings, so the motions finish.
-## segment counts from 0 to Config.SEGMENTS.size() - 1; each draws its wave from the seed when it begins: plan holds
+## segment counts from 0 to segs().size() - 1 (the place's, Config.EXPEDITIONS); each draws its wave from the seed when
+## it begins, its place's tier on top (Config.TIERS): plan holds
 ## { at, pos, kind } for each enemy to come, the elite among them; the last segment's boss comes when its wave has.
 ## freeze is hit-stop (Config.FREEZE): while it counts down, a step only keeps the presses for the step after.
 ## What his skills leave in the field: shots, rains, seals and thorn patches (zones). What the enemies leave: coals in
@@ -35,8 +36,13 @@ const InputFrame := preload("res://src/sim/input_frame.gd")
 const W := Config.WAVE
 const P := Config.PICKS
 const Profile := preload("res://src/sim/profile.gd")
+const Ally := preload("res://src/sim/ally.gd")
+const Skill := preload("res://src/sim/skill.gd")
 const GUARD_REACH := 70.0 # 금강: how far round him the block throws enemies back
 const GUARD_PUSH := 260.0
+const SCRAP_SPREAD := 60.0 # how far from 거대 불가사리 the scraps of a broken layer fall
+const SCRAP_PICK := 16.0 # how close he walks to a scrap to pick it up
+const FLY_STEPS := 14 # steps a spray, a jet, a gust or a 쇠도깨비's scraps show flying
 
 var seed_value: int
 var build: Dictionary
@@ -45,6 +51,11 @@ var options: Dictionary # from the profile (Profile.world_options): drop_seed, c
 var drop_rng # the drops' own stream (from the profile's drop seed), apart from the fight's rng
 var loot: Array = [] # what has fallen this expedition (Profile.draw_item), carried home by Profile.return_from
 var passed := 0 # segments passed, for 인연
+var ally = null # the support character (a Player driven by src/sim/ally.gd), or null
+var ally_down := 0 # steps until it gets up again
+var resonated := {} # the resonances (and co-op resonances) set off this expedition, for 인연 and the codex
+var volleys := 0 # shots fired together share a number (쇠그물 joins them)
+var netted := {} # "volley/enemy id": what 쇠그물 has already cut
 var rng
 var phase := "fight"
 var segment := 0
@@ -70,6 +81,8 @@ var rains: Array = [] # { pos, radius, at (ticks), spec }
 var zones: Array = [] # seals, thorn patches, rolled ground: { pos, shape, radius, length, width, dir, left, tick, next, damage, spec, what }
 var coals: Array = [] # thrown coals: { from, to, at (ticks it lands), flight, radius, damage, burn }
 var hazards: Array = [] # burning patches: { shape, pos, dir, radius, inner, length, width, left, what }
+var scraps: Array = [] # 거대 불가사리's armour on the ground (positions): it eats them to grow a layer back
+var flying: Array = [] # what is drawn flying for a moment (쇠도깨비's scraps): { from, dir, length, left, total }
 var cards := {} # id -> level
 var filled := {} # filler id -> how many taken (Config.FILLERS)
 var offer: Array = []
@@ -80,7 +93,8 @@ var events: Array = [] # what happened in the last step; see the top of this fil
 
 
 func _init(seed_value_: int = 1, build_: Dictionary = {}, cards_on_ := true, options_: Dictionary = {}) -> void:
-	options = { "drop_seed": seed_value_, "cap": Config.STARTING.spirit_cap, "cards_open": [], "place": Config.PLACE }
+	options = { "drop_seed": seed_value_, "cap": Config.STARTING.spirit_cap, "cards_open": [], "place": Config.PLACE,
+		"support": {}, "no_resonance": false }
 	options.merge(options_, true)
 	seed_value = seed_value_
 	build = build_ if not build_.is_empty() else Build.basic()
@@ -112,8 +126,31 @@ func reset() -> void:
 	loot = []
 	passed = 0
 	drop_rng = SimRng.new(options.drop_seed)
+	resonated = {}
 	player = Player.new(build, Config.PLAYER)
+	if options.no_resonance:
+		player.resonances = {}
+		player.refit({}, {})
+	ally = null
+	ally_down = 0
+	if not options.support.is_empty():
+		var ab := Build.basic(options.support.character)
+		ab.slots[0].merge(options.support.get("slot", {}), true)
+		ally = Player.new(ab, Config.PLAYER)
+		ally.is_ally = true
+		ally.pos = player.pos + Config.SUPPORT.start
+		_fit_ally()
 	begin_segment(0)
+
+
+## The segments of this expedition's place (Config.EXPEDITIONS).
+func segs() -> Array:
+	return Config.EXPEDITIONS[options.place]
+
+
+## What this expedition's place's tier does to its waves (Config.TIERS).
+func tier() -> Dictionary:
+	return Config.TIERS[Config.PLACES[options.place].tier]
 
 
 ## Starts segment i: the field cleared of what was left, its wave drawn from the seed.
@@ -126,14 +163,16 @@ func begin_segment(i: int) -> void:
 	zones = []
 	coals = []
 	hazards = []
-	var seg: Dictionary = Config.SEGMENTS[i]
+	scraps = []
+	flying = []
+	var seg: Dictionary = segs()[i]
 	plan = wave_plan(seg)
 	boss_due = seg.boss != ""
 	phase = "fight"
 	tell("segment", { "index": i })
 
 
-## The wave a segment brings: when, where and what each enemy is (Config.SEGMENTS, WAVE), its elite among them.
+## The wave a segment brings: when, where and what each enemy is (Config.EXPEDITIONS, WAVE), its elite among them.
 func wave_plan(seg: Dictionary) -> Array:
 	var out := []
 	var at: float = W.first
@@ -143,7 +182,7 @@ func wave_plan(seg: Dictionary) -> Array:
 		var count: int = W.pack if kind == "bul" else 1
 		for k in count:
 			out.append({ "at": at, "pos": (pos + Vector2.from_angle(TAU * k / count) * W.pack_spread * (1 if count > 1 else 0)).clamp(Config.FIELD.position, Config.FIELD.end), "kind": kind, "elite": false })
-		var gap: float = lerpf(seg.gap[0], seg.gap[1], at / seg.length)
+		var gap: float = lerpf(seg.gap[0], seg.gap[1], at / seg.length) * tier().gap
 		at += gap * rng.range_f(1.0 - W.jitter, 1.0 + W.jitter)
 	if seg.elite != "":
 		out.append({ "at": seg.length * W.elite_at, "pos": _edge_point(), "kind": seg.elite, "elite": true })
@@ -220,6 +259,7 @@ func step(inp) -> void:
 	seg_time += Config.STEP
 	_spawn()
 	player.step(self, inp)
+	_ally_step()
 	_shots()
 	_rains()
 	_zones()
@@ -230,6 +270,8 @@ func step(inp) -> void:
 			_bump(e)
 			held += _held(e) * Config.STEP
 	_hazards()
+	_scraps()
+	_flying()
 	enemies = enemies.filter(func(e): return not e.dead)
 	if player.dead():
 		phase = "dead"
@@ -248,13 +290,13 @@ func _held(e) -> float:
 
 
 func _spawn() -> void:
-	var seg: Dictionary = Config.SEGMENTS[segment]
-	while not plan.is_empty() and plan[0].at <= seg_time and (enemies.size() < seg.alive or plan[0].elite):
+	var seg: Dictionary = segs()[segment]
+	while not plan.is_empty() and plan[0].at <= seg_time and (enemies.size() < seg.alive + tier().alive or plan[0].elite):
 		var p: Dictionary = plan.pop_front()
-		_come(p.kind, p.pos, seg.hp, p.elite)
+		_come(p.kind, p.pos, seg.hp * tier().hp, p.elite)
 	if plan.is_empty() and boss_due:
 		boss_due = false
-		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0), 1.0, false)
+		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0), tier().hp, false)
 		b.boss = true
 		tell("boss", { "pos": b.pos })
 
@@ -273,7 +315,7 @@ func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
 func _segment_over() -> void:
 	passed += 1
 	_drop(Config.LOOT.drops.segment, player.pos)
-	if segment >= Config.SEGMENTS.size() - 1:
+	if segment >= segs().size() - 1:
 		phase = "won"
 		tell("won", {})
 		return
@@ -323,7 +365,8 @@ func sweep(p, s: Dictionary, i: int, key = null) -> void:
 	if not p.struck.has(k):
 		p.struck[k] = []
 	for e in enemies:
-		if not e.dead and not p.struck[k].has(e) and in_arc(p.pos, dir, sw.reach, sw.half_arc, e.pos, e.T.radius):
+		var c = e.closest(p.pos)
+		if not e.dead and c != null and not p.struck[k].has(e) and in_arc(p.pos, dir, sw.reach, sw.half_arc, c[0], c[1]):
 			p.struck[k].append(e)
 			p.last_struck = e
 			strike(e, s.damage * sw.share * p.blow_mult(s), s, p.pos, s.push, "slash")
@@ -334,7 +377,7 @@ func rush(p, s: Dictionary, i: int) -> void:
 	if not p.struck.has(i):
 		p.struck[i] = []
 	for e in enemies:
-		if not e.dead and not p.struck[i].has(e) and e.pos.distance_to(p.pos) <= s.radius + e.T.radius:
+		if not e.dead and not p.struck[i].has(e) and e.near(p.pos, s.radius):
 			p.struck[i].append(e)
 			p.last_struck = e
 			strike(e, s.damage, s, p.pos - p.aim * s.radius, s.push, "dash")
@@ -344,7 +387,7 @@ func rush(p, s: Dictionary, i: int) -> void:
 func burst(at: Vector2, radius: float, damage: float, s: Dictionary, what: String, spared: Array = []) -> void:
 	tell("burst", { "pos": at, "radius": radius, "element": s.get("spirit", "") })
 	for e in enemies.duplicate():
-		if not e.dead and not spared.has(e) and e.pos.distance_to(at) <= radius + e.T.radius:
+		if not e.dead and not spared.has(e) and e.near(at, radius):
 			strike(e, damage, s, at, s.get("push", 0.0), what)
 
 
@@ -359,17 +402,18 @@ func free_cut(p) -> void:
 	var s: Dictionary = p.skills[0]
 	tell("burst", { "pos": p.pos, "radius": Config.CARDS.iai_chain.reach, "element": s.get("spirit", "") })
 	for e in enemies.duplicate():
-		if not e.dead and e.pos.distance_to(p.pos) <= Config.CARDS.iai_chain.reach + e.T.radius:
+		if not e.dead and e.near(p.pos, Config.CARDS.iai_chain.reach):
 			strike(e, s.damage * value("iai_chain"), s, p.pos, s.push, "slash")
 
 
 ## A shot skill fires: count shots, spread apart, along his aim.
 func fire(p, s: Dictionary) -> void:
 	var mult: float = p.blow_mult(s)
+	volleys += 1
 	for i in s.count:
 		var dir: Vector2 = p.aim.rotated((i - (s.count - 1) / 2.0) * s.spread)
 		shots.append({ "pos": p.pos + Vector2(0.0, -12.0), "dir": dir, "speed": s.speed, "left": s.range,
-			"radius": s.radius, "spec": s, "hit": [], "done": false, "mult": mult, "from": p.pos })
+			"radius": s.radius, "spec": s, "hit": [], "done": false, "mult": mult, "from": p.pos, "volley": volleys, "who": p })
 		tell("shot", { "pos": p.pos, "dir": dir })
 
 
@@ -382,7 +426,7 @@ func _shots() -> void:
 		var ground: Vector2 = sh.pos + Vector2(0.0, 12.0) # where on the ground it flies over
 		var boost: float = 1.5 if card("charm_stack") > 0 and zones.any(func(z): return z.what == "seal" and in_zone(z, ground, 0.0)) else 1.0
 		for e in enemies.duplicate():
-			if e.dead or sh.hit.has(e) or e.pos.distance_to(ground) > sh.radius + e.T.radius:
+			if e.dead or sh.hit.has(e) or not e.near(ground, sh.radius):
 				continue
 			sh.hit.append(e)
 			var amount: float = s.damage * sh.mult * _range_bonus(s, sh.from, e.pos)
@@ -392,6 +436,19 @@ func _shots() -> void:
 				if next != null:
 					tell("chain", { "from": e.pos, "to": next.pos })
 					strike(next, amount * value("one_more"), s, e.pos, s.push, "shot")
+			if s.has("ice_pierce") and s.pierce: # 얼음살: what it goes through freezes (an elite or a boss only slows)
+				if e.armored():
+					e.slow = maxf(e.slow, Config.ARMOR_ICE_SLOW)
+					e.slow_left = maxi(e.slow_left, s.ice_pierce.freeze)
+				elif not e.dead:
+					e.frozen = maxi(e.frozen, s.ice_pierce.freeze)
+			var c := coop()
+			if c.has("mark") and sh.get("who") == player and s.character == "archer" and not e.dead and ticks - int(e.get_meta("marked", -99999)) >= c.mark.again:
+				e.set_meta("marked", ticks) # 표적 부적: a small seal under what the arrow hit
+				var sp: Dictionary = s.duplicate()
+				sp.push = 0.0
+				zones.append({ "pos": e.pos, "shape": "circle", "radius": c.mark.radius, "length": 0.0, "width": 0.0, "dir": Vector2.RIGHT,
+					"left": c.mark.steps, "tick": c.mark.tick, "next": 1, "damage": c.mark.damage, "spec": sp, "what": "seal" })
 			if s.pierce and s.get("touch_burst", 0.0) > 0.0:
 				burst(ground, s.touch_burst, s.damage * boost, s, "burst", [e])
 			if not s.pierce:
@@ -407,6 +464,9 @@ func _shots() -> void:
 				burst(ground, s.burst, s.burst_damage * boost, s, "burst")
 			if s.pierce and not sh.hit.is_empty():
 				pierce_end(player, s, sh.hit.back())
+				if s.has("ice_pierce"):
+					burst(sh.hit.back().pos, s.ice_pierce.radius, s.damage * s.ice_pierce.share, s, "burst", [])
+	_net()
 	shots = shots.filter(func(sh): return not sh.done)
 
 
@@ -449,7 +509,7 @@ func _rains() -> void:
 			var s: Dictionary = r.spec
 			tell("rain", { "pos": r.pos, "radius": r.radius })
 			for e in enemies.duplicate():
-				if not e.dead and e.pos.distance_to(r.pos) <= r.radius + e.T.radius:
+				if not e.dead and e.near(r.pos, r.radius):
 					strike(e, s.damage, s, r.pos, s.push, "rain")
 			if s.thorns > 0:
 				zones.append({ "pos": r.pos, "shape": "circle", "radius": r.radius, "length": 0.0, "width": 0.0,
@@ -503,8 +563,12 @@ func _zones() -> void:
 		if z.next <= 0:
 			z.next = z.tick
 			for e in enemies.duplicate():
-				if not e.dead and in_zone(z, e.pos, e.T.radius):
+				if not e.dead and e.parts().any(func(pt): return in_zone(z, pt[0], pt[1])):
 					strike(e, z.damage, z.spec, z.pos, 0.0, z.what, false)
+		if z.spec.has("pull"): # 소용돌이: the seal draws enemies to its middle
+			for e in enemies:
+				if not e.dead and not e.armored() and in_zone(z, e.pos, e.radius):
+					e.pos = e.pos.move_toward(z.pos, z.spec.pull * Config.STEP)
 	zones = zones.filter(func(z): return z.left > 0)
 
 
@@ -523,7 +587,7 @@ func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, wha
 	var spirit: String = s.get("spirit", "")
 	if spirit != "":
 		var element: String = Config.SPIRITS[spirit].element
-		var place: Dictionary = Config.PLACES[Config.PLACE]
+		var place: Dictionary = Config.PLACES[options.place]
 		if element == place.strong and e.T.element != "":
 			d *= place.resist
 		elif element == place.weak and e.T.element != "":
@@ -535,7 +599,11 @@ func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, wha
 	if card("counter_element") > 0 and spirit != "" and Config.BEATS.get(Config.SPIRITS[spirit].element, "") == e.T.element:
 		d *= 1.0 + value("counter_element")
 	if not s.get("pierce", false):
-		d *= e.T.hard
+		d *= e.hard_now()
+	d *= e.shell(from_pos, s.get("pierce", false))
+	if e.layers > 0: # 거대 불가사리's armour takes it first: fire and pierce whole, the rest by layer_take
+		_armour(e, d * (1.0 if spirit == "fire" or s.get("pierce", false) else e.T.layer_take), from_pos, what, stops, spirit)
+		return
 	if card("water") > 0 and e.frozen > 0 and spirit == "water":
 		d *= value("water")
 		e.frozen = 0
@@ -644,7 +712,7 @@ func _bump(e) -> void:
 		e.remove_meta("bump")
 		return
 	var walled: bool = not Config.FIELD.grow(-1.0).has_point(e.pos)
-	var other = _nearest(e.pos, e.T.radius * 2.0, [e])
+	var other = _nearest(e.pos, e.radius * 2.0, [e])
 	if walled or other != null:
 		var s: Dictionary = e.get_meta("bump")
 		e.remove_meta("bump")
@@ -725,7 +793,7 @@ func thaw(e) -> void:
 func pick_attack(e) -> bool:
 	var to: Vector2 = player.pos - e.pos
 	var d := to.length()
-	var fit: Array = e.T.attacks.filter(func(a): return d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
+	var fit: Array = e.T.attacks.filter(func(a): return (a.do != "eat" or (e.layers < e.T.layers and _scrap_near(e) != null)) and d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
 	if fit.is_empty():
 		return false
 	var row: Dictionary = fit[rng.index(fit.size())] if fit.size() > 1 else fit[0]
@@ -739,7 +807,21 @@ func pick_attack(e) -> bool:
 func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 	match row.do:
 		"smash":
-			return [{ "shape": "circle", "pos": e.pos + dir * row.ahead, "radius": row.radius }]
+			var r: float = e.T.stages[e.stage - 1].blow if e.T.has("stages") else row.radius
+			return [{ "shape": "circle", "pos": e.pos + dir * row.ahead, "radius": r }]
+		"pull", "spit", "jet":
+			return [{ "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }]
+		"dive":
+			return [{ "shape": "circle", "pos": player.pos, "radius": row.radius }]
+		"coil":
+			return [{ "shape": "ring", "pos": player.pos, "radius": row.radius, "inner": row.inner }]
+		"blow":
+			return [{ "shape": "cone", "pos": e.pos, "dir": dir, "radius": row.radius }]
+		"spin":
+			var lines := []
+			for i in row.count:
+				lines.append({ "shape": "line", "pos": e.pos, "dir": dir.rotated(TAU * i / row.count), "length": row.length, "width": row.width })
+			return lines
 		"burst":
 			return [{ "shape": "circle", "pos": e.pos, "radius": row.radius }]
 		"throw":
@@ -760,6 +842,66 @@ func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 func attack_step(e) -> void:
 	var a: Dictionary = e.attack
 	match a.do:
+		"pull":
+			if e.t == a.telegraph and in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
+				player.grab(e, a)
+				if a.damage > 0:
+					_hurt_him(e.pos)
+				tell("grab", { "pos": player.pos, "from": e.pos })
+		"spit":
+			if e.t == a.telegraph:
+				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "spray" })
+				if in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
+					_hurt_him(e.pos)
+					player.shove = e.aim * a.push
+		"jet":
+			if e.t == a.telegraph:
+				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "jet" })
+				_lands(e, e.warns, a)
+		"dive":
+			if e.t == a.pre:
+				e.hidden = true
+				tell("dive", { "pos": e.pos })
+			if e.t == a.telegraph:
+				e.pos = e.warns[0].pos
+				for i in e.trail.size():
+					e.trail[i] = e.pos
+				e.hidden = false
+				_lands(e, e.warns, a)
+				tell("emerge", { "pos": e.pos })
+		"coil":
+			if e.t == a.telegraph:
+				var h: Dictionary = e.warns[0].duplicate()
+				h["left"] = a.trap
+				h["what"] = "coil"
+				hazards.append(h)
+				_lands(e, e.warns, a)
+		"spin":
+			if e.t == a.telegraph:
+				for w in e.warns:
+					flying.append({ "from": e.pos, "dir": w.dir, "length": w.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "scrap" })
+				_lands(e, e.warns, a)
+		"blow":
+			if e.t == a.telegraph:
+				flying.append({ "from": e.pos, "dir": e.aim, "length": a.radius, "left": FLY_STEPS, "total": FLY_STEPS, "what": "wind" })
+				if in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
+					player.shove = (player.pos - e.pos).normalized() * a.push
+					tell("blown", { "pos": player.pos })
+		"harden":
+			if e.t == a.telegraph:
+				for o in enemies:
+					if o != e and not o.dead and o.pos.distance_to(e.pos) <= a.radius:
+						o.hardened = a.harden
+						o.hardened_by = a.hard
+				tell("harden", { "pos": e.pos, "radius": a.radius })
+		"eat":
+			if e.t == a.telegraph:
+				var s = _scrap_near(e)
+				if s != null:
+					scraps.erase(s)
+					e.layers = mini(e.T.layers, e.layers + 1)
+					e.layer_hp = e.T.layer_hp
+					tell("eat", { "pos": e.pos, "layers": e.layers })
 		"smash", "ring":
 			if e.t == a.telegraph:
 				_lands(e, e.warns, a)
@@ -787,11 +929,14 @@ func attack_step(e) -> void:
 				if not e.get_meta("charged", false) and _segment_hits(from, e.pos, line.width / 2.0 + player.P.radius):
 					e.set_meta("charged", true)
 					_hurt_him(e.pos)
+				if ally != null and ally_down == 0 and Geometry2D.get_closest_point_to_segment(ally.pos, from, e.pos).distance_to(ally.pos) <= line.width / 2.0 + ally.P.radius:
+					_hurt_ally(e.pos)
 				if e.t == a.telegraph + a.move:
 					e.remove_meta("charged")
-					hazards.append({ "shape": "line", "pos": line.pos, "dir": line.dir, "length": line.pos.distance_to(e.pos),
-						"width": line.width * 0.4, "left": a.trail, "what": "trail" })
-					tell("fire", { "pos": e.pos })
+					if a.trail > 0:
+						hazards.append({ "shape": "line", "pos": line.pos, "dir": line.dir, "length": line.pos.distance_to(e.pos),
+							"width": line.width * 0.4, "left": a.trail, "what": a.get("trail_what", "trail") })
+						tell("fire", { "pos": e.pos })
 		"summon":
 			if e.t == a.telegraph:
 				for k in a.count:
@@ -810,7 +955,9 @@ func _lands(e, shapes: Array, a: Dictionary) -> void:
 	for w in shapes:
 		tell("smash", { "pos": w.pos, "radius": w.get("radius", 0.0) })
 	if shapes.any(func(w): return in_shape(w, player.pos, player.P.radius)):
-		_hurt_him(e.pos)
+		_hurt_him(e.pos if e != null else player.pos)
+	if ally != null and ally_down == 0 and shapes.any(func(w): return in_shape(w, ally.pos, ally.P.radius)):
+		_hurt_ally(e.pos if e != null else ally.pos)
 
 
 func _hurt_him(from: Vector2) -> void:
@@ -854,6 +1001,8 @@ func _hazards() -> void:
 		h.left -= 1
 		if in_shape(h, player.pos, player.P.radius * 0.5):
 			_hurt_him(h.pos)
+		if ally != null and ally_down == 0 and in_shape(h, ally.pos, ally.P.radius * 0.5):
+			_hurt_ally(h.pos)
 	hazards = hazards.filter(func(h): return h.left > 0)
 
 
@@ -917,7 +1066,7 @@ func fits_build(id: String) -> bool:
 ## slot, or its side has a slot free.
 func can_offer(id: String) -> bool:
 	var row: Dictionary = Config.CARDS[id]
-	if (row.get("locked", false) and not options.cards_open.has(id)) or (row.side == "support" and not P.support_open) or not fits_build(id):
+	if (row.get("locked", false) and not options.cards_open.has(id)) or (row.side == "support" and (not P.support_open or ally == null)) or not fits_build(id):
 		return false
 	if not row.get("needs", []).all(func(part): return card(part) > 0):
 		return false
@@ -1003,6 +1152,8 @@ func take(id: String) -> void:
 	else:
 		cards[id] = card(id) + 1
 	player.refit(cards, filled)
+	if ally != null:
+		_fit_ally()
 	phase = "fight"
 	if offer_why == "segment":
 		begin_segment(segment + 1)
@@ -1016,3 +1167,140 @@ func _drop(count: int, at: Vector2) -> void:
 		var it := Profile.draw_item(drop_rng, options.place, options.cap)
 		loot.append(it)
 		tell("drop", { "pos": at, "type": it.type, "kind": it.kind })
+
+
+# --- The new places' rules (stage 5) ---------------------------------------------------------------------------
+
+## A blow on 거대 불가사리's armour: the outer layer takes it; a layer that breaks drops scraps round it (it can eat
+## them back: World.attack_step "eat") and shows its next.
+func _armour(e, amount: float, from_pos: Vector2, what: String, stops: bool, spirit: String) -> void:
+	e.layer_hp -= amount
+	dealt += amount
+	tell("hit", { "pos": e.pos, "dir": (e.pos - from_pos).normalized(), "what": what, "element": spirit })
+	if stops:
+		freeze = maxi(freeze, Config.FREEZE.hit)
+	if e.layer_hp > 0.0:
+		return
+	e.layers -= 1
+	e.layer_hp = e.T.layer_hp
+	tell("shards", { "pos": e.pos, "layers": e.layers })
+	for i in e.T.scraps:
+		scraps.append((e.pos + Vector2.from_angle(TAU * i / e.T.scraps + e.layers) * SCRAP_SPREAD).clamp(Config.FIELD.position, Config.FIELD.end))
+
+
+## Scraps on the ground: he picks one up by walking over it (so the boss cannot eat it).
+func _scraps() -> void:
+	scraps = scraps.filter(func(at): return at.distance_to(player.pos) > SCRAP_PICK)
+
+
+## The scrap within 거대 불가사리's reach to eat, or null.
+func _scrap_near(e):
+	for s in scraps:
+		if s.distance_to(e.pos) <= e.T.get("eat_reach", 0.0):
+			return s
+	return null
+
+
+## The flying pictures' clocks.
+func _flying() -> void:
+	for f in flying:
+		f.left -= 1
+	flying = flying.filter(func(f): return f.left > 0)
+
+
+# --- The support character, resonances (stage 5) ----------------------------------------------------------------
+
+## The co-op resonance of his character and the support's (Config.COOPS), or {}.
+func coop() -> Dictionary:
+	if ally == null:
+		return {}
+	return Config.COOPS.get("%s/%s" % [build.character, ally.character], {})
+
+
+## The support character's skill and hp as the cards and the co-op have them: 손발 맞추기 quickens it, 호위 pushes harder.
+func _fit_ally() -> void:
+	ally.refit({}, {})
+	ally.max_hp = Config.SUPPORT.hp
+	ally.hp = mini(ally.hp, ally.max_hp) if ally.hp > 0 else ally.max_hp
+	if card("in_step") > 0:
+		Skill.retime(ally.skills[0], 1.0 / (1.0 + value("in_step")))
+	var c := coop()
+	if c.has("guard"):
+		ally.skills[0].push *= c.guard.push
+
+
+## The support character's step: down, it counts to getting up (15 s, 든든한 동료 7 s) beside him; up, it fights.
+func _ally_step() -> void:
+	if ally == null:
+		return
+	if ally_down > 0:
+		ally_down -= 1
+		ally.act_t += 1
+		if ally_down == 0:
+			ally.action = ""
+			ally.hp = ally.max_hp
+			ally.invuln = ally.P.invuln
+			ally.pos = (player.pos + Config.SUPPORT.start).clamp(Config.FIELD.position, Config.FIELD.end)
+			tell("ally_up", { "pos": ally.pos })
+		return
+	ally.step(self, Ally.frame(self, ally))
+
+
+## A blow of an enemy's lands where the support character stands: it is hurt, and falls at 0.
+func _hurt_ally(from: Vector2) -> void:
+	if ally == null or ally_down > 0 or not ally.hurt(from):
+		return
+	tell("ally_hurt", { "pos": ally.pos })
+	if ally.dead():
+		ally_down = roundi(value("steady_friend") / Config.STEP) if card("steady_friend") > 0 else Config.SUPPORT.down
+		tell("ally_fell", { "pos": ally.pos })
+
+
+## Someone (he or the support) starts a skill: a resonance set off is counted; his skill makes the support attack
+## too (따라 하기); the support's first attack sets off the co-op.
+func started(who, s: Dictionary) -> void:
+	if who == player and s.get("resonance", "") != "":
+		resonated[s.resonance] = true
+	if who == player and s.which == "skill" and ally != null and card("copycat") > 0:
+		ally.copy_now = true
+	if who == ally and not coop().is_empty():
+		resonated["coop:%s/%s" % [build.character, ally.character]] = true
+
+
+## 들불: a burning patch where a sweep cut.
+func fire_trail(p, s: Dictionary, i: int) -> void:
+	var ft: Dictionary = s.fire_trail
+	var sw: Dictionary = s.sweeps[i]
+	zones.append({ "pos": p.pos + p.aim.rotated(sw.angle) * sw.reach * 0.6, "shape": "circle", "radius": ft.radius, "length": 0.0,
+		"width": 0.0, "dir": Vector2.RIGHT, "left": ft.steps, "tick": ft.tick, "next": 1, "damage": ft.damage, "spec": s, "what": "fire_trail" })
+
+
+## 솔바람 검: a sweep also flies on as a piercing wind blade.
+func blade(p, s: Dictionary, i: int) -> void:
+	var b: Dictionary = s.blade
+	var spec: Dictionary = s.duplicate()
+	spec.merge({ "kind": "shot", "pierce": true, "damage": s.damage * b.share, "burst": 0.0, "burst_damage": 0.0,
+		"end_burst": 0.0, "end_damage": 0.0, "touch_burst": 0.0, "blade": {} }, true)
+	shots.append({ "pos": p.pos + Vector2(0.0, -12.0), "dir": p.aim.rotated(s.sweeps[i].angle), "speed": b.speed, "left": b.range,
+		"radius": b.radius, "spec": spec, "hit": [], "done": false, "mult": 1.0, "from": p.pos, "volley": -1 })
+
+
+## 쇠그물: two shots of one volley still flying are joined by metal; an enemy on the line between them is cut once.
+func _net() -> void:
+	for i in shots.size() - 1:
+		var a: Dictionary = shots[i]
+		var b: Dictionary = shots[i + 1]
+		if a.done or b.done or a.volley != b.volley or not a.spec.has("net"):
+			continue
+		for e in enemies.duplicate():
+			var key := "%d/%d" % [a.volley, e.id]
+			if e.dead or netted.has(key):
+				continue
+			var c = e.closest(a.pos)
+			if c == null:
+				continue
+			var on: Vector2 = Geometry2D.get_closest_point_to_segment(c[0], a.pos + Vector2(0.0, 12.0), b.pos + Vector2(0.0, 12.0))
+			if on.distance_to(c[0]) <= c[1] + a.spec.net.width:
+				netted[key] = true
+				tell("chain", { "from": a.pos, "to": b.pos })
+				strike(e, a.spec.damage * a.spec.net.share, a.spec, on, 0.0, "net", false)

@@ -29,10 +29,15 @@ const TOP_BUTTONS := ["codex", "bag", "settings"]
 const TOP_NAMES := { "codex": "도감", "bag": "가방", "settings": "설정" }
 const BUTTON := Vector2(64.0, 22.0)
 const DEPART := Rect2(400.0, 486.0, 160.0, 32.0)
-const LINE_PANEL := Rect2(250.0, 44.0, 460.0, 226.0) # above the people's heads
+const LINE_PANEL := Rect2(470.0, 60.0, 460.0, 226.0) # right of the yard, clear of the people's spots (A5)
 const BACK := Rect2(20.0, 500.0, 90.0, 24.0)
+const RESON_BOX := Rect2(600.0, 300.0, 340.0, 170.0) # the prep screen's resonance box: the nearest resonances and the co-op
 const SLOT := 40.0 # a slot box on the prep and bag screens (ui_slot drawn 2x)
-const BAG_AT := Vector2(40.0, 80.0)
+const BAG_AT := Vector2(40.0, 112.0)
+const FILTERS := ["all", "spirit", "gear"]
+const FILTER_NAMES := { "all": "전체", "spirit": "정령", "gear": "장비" }
+const SORTS := ["old", "new", "kind", "level"]
+const SORT_NAMES := { "old": "들어온 순", "new": "새것", "kind": "종류", "level": "레벨·등급" }
 const BAG_COLUMNS := 10
 const GEAR_ART := { "fan": "fan", "norigae": "norigae", "knife": "eunjangdo", "bell": "bells" } # gear ids -> art-4 names
 const GRADE_ART := { 0.0: "low", 0.5: "mid", 1.0: "high" }
@@ -46,6 +51,9 @@ var selected := 0 # the bag item tapped, or 0
 var mode := "" # the bag's: "" or "merge" or "reroll" (waiting for the second item), "trait" (choosing a trait)
 var second := 0 # the second item of a merge, while its trait is chosen
 var note := "" # a line the bag shows after an action
+var bag_filter := "all" # the bag's: which type it shows
+var bag_kind := "" # and which kind of it ("" for all)
+var bag_sort := "old"
 var steps := 0
 var textures := {}
 var labels: Array = []
@@ -316,6 +324,18 @@ func _tap_bag(pos: Vector2) -> void:
 		screen = "inn"
 		mode = ""
 		return
+	for i in FILTERS.size():
+		if filter_rect(i).has_point(pos):
+			bag_filter = FILTERS[i]
+			bag_kind = ""
+			return
+	if kind_rect().has_point(pos):
+		var kinds := _kinds()
+		bag_kind = "" if kinds.is_empty() else (kinds[0] if bag_kind == "" else ("" if kinds.find(bag_kind) == kinds.size() - 1 else kinds[kinds.find(bag_kind) + 1]))
+		return
+	if sort_rect().has_point(pos):
+		bag_sort = SORTS[(SORTS.find(bag_sort) + 1) % SORTS.size()]
+		return
 	if mode == "trait":
 		for i in 2:
 			if bag_action(i).has_point(pos):
@@ -327,9 +347,10 @@ func _tap_bag(pos: Vector2) -> void:
 				return
 		mode = ""
 		return
-	for i in profile.bag.size():
+	var shown := shown_bag()
+	for i in shown.size():
 		if bag_rect(i).has_point(pos):
-			var id: int = profile.bag[i].id
+			var id: int = shown[i].id
 			if mode == "merge":
 				if profile.can_merge(selected, id):
 					second = id
@@ -354,6 +375,13 @@ func _tap_bag(pos: Vector2) -> void:
 	if bag_action(0).has_point(pos) and it.type == "spirit":
 		mode = "merge"
 		note = "합칠 정령을 고른다"
+	elif bag_action(1).has_point(pos) and it.type == "spirit":
+		if profile.release(selected):
+			note = "돌려보냈다: 인연 +%d" % Config.LOOT.release
+			selected = 0
+			changed.emit()
+		else:
+			note = "끼고 있는 정령은 돌려보내지 못한다"
 	elif bag_action(1).has_point(pos) and it.type == "gear":
 		if profile.melt(selected):
 			note = "녹였다: 인연 +%d" % Config.LOOT.melt
@@ -498,9 +526,26 @@ func _prep() -> void:
 		_button(support_rect(i), Config.CHARACTERS[chars[i]].name, true, profile.loadout.support == chars[i])
 	_label("보조의 장비", Vector2(270.0, 390.0), SMALL, PAPER)
 	_slot_box(slot_rect("support", "gear"), profile.loadout.support_gear, picking != null and typeof(picking.slot) == TYPE_STRING)
-	var reson := Rect2(560.0, 380.0, 100.0, 40.0)
-	draw_rect(reson, Color(PANEL, 0.5))
-	_label("공명 (5단계)", reson.position + Vector2(0.0, 12.0), SMALL, GREY, reson.size.x, true)
+	var reson := RESON_BOX
+	draw_rect(reson.grow(1.0), INK)
+	draw_rect(reson, Color(PANEL, 0.8))
+	_label("공명", reson.position + Vector2(10.0, 6.0), BIG, GOLD)
+	var rs: Array = profile.resonance_status()
+	var coop_line = null
+	if not rs.is_empty() and rs[-1].key.begins_with("coop:"):
+		coop_line = rs.pop_back()
+	for i in mini(4, rs.size()):
+		var r: Dictionary = rs[i]
+		var y := reson.position.y + 32.0 + i * 22.0
+		_label(r.name, Vector2(reson.position.x + 10.0, y), SMALL, PAPER if r.have > 0 else GREY)
+		_label("완성" if r.done else "재료 %d/3" % r.have, Vector2(reson.position.x + 120.0, y), SMALL, GOLD if r.done else (PAPER if r.have > 0 else GREY))
+		if r.done:
+			_label(Config.RESONANCES[r.key].text, Vector2(reson.position.x + 180.0, y), SMALL, PAPER, 140.0)
+	var cy := reson.position.y + 32.0 + 4 * 22.0 + 6.0
+	if coop_line != null:
+		_label("협공 %s: %s" % [coop_line.name, Config.COOPS[coop_line.key.trim_prefix("coop:")].text], Vector2(reson.position.x + 10.0, cy), SMALL, GOLD, reson.size.x - 20.0)
+	else:
+		_label("협공: 보조 캐릭터를 다르게 고르면 생긴다", Vector2(reson.position.x + 10.0, cy), SMALL, GREY, reson.size.x - 20.0)
 	_button(BACK, "돌아가기")
 	_button(DEPART, "출발", Config.PLACE_LIST[profile.loadout.place].open, true)
 	if picking != null:
@@ -536,8 +581,10 @@ func _bag() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
 	_label("가방", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
 	_points()
-	for i in profile.bag.size():
-		var it: Dictionary = profile.bag[i]
+	_bag_bar()
+	var shown := shown_bag()
+	for i in shown.size():
+		var it: Dictionary = shown[i]
 		var r := bag_rect(i)
 		var lit: bool = it.id == selected or (mode == "trait" and it.id == second)
 		draw_texture_rect(_texture("ui_slot_selected" if lit else "ui_slot"), r, false)
@@ -564,7 +611,10 @@ func _bag() -> void:
 		_button(bag_action(1), Config.TRAITS[b.trait].name, true, true)
 	elif it != null:
 		_button(bag_action(0), "합치기", it.type == "spirit", mode == "merge")
-		_button(bag_action(1), "녹이기 (+%d)" % Config.LOOT.melt, it.type == "gear" and profile.can_melt(it.id))
+		if it.type == "spirit":
+			_button(bag_action(1), "돌려보내기 (+%d)" % Config.LOOT.release, profile.can_release(it.id))
+		else:
+			_button(bag_action(1), "녹이기 (+%d)" % Config.LOOT.melt, profile.can_melt(it.id))
 		_button(bag_action(2), "다시 뽑기", it.type == "gear", mode == "reroll")
 	if note != "":
 		_label(note, Vector2(0.0, 460.0), SMALL, GOLD, Config.VIEW.x, true)
@@ -575,7 +625,7 @@ func _codex() -> void:
 	draw_texture(inn, Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
 	_label("도감", Vector2(0.0, 20.0), HUGE, GOLD, Config.VIEW.x, true)
-	var rows := [["정령", "spirit", Config.SPIRITS.keys()], ["장비 형태", "form", Config.FORMS.keys()], ["공명 (5단계)", "", []]]
+	var rows := [["정령", "spirit", Config.SPIRITS.keys()], ["장비 형태", "form", Config.FORMS.keys()], ["공명", "", []]]
 	for r in rows.size():
 		var y := 100.0 + r * 120.0
 		_label(rows[r][0], Vector2(120.0, y), BIG, GOLD)
@@ -587,10 +637,18 @@ func _codex() -> void:
 			draw_texture_rect(_texture(name if seen else "ui_codex_empty"), Rect2(at, Vector2(48.0, 48.0)), false)
 			var label: String = (Config.SPIRITS[id].name + "령" if r == 0 else Config.FORMS[id].name) if seen else "?"
 			_label(label, at + Vector2(-20.0, 52.0), SMALL, PAPER, 88.0, true)
+	var all: Array = Config.RESONANCES.keys() + Config.COOPS.keys().map(func(k): return "coop:" + k)
+	for i in all.size():
+		var key: String = all[i]
+		var seen: bool = profile.codex.resonance.has(key)
+		var nm: String = (Config.COOPS[key.trim_prefix("coop:")].name if key.begins_with("coop:") else Config.RESONANCES[key].name)
+		var at := Vector2(280.0 + (i % 5) * 130.0, 330.0 + (i / 5) * 26.0)
+		_label(("협공 " if key.begins_with("coop:") else "") + nm if seen else "?", at, SMALL, GOLD if seen else GREY, 124.0)
 	_button(BACK, "돌아가기")
 
 
-static func _gear_of(form: String) -> String:
+static func _gear_of(
+form: String) -> String:
 	for g in Config.GEAR:
 		if Config.GEAR[g].form == form:
 			return g
@@ -606,3 +664,52 @@ func _settings() -> void:
 	for i in keys.size():
 		_button(toggle_rect(i), "%s: %s" % [names.get(keys[i], keys[i]), "켬" if profile.settings[keys[i]] else "끔"], true, profile.settings[keys[i]])
 	_button(BACK, "돌아가기")
+
+
+static func filter_rect(i: int) -> Rect2:
+	return Rect2(40.0 + i * 70.0, 70.0, 64.0, 24.0)
+
+
+static func kind_rect() -> Rect2:
+	return Rect2(260.0, 70.0, 120.0, 24.0)
+
+
+static func sort_rect() -> Rect2:
+	return Rect2(390.0, 70.0, 130.0, 24.0)
+
+
+## The kinds the bag's filter steps through: the spirits or the gear pieces (none for 전체).
+func _kinds() -> Array:
+	match bag_filter:
+		"spirit":
+			return Config.SPIRITS.keys()
+		"gear":
+			return Config.GEAR.keys()
+	return []
+
+
+## The bag as the filter and the sort show it (자는 동안 정한 것: 종류·레벨로 거르고 정렬).
+func shown_bag() -> Array:
+	var out: Array = profile.bag.filter(func(it): return (bag_filter == "all" or it.type == bag_filter) and (bag_kind == "" or it.kind == bag_kind))
+	match bag_sort:
+		"kind":
+			out.sort_custom(func(a, b): return a.type < b.type or (a.type == b.type and (a.kind < b.kind or (a.kind == b.kind and a.id < b.id))))
+		"level":
+			out.sort_custom(func(a, b): return _rank(a) > _rank(b) or (_rank(a) == _rank(b) and a.id < b.id))
+		"new":
+			out.sort_custom(func(a, b): return a.id > b.id)
+	return out
+
+
+static func _rank(it: Dictionary) -> float:
+	return it.level if it.type == "spirit" else 1.0 + it.grade * 2.0
+
+
+func _bag_bar() -> void:
+	for i in FILTERS.size():
+		_button(filter_rect(i), FILTER_NAMES[FILTERS[i]], true, bag_filter == FILTERS[i])
+	var kname := "모두"
+	if bag_kind != "":
+		kname = Config.SPIRITS[bag_kind].name + "령" if bag_filter == "spirit" else Config.GEAR[bag_kind].name
+	_button(kind_rect(), "종류: " + kname, bag_filter != "all")
+	_button(sort_rect(), "정렬: " + SORT_NAMES[bag_sort])
