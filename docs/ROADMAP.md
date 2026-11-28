@@ -61,7 +61,7 @@
 | 마무리 | main에 합침: 저승 어귀 보상 줄이기, 둘째 공명 비결, 해금 비용, 저승 어귀 소리 |
 | A7 | main에 합침: 디자인 리뷰의 그림 고치기 (바닥, 깊이 0 색, 정예 셋, 물귀신, 거대 불가사리, 화마, 어둑시니, 안개, 얼굴) |
 | 화면 다듬기 | main에 합침: 바닥 타일 섞기, 소품 자리, 저승 외곽선, 예고 화질, 명부 표식, 보스 막대 아래로, 주막 2배, 준비 화면 그림 |
-| A8 | 진행 중 (그림 세션, Fable): A7에서 남은 것 (브랜치 `claude/art-8`) |
-| 정예 판정 | 진행 중 (리뷰 세션, Fable): 커진 정예의 충돌 크기 (브랜치 `claude/elite-hitbox`) |
-| 맵 상호작용 | 진행 중 (코드 세션): 장독, 성황당, 장소별 지형 (브랜치 `claude/map-objects`, `sessions/map-objects.md`) |
-| 캐릭터·정령 디테일 | 진행 중 (새 세션, Fable): `sessions/art-detail.md` (브랜치 `claude/art-detail`) |
+| A8 | main에 합침: A7에서 남은 것 (브랜치 `claude/art-8`) |
+| 정예 판정 | main에 합침: 커진 정예의 충돌 크기 (브랜치 `claude/elite-hitbox`) |
+| 맵 상호작용 | main에 합침: 장독, 성황당, 장소별 지형 (브랜치 `claude/map-objects`, `sessions/map-objects.md`) |
+| 캐릭터·정령 디테일 | main에 합침: `sessions/art-detail.md` (브랜치 `claude/art-detail`) |
