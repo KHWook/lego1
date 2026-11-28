@@ -38,7 +38,7 @@ const GEAR_ORDER := {
 	"dosa": [["bell", "fan", "norigae"], ["bell", "knife", "fan"]],
 }
 const HOME_NEAR := 40.0
-const DEEP_AT := 0.6 # 보스 뒤 선택: it goes deeper with this share of its hp or more (임시, docs/sessions/6-underworld.md)
+const DEEP_AT := 0.6 # 보스 뒤 선택: it goes deeper with this share of its hp or more, and a spirit on (자는 동안 정한 것: MVP 다듬기)
 const MARK_ROLL := 8 # it rolls this many steps before 저승차사's name lands (inside the roll's unhurt steps)
 
 
@@ -47,8 +47,9 @@ func frame(w) -> InputFrame:
 	if w.phase == "pick":
 		f.pressed["pick_%d" % (choose(w) + 1)] = true
 		return f
-	if w.phase == "choice": # 더 깊이 가기 while it has DEEP_AT of its hp (임시), else home
-		f.pressed["pick_2" if w.player.hp >= w.player.max_hp * DEEP_AT else "pick_1"] = true
+	if w.phase == "choice": # 더 깊이 가기 while it has DEEP_AT of its hp and a spirit in a slot, else home
+		var spirit: bool = w.build.slots.any(func(s): return s.spirit != "")
+		f.pressed["pick_2" if spirit and w.player.hp >= w.player.max_hp * DEEP_AT else "pick_1"] = true
 		return f
 	if w.phase != "fight":
 		return f
