@@ -4,6 +4,7 @@
 ## Touches become the same actions as keys in src/touch.gd, which main.gd merges in here. The window's scaling is
 ## src/screen.gd's rule. It also says which seed each run is played on (fresh_seed, or --seed=N, or the bot's 1).
 ## Flags (after --): --bot lets the bot fight, --seed=N plays seed N, --sharp keeps the scaling whole (Screen),
+## --build=검객,큰부채,화2,방울,목1 picks the character and his gear and spirits (src/sim/build.gd),
 ## --auto attacks without the key held (the setting of docs/CONCEPT.md, 조작; on by itself with a touch screen).
 extends Node2D
 
@@ -16,6 +17,7 @@ const Touch := preload("res://src/touch.gd")
 const Screen := preload("res://src/screen.gd")
 const Effects := preload("res://src/art/effects.gd")
 const Hud := preload("res://src/hud.gd")
+const Build := preload("res://src/sim/build.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -55,6 +57,7 @@ var auto := false # --auto, or a touch screen: attack without holding the key
 var effects
 var hud
 var ended := 0 # steps since the segment ended
+var build: Dictionary # --build=...: the character and what is in his two slots (src/sim/build.gd)
 
 
 func _ready() -> void:
@@ -70,7 +73,14 @@ func _ready() -> void:
 		seed_fixed = true
 	if not seed_fixed:
 		seed_value = fresh_seed(Time.get_ticks_usec(), int(Time.get_unix_time_from_system()))
-	world = World.new(seed_value)
+	build = Build.basic()
+	for a in args:
+		if a.begins_with("--build="):
+			var read := Build.parse(a.substr(8))
+			if read.error != "":
+				push_warning("--build: %s; playing the plain swordsman" % read.error)
+			build = read.build
+	world = World.new(seed_value, build)
 	painter = Painter.new()
 	effects = Effects.new()
 	auto = args.has("--auto")
@@ -201,7 +211,7 @@ func _again() -> void:
 		seed_value += 1
 	elif not seed_fixed:
 		seed_value = fresh_seed(Time.get_ticks_usec(), int(Time.get_unix_time_from_system()))
-	world = World.new(seed_value)
+	world = World.new(seed_value, build)
 	effects = Effects.new()
 	ended = 0
 

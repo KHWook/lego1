@@ -24,6 +24,7 @@ static func run() -> Array:
 	out.append_array(_timing())
 	out.append_array(_motions())
 	out.append_array(_a3())
+	out.append_array(_a3_archer())
 	return out
 
 
@@ -169,11 +170,20 @@ static func _motions() -> Array:
 
 ## A3 checks itself (G4): frame lengths that disagree with Config are caught; the real ones are not.
 static func _a3() -> Array:
-	var md: Dictionary = Sprites.MD_TIMING.duplicate(true)
+	var md: Dictionary = Painter.TIMINGS.duplicate(true)
 	var dok: Dictionary = Sprites.DOK_TIMING.duplicate(true)
 	if not Painter.timing_problems(md, dok).is_empty():
 		return ["A3 flagged the real frame lengths"]
 	dok.attack[1] += 2
 	if Painter.timing_problems(md, dok).filter(func(v): return v.contains("telegraph")).is_empty():
 		return ["A3 missed a dokkaebi swing whose warning frames no longer last Config.DOKKAEBI.telegraph"]
+	return []
+
+
+## A3 also catches an archer whose release frame moved off its shot's fire step.
+static func _a3_archer() -> Array:
+	var t: Dictionary = Painter.TIMINGS.duplicate(true)
+	t.ar.attack[0] += 1
+	if Painter.timing_problems(t, Sprites.DOK_TIMING).filter(func(v): return v.contains("archer main")).is_empty():
+		return ["A3 missed an archer attack whose frames no longer match its shot"]
 	return []

@@ -5,17 +5,26 @@
 ## the same effects.
 extends RefCounted
 
+const Config := preload("res://src/sim/config.gd")
+
 const SPARK := Color("#fff4c8")
 const SPARK_HOT := Color("#ffd34d")
 const DUST := Color("#c9b994")
 const BURST := Color("#9fd6c0") # a dokkaebi's skin colour, bursting
 const HURT := Color("#ffffff")
+const FROST := Color("#bfe8ff")
+const HEAL := Color("#9cf08a")
+const RING_LIFE := 0.22 # s a burst's ring shows, growing to its radius
+const LINE_LIFE := 0.12 # s a metal chain's line shows
+const RING := Color(1.0, 0.96, 0.85)
 ## kind -> [how many, speed px/s from, to, life s from, to, size px, drag a step, colours, spread radians either side]
 const KINDS := {
 	"spark": [7, 90.0, 220.0, 0.12, 0.28, 2.0, 0.86, [SPARK, SPARK_HOT], 0.7],
 	"burst": [14, 50.0, 170.0, 0.25, 0.5, 2.0, 0.9, [BURST, SPARK, DUST], PI],
 	"dust": [6, 20.0, 60.0, 0.25, 0.45, 2.0, 0.9, [DUST], PI],
 	"hurt": [10, 80.0, 200.0, 0.15, 0.3, 2.0, 0.85, [HURT, SPARK], PI],
+	"frost": [8, 30.0, 80.0, 0.3, 0.5, 2.0, 0.9, [FROST, HURT], PI],
+	"heal": [8, 20.0, 50.0, 0.4, 0.6, 2.0, 0.92, [HEAL], 0.8],
 }
 ## event kind -> how hard it shakes the screen (px), and how fast the shake dies (share kept a step)
 const SHAKE := { "hurt": 5.0, "kill": 2.5, "smash": 1.2 }
@@ -23,6 +32,8 @@ const SHAKE_KEEP := 0.82
 const STEP := 1.0 / 60.0
 
 var particles: Array = [] # { pos, vel, life, left, size, drag, color }
+var rings: Array = [] # { pos, radius, left, color }: where something burst
+var lines: Array = [] # { from, to, left }: metal chains
 var shake := 0.0
 var _seed := 12345
 
@@ -39,7 +50,7 @@ func step(world) -> void:
 	for ev in world.events:
 		match ev.kind:
 			"hit":
-				_burst("spark", ev.pos, ev.dir)
+				_burst("spark", ev.pos, ev.dir, _colour(ev.element))
 			"kill":
 				_burst("burst", ev.pos, ev.dir)
 				_burst("spark", ev.pos, ev.dir)
@@ -47,8 +58,16 @@ func step(world) -> void:
 				_burst("hurt", ev.pos, ev.dir)
 			"roll", "dash":
 				_burst("dust", ev.pos, -ev.dir)
-			"smash":
+			"smash", "rain":
 				_burst("dust", ev.pos, Vector2.UP)
+			"burst":
+				rings.append({ "pos": ev.pos, "radius": ev.radius, "left": RING_LIFE, "color": _colour(ev.element) })
+			"chain":
+				lines.append({ "from": ev.from, "to": ev.to, "left": LINE_LIFE })
+			"freeze":
+				_burst("frost", ev.pos, Vector2.UP)
+			"healed":
+				_burst("heal", ev.pos, Vector2.UP)
 		shake = maxf(shake, SHAKE.get(ev.kind, 0.0))
 	shake *= SHAKE_KEEP
 	var kept: Array = []
@@ -60,15 +79,26 @@ func step(world) -> void:
 		p.vel *= p.drag
 		kept.append(p)
 	particles = kept
+	for r in rings:
+		r.left -= STEP
+	for l in lines:
+		l.left -= STEP
+	rings = rings.filter(func(r): return r.left > 0.0)
+	lines = lines.filter(func(l): return l.left > 0.0)
 
 
-func _burst(kind: String, at: Vector2, dir: Vector2) -> void:
+## The colour a spirit gives its sparks and rings, or null for the plain ones.
+func _colour(element):
+	return Config.SPIRITS[element].color if element != null and element != "" else null
+
+
+func _burst(kind: String, at: Vector2, dir: Vector2, colour = null) -> void:
 	var k: Array = KINDS[kind]
 	for i in k[0]:
 		var angle: float = dir.angle() + (_next() * 2.0 - 1.0) * k[8]
 		var life := lerpf(k[3], k[4], _next())
 		particles.append({ "pos": at + Vector2(0.0, -8.0), "vel": Vector2.from_angle(angle) * lerpf(k[1], k[2], _next()),
-			"life": life, "left": life, "size": k[5], "drag": k[6], "color": k[7][i % k[7].size()] })
+			"life": life, "left": life, "size": k[5], "drag": k[6], "color": colour if colour != null and i % 2 == 0 else k[7][i % k[7].size()] })
 
 
 ## Where the screen sits this frame: shaken by up to shake px.
@@ -81,3 +111,11 @@ func offset() -> Vector2:
 func draw(canvas: CanvasItem) -> void:
 	for p in particles:
 		canvas.draw_rect(Rect2(p.pos.round(), Vector2.ONE * p.size), Color(p.color, clampf(p.left / p.life * 1.5, 0.0, 1.0)))
+	for r in rings:
+		var done: float = 1.0 - r.left / RING_LIFE
+		var c: Color = r.color if r.color != null else RING
+		canvas.draw_set_transform(r.pos.round(), 0.0, Vector2(1.0, 0.6))
+		canvas.draw_arc(Vector2.ZERO, r.radius * (0.4 + 0.6 * done), 0.0, TAU, 32, Color(c, 1.0 - done), 2.0)
+		canvas.draw_set_transform(Vector2.ZERO)
+	for l in lines:
+		canvas.draw_line(l.from + Vector2(0.0, -10.0), l.to + Vector2(0.0, -10.0), Color(Config.SPIRITS.metal.color, l.left / LINE_LIFE), 2.0)
