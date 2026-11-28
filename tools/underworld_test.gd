@@ -14,12 +14,13 @@ const SimRng := preload("res://src/sim/rng.gd")
 const Save := preload("res://src/save.gd")
 const Menu := preload("res://src/menu.gd")
 const Story := preload("res://src/story.gd")
+const Bot := preload("res://src/bot.gd")
 
 const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": false }
 
 
 static func scenes() -> Array:
-	return [_choice, _deep, _faded, _hon, _hon_struck, _gaze, _pounce, _chain, _mark, _cast, _deep_loot, _two_options,
+	return [_choice, _bot_deep, _deep, _faded, _hon, _hon_struck, _gaze, _pounce, _chain, _mark, _cast, _deep_loot, _two_options,
 		_deep_home, _deep_fall, _talks, _story, _file]
 
 
@@ -415,4 +416,17 @@ static func _file() -> Array:
 	var read = Profile.from_dict(Save.migrate(old))
 	if not read.deep_open.is_empty() or not read.secrets.is_empty() or not read.talks_read.is_empty() or Save.migrate(old).version != Save.VERSION:
 		out.append("file: a version 2 file did not read as version 3 with nothing of stage 6")
+	return out
+
+
+## The bot at the choice (자는 동안 정한 것: MVP 다듬기): deeper only with DEEP_AT of its hp and a spirit in a slot.
+static func _bot_deep() -> Array:
+	var out := []
+	for c in [["검객", 1.0, "pick_1"], ["검객,-,화1", 1.0, "pick_2"], ["검객,-,화1", 0.4, "pick_1"]]:
+		var w := World.new(1, Build.parse(c[0]).build)
+		w.phase = "choice"
+		w.player.hp = roundi(w.player.max_hp * c[1])
+		var f = Bot.new().frame(w)
+		if not f.pressed.has(c[2]):
+			out.append("bot: %s with %d%% hp did not answer %s" % [c[0], roundi(100 * c[1]), c[2]])
 	return out
