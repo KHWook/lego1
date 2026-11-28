@@ -192,7 +192,8 @@ func return_from(w) -> Dictionary:
 		if nth >= 0 and not secrets.has(Config.SECRETS[place][nth]):
 			secrets.append(Config.SECRETS[place][nth])
 			new.append(["secret", Config.SECRETS[place][nth]])
-	var earned: int = parts.segment + parts.boss + parts.codex + parts.resonance
+	parts["shard"] = w.shards * Config.SHARD # 혼불 조각 from 장독 (맵 상호작용), kept whatever happens
+	var earned: int = parts.segment + parts.boss + parts.codex + parts.resonance + parts.shard
 	inyeon += earned
 	runs += 1
 	if won:

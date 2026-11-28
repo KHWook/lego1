@@ -72,8 +72,8 @@ func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
 	pos = at
 	id = id_
 	kind = kind_
-	T = Config.ENEMIES[kind]
-	hp = T.hp * hp_mult
+	T = Config.ENEMIES[kind] if Config.ENEMIES.has(kind) else Config.OBJECTS[kind] # an object (맵 상호작용) is a body too: World.props
+	hp = T.get("hp", 1.0) * hp_mult
 	max_hp = hp
 	radius = size_radius(T)
 	layers = T.get("layers", 0)

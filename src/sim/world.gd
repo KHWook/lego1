@@ -40,6 +40,7 @@ const InputFrame := preload("res://src/sim/input_frame.gd")
 const W := Config.WAVE
 const P := Config.PICKS
 const Profile := preload("res://src/sim/profile.gd")
+const Field := preload("res://src/sim/field.gd")
 const Ally := preload("res://src/sim/ally.gd")
 const Skill := preload("res://src/sim/skill.gd")
 const GUARD_REACH := 70.0 # 금강: how far round him the block throws enemies back
@@ -61,6 +62,10 @@ var deep_passed := 0 # of its segments passed (its boss among them), for 인연 
 var bosses := 0 # bosses downed: the place's, then 저승차사
 var marks: Array = [] # 저승차사's names written: { left, damage, radius }; each lands on him when left runs out
 var _deep_segs: Array = []
+var props: Array = [] # the segment's objects (맵 상호작용: Config.OBJECTS, Field.layout): bodies blows strike, not enemies
+var used := {} # object kind -> how often it answered a blow (or was stood on), for --balance
+var shards := 0 # 혼불 조각 from 장독, for 인연 (Config.SHARD)
+var shrine_used := false # the 성황당 돌탑 has given its blessing this expedition
 var met := {} # the kinds downed this expedition (the codex's yokai)
 var ally = null # the support character (a Player driven by src/sim/ally.gd), or null
 var ally_down := 0 # steps until it gets up again
@@ -202,6 +207,14 @@ func begin_segment(i: int) -> void:
 	flying = []
 	var seg: Dictionary = segs()[i]
 	plan = wave_plan(seg)
+	props = []
+	var placed: Array = Field.layout(ground_place(), seed_value, i + (100 if deep else 0))
+	for k in placed.size():
+		if placed[k].kind == "shrine" and shrine_used:
+			continue
+		var o := Enemy.new(placed[k].pos, 1000 + k, placed[k].kind)
+		o.state = "ready"
+		props.append(o)
 	boss_due = seg.boss != ""
 	phase = "fight"
 	tell("segment", { "index": i })
@@ -305,6 +318,7 @@ func step(inp) -> void:
 			_bump(e)
 			held += _held(e) * Config.STEP
 	_hazards()
+	_props()
 	_marks()
 	_hons()
 	_scraps()
@@ -405,7 +419,7 @@ func sweep(p, s: Dictionary, i: int, key = null) -> void:
 	var k = key if key != null else i
 	if not p.struck.has(k):
 		p.struck[k] = []
-	for e in enemies:
+	for e in targets():
 		var c = e.closest(p.pos)
 		if not e.dead and c != null and not p.struck[k].has(e) and in_arc(p.pos, dir, sw.reach, sw.half_arc, c[0], c[1]):
 			p.struck[k].append(e)
@@ -417,7 +431,7 @@ func sweep(p, s: Dictionary, i: int, key = null) -> void:
 func rush(p, s: Dictionary, i: int) -> void:
 	if not p.struck.has(i):
 		p.struck[i] = []
-	for e in enemies:
+	for e in targets():
 		if not e.dead and not p.struck[i].has(e) and e.near(p.pos, s.radius):
 			p.struck[i].append(e)
 			p.last_struck = e
@@ -427,7 +441,7 @@ func rush(p, s: Dictionary, i: int) -> void:
 ## A circle cut: every enemy within radius of at, for damage, except those in spared.
 func burst(at: Vector2, radius: float, damage: float, s: Dictionary, what: String, spared: Array = []) -> void:
 	tell("burst", { "pos": at, "radius": radius, "element": s.get("spirit", "") })
-	for e in enemies.duplicate():
+	for e in targets():
 		if not e.dead and not spared.has(e) and e.near(at, radius):
 			strike(e, damage, s, at, s.get("push", 0.0), what)
 
@@ -442,7 +456,7 @@ func pierce_end(p, s: Dictionary, last) -> void:
 func free_cut(p) -> void:
 	var s: Dictionary = p.skills[0]
 	tell("burst", { "pos": p.pos, "radius": Config.CARDS.iai_chain.reach, "element": s.get("spirit", "") })
-	for e in enemies.duplicate():
+	for e in targets():
 		if not e.dead and e.near(p.pos, Config.CARDS.iai_chain.reach):
 			strike(e, s.damage * value("iai_chain"), s, p.pos, s.push, "slash")
 
@@ -466,7 +480,7 @@ func _shots() -> void:
 		sh.left -= go
 		var ground: Vector2 = sh.pos + Vector2(0.0, 12.0) # where on the ground it flies over
 		var boost: float = 1.5 if card("charm_stack") > 0 and zones.any(func(z): return z.what == "seal" and in_zone(z, ground, 0.0)) else 1.0
-		for e in enemies.duplicate():
+		for e in targets():
 			if e.dead or sh.hit.has(e) or not e.near(ground, sh.radius):
 				continue
 			sh.hit.append(e)
@@ -549,7 +563,7 @@ func _rains() -> void:
 		if ticks >= r.at:
 			var s: Dictionary = r.spec
 			tell("rain", { "pos": r.pos, "radius": r.radius })
-			for e in enemies.duplicate():
+			for e in targets():
 				if not e.dead and e.near(r.pos, r.radius):
 					strike(e, s.damage, s, r.pos, s.push, "rain")
 			if s.thorns > 0:
@@ -603,7 +617,7 @@ func _zones() -> void:
 		z.next -= 1
 		if z.next <= 0:
 			z.next = z.tick
-			for e in enemies.duplicate():
+			for e in targets():
 				if not e.dead and e.parts().any(func(pt): return in_zone(z, pt[0], pt[1])):
 					strike(e, z.damage, z.spec, z.pos, 0.0, z.what, false)
 		if z.spec.has("pull"): # 소용돌이: the seal draws enemies to its middle
@@ -619,6 +633,9 @@ func _zones() -> void:
 ## neither). chained: a metal chain's blow, which chains no further.
 func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, what: String, stops := true, chained := false) -> void:
 	if e.dead:
+		return
+	if e.T.has("react"): # an object answers the blow its own way (World._struck)
+		_struck(e, s, stops)
 		return
 	var d: float = amount * (1.0 + s.get("sharp", 0.0))
 	if s.get("finish", 0.0) > 0.0 and e.hp <= e.max_hp * Config.OPTIONS.finish.below:
@@ -1206,7 +1223,7 @@ func _offer(why: String, shown: Array = []) -> bool:
 
 ## Whether a reroll would do anything now.
 func can_reroll() -> bool:
-	return phase == "pick" and rerolls > 0 and Config.CARDS.keys().filter(can_offer).any(func(id): return not offer.has(id))
+	return phase == "pick" and offer_why != "shrine" and rerolls > 0 and Config.CARDS.keys().filter(can_offer).any(func(id): return not offer.has(id))
 
 
 ## While picking: a pick_N takes card N; reroll draws the offer again (when it can).
@@ -1234,7 +1251,9 @@ func take(id: String) -> void:
 	offer = []
 	taken.append(id)
 	tell("took", { "id": id })
-	if Config.FILLERS.has(id):
+	if Config.BLESSINGS.has(id): # the 성황당 돌탑's: kept like a filler, for the expedition
+		filled[id] = filled.get(id, 0) + 1
+	elif Config.FILLERS.has(id):
 		var row: Dictionary = Config.FILLERS[id]
 		filled[id] = filled.get(id, 0) + 1
 		if row.has("heal"):
@@ -1427,7 +1446,7 @@ func _marks() -> void:
 ## A 혼 left lying revive steps gets up as what it was, with revive_hp (Config.ENEMIES.hon).
 func _hons() -> void:
 	for e in enemies.duplicate():
-		if e.kind == "hon" and not e.dead and e.age >= e.T.revive:
+		if e.kind == "hon" and not e.dead and e.age >= e.T.revive and not lit_near(e.pos):
 			e.dead = true
 			var r = _come(e.revive_kind, e.pos, 1.0)
 			r.max_hp = e.revive_hp
@@ -1435,3 +1454,131 @@ func _hons() -> void:
 			r.underworld = true
 			r.revived = true
 			tell("revive", { "pos": e.pos, "kind": e.revive_kind })
+
+
+# --- 맵 상호작용 (Config.OBJECTS) -----------------------------------------------------------------------------
+
+## What his blows can land on: the enemies, and the objects still standing.
+func targets() -> Array:
+	return enemies + props.filter(func(o): return o.state != "broken")
+
+
+## An object's reaction, put together like a skill: its row, then the row of the element of the spirit that struck it
+## (multipliers; set gives a number outright). element "" when no spirit struck it.
+static func reaction(kind: String, element: String) -> Dictionary:
+	var r: Dictionary = Config.OBJECTS[kind].duplicate(true)
+	var over: Dictionary = r.spirit.get(element, {})
+	for k in over:
+		if k == "set":
+			r.merge(over.set, true)
+		else:
+			r[k] *= over[k]
+	return r
+
+
+## A blow lands on an object: if it is ready (and the blow is not an object's own), it answers by its reaction.
+func _struck(o, s: Dictionary, stops: bool) -> void:
+	if o.state != "ready" or s.get("from_object", false) or o.T.react == "shrine":
+		return
+	var spirit: String = s.get("spirit", "")
+	var r := reaction(o.kind, Config.SPIRITS[spirit].element if spirit != "" else "")
+	o.set_meta("r", r)
+	used[o.kind] = used.get(o.kind, 0) + 1
+	tell("object", { "pos": o.pos, "thing": o.kind, "element": spirit })
+	if stops:
+		freeze = maxi(freeze, Config.FREEZE.hit)
+	o.state = "cool"
+	o.t = r.cool
+	match r.react:
+		"break": # a 장독: a heal (some of the time, when he is hurt), else a 혼불 조각
+			o.state = "broken"
+			if player.hp < player.max_hp and rng.chance(r.heal_chance):
+				player.heal(r.heal)
+				tell("healed", { "pos": player.pos, "amount": r.heal })
+			else:
+				shards += 1
+				tell("shard", { "pos": o.pos })
+		"burst": # a warning first: it bursts when it runs out (World._props)
+			o.state = "warn"
+			o.t = r.warn
+		"pool": # struck with water it freezes what stands in it (elites and bosses only slow, as ice does)
+			if r.freeze > 0:
+				for e in enemies:
+					if not e.dead and e.pos.distance_to(o.pos) <= r.reach + e.radius:
+						if e.armored():
+							e.slow = maxf(e.slow, Config.ARMOR_ICE_SLOW)
+							e.slow_left = maxi(e.slow_left, r.freeze)
+						else:
+							e.frozen = maxi(e.frozen, r.freeze)
+						tell("freeze", { "pos": e.pos })
+		"gust": # the enemies in front of it, away from him, are blown back
+			var dir: Vector2 = (o.pos - player.pos).normalized() if o.pos != player.pos else Vector2.RIGHT
+			flying.append({ "from": o.pos, "dir": dir, "length": r.reach, "left": FLY_STEPS, "total": FLY_STEPS, "what": "wind" })
+			for e in enemies:
+				if not e.dead and in_arc(o.pos, dir, r.reach, r.half_arc, e.pos, e.radius):
+					e.hurt(0.0, o.pos, r.push)
+			tell("blown", { "pos": o.pos })
+		"spill": # tipped over: a pool of molten iron that hurts only them
+			zones.append({ "pos": o.pos, "shape": "circle", "radius": r.reach, "length": 0.0, "width": 0.0, "dir": Vector2.RIGHT,
+				"left": r.left, "tick": r.tick, "next": 1, "damage": r.damage, "spec": OBJECT_BLOW, "what": "spill" })
+			tell("fire", { "pos": o.pos })
+		"lamp": # lit: while it burns no 혼 near it gets up and 어둑시니 shrinks
+			o.state = "lit"
+			o.t = r.lit
+
+
+## A blow from an object (a burst, a molten pool): no spirit, no option; it never strikes an object again.
+const OBJECT_BLOW := { "spirit": "", "trait": "", "pierce": false, "push": 0.0, "from_object": true }
+
+
+## The objects' clocks: a warning that bursts, a lamp that burns out, a wait before one is ready again; the pool slows
+## what stands in it; the 돌탑 counts the steps he stands on it.
+func _props() -> void:
+	for o in props:
+		var r: Dictionary = o.get_meta("r", o.T)
+		match o.state:
+			"warn":
+				o.t -= 1
+				if o.t <= 0:
+					tell("burst", { "pos": o.pos, "radius": r.reach, "element": "fire" })
+					for e in enemies.duplicate():
+						if not e.dead and e.near(o.pos, r.reach):
+							strike(e, r.damage, OBJECT_BLOW, o.pos, 120.0, "object", false)
+							if not e.dead:
+								e.burn_stacks = maxi(e.burn_stacks, 1)
+								e.burn_dps = maxf(e.burn_dps, r.burn_dps)
+								e.burn_left = maxi(e.burn_left, r.burn)
+					o.state = "cool"
+					o.t = r.cool
+			"lit":
+				o.t -= 1
+				for e in enemies:
+					if e.kind == "eod" and not e.dead and e.pos.distance_to(o.pos) <= r.reach:
+						e.gazed = maxf(0.0, e.gazed - r.shrink)
+				if o.t <= 0:
+					o.state = "cool"
+					o.t = r.cool
+			"cool":
+				o.t -= 1
+				if o.t <= 0:
+					o.state = "ready"
+		if o.T.react == "pool":
+			for e in enemies:
+				if not e.dead and e.pos.distance_to(o.pos) <= o.T.reach + e.radius:
+					e.slow = maxf(e.slow, o.T.slow)
+					e.slow_left = maxi(e.slow_left, 2)
+		if o.T.react == "shrine" and o.state == "ready" and phase == "fight":
+			o.t = o.t + 1 if player.pos.distance_to(o.pos) <= o.radius + player.P.radius else 0
+			if o.t >= o.T.stand: # stood on long enough: three blessings to choose from (the cards' way)
+				o.state = "broken"
+				shrine_used = true
+				used.shrine = used.get("shrine", 0) + 1
+				offer = Config.BLESSINGS.keys()
+				offer_why = "shrine"
+				phase = "pick"
+				tell("offer", { "why": "shrine" })
+
+
+## Whether a lit 돌장승 is near enough to at that a 혼 there cannot get up.
+func lit_near(at: Vector2) -> bool:
+	return props.any(func(o): return o.state == "lit" and o.pos.distance_to(at) <= o.get_meta("r", o.T).reach)

@@ -22,7 +22,7 @@ static func play(seed_value: int, build: Dictionary = {}, cards_on := true, opti
 		if w.phase == "won" or w.phase == "dead":
 			break
 	return { "seed": seed_value, "phase": w.phase, "segment": w.segment + 1, "time": w.time, "hp": w.player.hp,
-		"kills": w.kills, "cards": w.cards.size(), "boss": w.bosses >= 1, "deep": w.deep, "chasa": w.bosses >= 2 }
+		"kills": w.kills, "cards": w.cards.size(), "boss": w.bosses >= 1, "deep": w.deep, "chasa": w.bosses >= 2, "used": w.used.duplicate(), "shards": w.shards }
 
 
 static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -> String:
@@ -33,10 +33,13 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 		var fell := {} # segment -> how many fell there
 		var row := []
 		var deeper := 0
+		var used := {} # object kind -> times it answered over these seeds (맵 상호작용)
 		var chasa := 0
 		for s in range(1, seeds + 1):
 			var r := play(s, b, cards_on, { "place": place })
 			deeper += int(r.deep)
+			for k in r.used:
+				used[k] = used.get(k, 0) + r.used[k]
 			chasa += int(r.chasa)
 			if r.boss: # the place's boss down: the expedition is won, whatever came after it
 				won += 1
@@ -52,4 +55,5 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 			roundi(100.0 * won / seeds), ", ".join(where) if not where.is_empty() else "none", " ".join(row)])
 		lines.append("              저승 어귀: went in after %d of %d boss kills, downed 저승차사 in %d (%d%% of those that went in)  [W home, D fell deep, C 저승차사 down]" % [
 			deeper, won, chasa, roundi(100.0 * chasa / maxi(1, deeper))])
+		lines.append("              objects used: %s" % (", ".join(used.keys().map(func(k): return "%s %d" % [Config.OBJECTS[k].name, used[k]])) if not used.is_empty() else "none"))
 	return "\n".join(lines)

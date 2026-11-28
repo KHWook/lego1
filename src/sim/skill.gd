@@ -185,6 +185,10 @@ static func _cards(s: Dictionary, cards: Dictionary, filled: Dictionary) -> void
 			retime(s, 1.0 / (1.0 + Config.CARDS.cornered.values[0]))
 	elif cards.has("breath") and s.has("cooldown"):
 		s.cooldown = maxi(1, roundi(s.cooldown * (1.0 - _card(cards, "breath"))))
+	if not main and s.has("cooldown"): # the 성황당 돌탑's 맑은 숨 (Config.BLESSINGS: cooldown), taken into filled
+		for id in Config.BLESSINGS:
+			if Config.BLESSINGS[id].has("cooldown") and filled.get(id, 0) > 0:
+				s.cooldown = maxi(1, roundi(s.cooldown * (1.0 - Config.BLESSINGS[id].cooldown * filled[id])))
 	if cards.has("wide"):
 		_lengthen(s, LONG_KEYS[s.kind], 1.0 + _card(cards, "wide"))
 	if cards.has("wider") and s.form == "wide":

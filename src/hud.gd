@@ -41,7 +41,7 @@ const SMALL := 10
 const BIG := 12
 const HUGE := 16
 const FONT_FILES := { SMALL: "res://assets/fonts/Galmuri9.woff", BIG: "res://assets/fonts/Galmuri11-Bold.woff", HUGE: "res://assets/fonts/Galmuri14.woff" }
-const WHY := { "elite": "정예를 쓰러뜨렸다", "segment": "구간을 지났다" }
+const WHY := { "elite": "정예를 쓰러뜨렸다", "segment": "구간을 지났다", "shrine": "성황당 돌탑에 빌었다" }
 const KINDS := { "stat": "수치", "rule": "규칙", "build": "빌드", "support": "보조", "combo": "결합" }
 const OUTLINE := 2
 const GEAR_ART := { "fan": "fan", "norigae": "norigae", "knife": "eunjangdo", "bell": "bells" }
@@ -249,7 +249,7 @@ func _bars() -> void:
 
 func _cards() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Config.VIEW), DIM)
-	_label("강화 카드", Vector2(0.0, 96.0), HUGE, GOLD, Config.VIEW.x, true)
+	_label("성황당 돌탑의 축복" if world.offer_why == "shrine" else "강화 카드", Vector2(0.0, 96.0), HUGE, GOLD, Config.VIEW.x, true)
 	_label(WHY.get(world.offer_why, ""), Vector2(0.0, 122.0), SMALL, PAPER, Config.VIEW.x, true)
 	var n: int = world.offer.size()
 	for i in n:
@@ -257,8 +257,9 @@ func _cards() -> void:
 		var r := card_rect(i, n)
 		draw_rect(r.grow(2.0), GOLD if i == focus else INK)
 		draw_rect(r, PANEL)
-		var filler: bool = Config.FILLERS.has(id)
-		var row: Dictionary = Config.FILLERS[id] if filler else Config.CARDS[id]
+		var blessing: bool = Config.BLESSINGS.has(id) # the 성황당 돌탑's (맵 상호작용)
+		var filler: bool = Config.FILLERS.has(id) or blessing
+		var row: Dictionary = Config.BLESSINGS[id] if blessing else (Config.FILLERS[id] if filler else Config.CARDS[id])
 		var icon_at := Vector2(r.position.x + (r.size.x - 16 * ICON_SCALE) / 2.0, r.position.y + 10.0)
 		if not filler:
 			draw_texture_rect(_texture("card_" + id), Rect2(icon_at, Vector2(16, 16) * ICON_SCALE), false)
@@ -269,10 +270,10 @@ func _cards() -> void:
 		_label("%d" % (i + 1), r.position + Vector2(6.0, 4.0), BIG, GOLD)
 		_label(head, Vector2(r.position.x, icon_at.y + 16 * ICON_SCALE + 6.0), BIG, PAPER, r.size.x, true)
 		var text: String = row.text if filler else row.text[lv - 1]
-		var kind: String = "덤" if filler else KINDS[row.kind] + (" · 희귀" if row.get("rare", false) else "")
+		var kind: String = ("축복" if blessing else "덤") if filler else KINDS[row.kind] + (" · 희귀" if row.get("rare", false) else "")
 		_label(text, Vector2(r.position.x + 8.0, icon_at.y + 16 * ICON_SCALE + 24.0), SMALL, PAPER, r.size.x - 16.0, true)
 		_label(kind, Vector2(r.position.x, r.end.y - 16.0), SMALL, GOLD if row.get("rare", false) else EMPTY.lightened(0.4), r.size.x, true)
-	var hint := "1 2 3 또는 클릭: 고르기 · ← →, J: 고르기 · R: 다시 뽑기 (%d)" % world.rerolls
+	var hint := "1 2 3 또는 클릭: 고르기 · ← →, J: 고르기" + ("" if world.offer_why == "shrine" else " · R: 다시 뽑기 (%d)" % world.rerolls)
 	_label(hint, Vector2(0.0, CARD_Y + CARD_SIZE.y + 24.0), SMALL, PAPER, Config.VIEW.x, true)
 
 
