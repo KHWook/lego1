@@ -15,4 +15,4 @@ era2-game의 구현 4단계를 맡아 줘(`C:\workspace\era2-game`, main).
 4. 인연 포인트와 해금 비용표. 처음 열린 것: 검객, 궁수, 숯가마골, 정령 상한 2.
 5. 봇 `--progress`: 원정 N번 동안의 성장 곡선(해금이 몇 판째에 열리는지).
 
-**끝의 기준**: `./verify` 통과와 출력, `--progress` 결과. 실제로 원정 셋 이상을 이어서 해 보고 장면을 남긴다. 브랜치 `stage-4-loop`에서 PR. `src/art/sprites.gd`와 `docs/ROADMAP.md`는 고치지 않는다.
+**끝의 기준**: `./verify` 통과와 출력, `--progress` 결과. 실제로 원정 셋 이상을 이어서 해 보고 장면을 남긴다. 브랜치 `stage-4-loop`에서 커밋하고 브랜치를 푸시한다(방향 논의 대화가 합친다). `src/art/sprites.gd`와 `docs/ROADMAP.md`는 고치지 않는다.

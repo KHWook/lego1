@@ -28,6 +28,6 @@ era2-game(`C:\workspace\era2-game`, GitHub `KHWook/lego1`)의 그림 작업 A1�
 **끝의 기준**
 - `tools/art_sheet.gd`가 문제없이 끝난다.
 - 동작별 비교 이미지를 `docs/shots/`에 남긴다(예: `art1_swordsman_attack.png`, `art1_dokkaebi.png`).
-- 브랜치 `art-1`에서 커밋하고 PR을 연다. main에 직접 푸시하지 않는다.
+- 브랜치 `art-1`에서 커밋하고 브랜치를 푸시한다. main에는 직접 합치지 않는다(방향 논의 대화가 확인하고 합친다).
 - `docs/ROADMAP.md`는 고치지 않는다(상태 표는 방향 논의 대화에서 고친다).
 - 디자인 방향을 정해야 하는 질문이 생기면 혼자 정하지 말고 `docs/CONCEPT.md`의 "아직 열린 것"에 적어 줘.

@@ -15,4 +15,4 @@ era2-game(`C:\workspace\era2-game`, GitHub `KHWook/lego1`, 기본 브랜치 main
 4. 원정이 끝나면(보스 처치 또는 쓰러짐) 결과 화면. 전리품과 귀환은 4단계.
 5. 봇이 카드를 고르고 원정을 끝까지 한다. `--balance`, `--variety`에 원정 단위 결과를 더한다.
 
-**끝의 기준**: `./verify` 통과와 출력. 실제로 원정 하나를 끝까지 해 보고 장면을 남긴다. 브랜치 `stage-3-expedition`에서 PR. `src/art/sprites.gd`와 `docs/ROADMAP.md`는 고치지 않는다. 방향 질문은 CONCEPT의 "아직 열린 것"에.
+**끝의 기준**: `./verify` 통과와 출력. 실제로 원정 하나를 끝까지 해 보고 장면을 남긴다. 브랜치 `stage-3-expedition`에서 커밋하고 브랜치를 푸시한다(방향 논의 대화가 합친다). `src/art/sprites.gd`와 `docs/ROADMAP.md`는 고치지 않는다. 방향 질문은 CONCEPT의 "아직 열린 것"에.

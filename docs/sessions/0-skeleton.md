@@ -26,6 +26,6 @@ era2-game(`C:\workspace\era2-game`, GitHub `KHWook/lego1`, 기본 브랜치 main
 **끝의 기준**
 - `./verify`가 통과하고, 그 출력을 보여 준다.
 - `godot --path .`로 켜면 검객이 네 방향으로 걷고, 걷기와 서 있기 동작이 나온다. `--bot`이면 봇이 걷는다. 한 장면을 찍어 `docs/shots/stage0.png`로 남긴다.
-- 브랜치 `stage-0-skeleton`에서 커밋하고 PR을 연다. main에 직접 푸시하지 않는다.
+- 브랜치 `stage-0-skeleton`에서 커밋하고 브랜치를 푸시한다. main에는 직접 합치지 않는다(방향 논의 대화가 확인하고 합친다).
 - `docs/ROADMAP.md`는 고치지 않는다(상태 표는 방향 논의 대화에서 고친다).
 - 방향을 정해야 하는 질문이 생기면 혼자 정하지 말고 `docs/CONCEPT.md`의 "아직 열린 것"에 적어 줘.

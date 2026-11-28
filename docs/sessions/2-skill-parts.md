@@ -1,6 +1,6 @@
 # 2단계: 스킬 부품
 
-1단계 PR이 main에 합쳐진 뒤에 연다. A2 그림(궁수, 도사)이 아직이면 임시 네모로 진행해도 된다.
+1단계가 main에 합쳐진 뒤에 연다. A2 그림(궁수, 도사)이 아직이면 임시 네모로 진행해도 된다.
 
 ---
 
@@ -24,5 +24,5 @@ era2-game(`C:\workspace\era2-game`, GitHub `KHWook/lego1`, 기본 브랜치 main
 **끝의 기준**
 - `./verify`, `./verify --variety`의 출력을 보여 준다.
 - 서로 다른 조합 셋 이상을 켜서 보고 `docs/shots/stage2_*.png`로 남긴다.
-- 브랜치 `stage-2-skill-parts`에서 커밋하고 PR을 연다. `docs/ROADMAP.md`는 고치지 않는다.
+- 브랜치 `stage-2-skill-parts`에서 커밋하고 브랜치를 푸시한다(방향 논의 대화가 확인하고 main에 합친다). `docs/ROADMAP.md`는 고치지 않는다.
 - 방향을 정해야 하는 질문은 `docs/CONCEPT.md`의 "아직 열린 것"에 적는다.
