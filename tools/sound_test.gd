@@ -26,7 +26,7 @@ static var _effects := {} # effect -> its sample
 
 static func scenes() -> Array:
 	return [_situations, _sources, _beat, _tight, _duck, _louder, _once, _gear, _spirits, _warns, _ticks, _laugh, _stings,
-		_names, _unmoved, _setting, _same, _pieces, _seam, _clip, _instruments, _tuned]
+		_names, _unmoved, _setting, _same, _pieces, _seam, _clip, _instruments, _tuned, _underworld]
 
 
 static func run() -> Array:
@@ -576,4 +576,37 @@ static func _tuned() -> Array:
 			var heard := Music.RATE / (best_lag + shift)
 			if absf(heard / hz - 1.0) > 0.01:
 				out.append("the %s's MIDI %d sounds at %.1f Hz, not %.1f Hz" % [inst, midi, heard, hz])
+	return out
+
+
+## 저승 어귀 (stage 6): its loop plays while he is deep (저승차사 too) and on the choice after the first boss; its
+## effects sound: 저승차사's chain, its name landing, a 혼 scattering, 어둑시니 drawing in its breath (only when near).
+static func _underworld() -> Array:
+	var out := []
+	var w := World.new(1, Build.basic(), true, { "place": "soebu" })
+	w.phase = "choice"
+	if Music.situation(w, false) != "choice" or Music.SOURCES.choice != Music.SOURCES.underworld:
+		out.append("the choice after the first boss does not play the underworld's loop")
+	w.go_deep()
+	w.enemies = []
+	if Music.situation(w, false) != "underworld":
+		out.append("저승 어귀 plays %s, not the underworld" % Music.situation(w, false))
+	w.enemies.append(w._come("chasa", Vector2(400, 200), 1.0))
+	w.enemies[0].boss = true
+	if Music.situation(w, false) != "underworld":
+		out.append("저승차사 plays the boss loop, not the underworld's")
+	var ears = Sfx.Ears.new()
+	ears.listen(w)
+	for kind in ["chasa_chain", "mark_land", "scatter"]:
+		w.events = [{ "kind": kind, "pos": Vector2(400, 200) }]
+		if not ears.listen(w).sounds.has(kind):
+			out.append("%s is not heard" % kind)
+	var near = w._come("eod", w.player.pos + Vector2(40, 0), 1.0)
+	w.events = [{ "kind": "telegraph", "pos": near.pos, "steps": 36, "enemy": "eod" }]
+	if not ears.listen(w).sounds.has("pounce"):
+		out.append("an 어둑시니 winding up near him is not heard")
+	var far = w._come("eod", Vector2(-200, -200), 1.0)
+	w.events = [{ "kind": "telegraph", "pos": far.pos, "steps": 36, "enemy": "eod" }]
+	if ears.listen(w).sounds.has("pounce"):
+		out.append("an 어둑시니 winding up off screen is heard")
 	return out
