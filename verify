@@ -2,6 +2,7 @@
 # ./verify                  rules + selftest + replay (done = this passes)
 # ./verify --check          rules + selftest only (fast; the edit hook runs this)
 # ./verify --update-golden  re-record the golden on purpose, then add a docs/DECISIONS.md entry
+# ./verify --update-art-baseline  lower tools/art_baseline.json to the art as it measures now (A5-A8; never raises a line)
 # ./verify --balance [--build=...]  the bot over 20 seeds in one segment (tuning aid)
 # ./verify --variety        how the 12 form cells and the spirits compare (tuning aid)
 # ./verify --progress       the bot on one profile over many expeditions: what opens when (tuning aid)
@@ -17,6 +18,20 @@ printf '%s\n' "$out" | grep -q '^verify: PASS$' && code=0 || code=1
 # A runtime script error fails verify even where verify.gd did not hear it (G5): a function that errors returns an
 # empty value, which reads as "no failures".
 printf '%s\n' "$out" | grep -q '^SCRIPT ERROR' && code=1
+# A8 reads the drawn screen back, which only a renderer can: tools/screen_art.gd runs in a small window, not headless.
+case " ${args[*]} " in
+  *" --check "*|*" --balance "*|*" --variety "*|*" --progress "*) ;;
+  *)
+    screen="$("$GODOT" --path . --resolution 64x36 --position 0,0 --quit-after 3000 --script res://tools/screen_art.gd -- "${args[@]}" 2>&1)"
+    printf '%s\n' "$screen" | grep -q '^screen: PASS$' || code=1
+    printf '%s\n' "$screen" | grep -q '^SCRIPT ERROR' && code=1
+    screen="$(printf '%s\n' "$screen" | grep -e '^screen' -e '^\[A8\]' -e '^SCRIPT ERROR' -e '^ *at: ')"
+    out="$(printf '%s\n' "$out" | grep -v '^verify: ')"
+    out="$out
+$screen
+verify: $([ $code -eq 0 ] && echo PASS || echo FAIL)"
+    ;;
+esac
 out="$(printf '%s\n' "$out" | grep -v -e '^Godot Engine v' -e '^$')"
 if [ $code -ne 0 ]; then
   if [ $hook -eq 1 ]; then printf '%s\n' "$out" >&2; exit 2; fi

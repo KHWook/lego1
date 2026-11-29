@@ -561,15 +561,58 @@ static func dive_turn(e) -> float:
 const GROUND := "ground"
 const WARNS := "warns"
 const OVER := "over"
+## Two more parts the screen's art check (A8, tools/screen_art.gd) measures apart, never drawn by the game: BARE is
+## the ground with its decorations and nothing that moves, ACTORS the bodies alone (no shadows, nothing that flies).
+const BARE := "bare"
+const ACTORS := "actors"
 
 func draw(canvas: CanvasItem, world, moving = null, part := "") -> void:
 	smooth = moving
+	if part == BARE:
+		_draw_bare(canvas, world)
+		return
+	if part == ACTORS:
+		_draw_actors(canvas, world)
+		return
 	if part == "" or part == GROUND:
 		_draw_ground(canvas, world)
 	if part == "" or part == WARNS:
 		_draw_warns(canvas, world)
 	if part == "" or part == OVER:
 		_draw_over(canvas, world)
+
+
+## The drawings of actors (characters, yokai, elites, bosses, the inn's people), by the first part of their names
+## (up to the first "_"): the art check A7 holds their silhouettes to one outline colour. Effects, ground, props,
+## decorations and UI are not actors.
+static func actor_art() -> Array:
+	var out := ["md", "ar", "do", "swordsman", "hd", "knight", "goblin", "dokkaebi2", "hon", "imu", "jumo", "bob", "old"]
+	for k in ENEMY_ART:
+		out.append_array(ENEMY_ART[k].get("prefixes", [k]))
+	return out
+
+
+func _draw_bare(canvas: CanvasItem, world) -> void:
+	_draw_ground(canvas, world)
+	var depth: int = world.segs()[world.segment].depth
+	var decos: Array = decor(world.ground_place(), world.seed_value, world.segment + (100 if world.deep else 0), world.segs()[world.segment].boss != "").duplicate()
+	decos.sort_custom(func(a, b): return a.pos.y < b.pos.y)
+	for d in decos:
+		_deco(canvas, d, world, depth)
+
+
+func _draw_actors(canvas: CanvasItem, world) -> void:
+	var p = world.player
+	var bodies: Array = world.enemies.duplicate()
+	bodies.append(p)
+	if world.ally != null:
+		bodies.append(world.ally)
+	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y)
+	for b in bodies:
+		if b == p or b == world.ally:
+			_hero(canvas, b, world.steps)
+		else:
+			_enemy(canvas, b, world.steps)
 
 
 func _draw_ground(canvas: CanvasItem, world) -> void:
