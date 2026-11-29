@@ -131,3 +131,26 @@ New images:
 - The ribbon end and the sleeve edges still move a little in the walk below the locked rows.
 - The talisman stamp is 3x4. At game size it reads as a yellow card rather than showing its mark.
 - The head stamps are fixed pixels on a 45-row body, so retuning the body height means redrawing them.
+
+## Round 9: the AI head is back
+
+The user found the round-8 hand-drawn heads flatter than the AI's own. So every view's locked head is once again
+idle frame 0 exactly as the AI drew it: its hair strands, braid texture and face. There is still one head per view,
+so nothing boils.
+
+The only touches, in `do_ai.py` `TOUCH`:
+- **down:** a 1 px catch light on top of each 1x2 eye, and 1 px of mouth.
+- **diag_down:** a 1 px catch light beside each single-pixel eye, inside the face, and 1 px of mouth.
+- **side, diag_up and up:** untouched, apart from the green-fringe keying all frames get.
+
+Kept from round 8: the clean talismans, the dark-green fringe keying, the walk lock down to 68% (now over the AI
+braid), and hit taking the idle head. `dosa_face.py` is no longer used.
+
+The palette is 27 colours: 22 k-means colours plus white, mouth red and the talisman's three colours. Frame counts,
+`DO_TIMING` and `FIRES` are unchanged, the golden holds, and `./verify` passes.
+
+- `dosa_ai3_face.png`: the five heads at 8x, with one row each for round 7, round 8 and round 9.
+- `dosa_ai3_views.png`: the five idle views at 4x for the same three rounds.
+- `dosa_ai_views.png`, `dosa_ai_walk.gif`, `dosa_ai_attack.gif`, `dosa_ai_skill.gif`: refreshed.
+
+The leftover from round 7 stands: `up_fall` still needs its own row once the usage limit resets.
