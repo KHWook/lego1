@@ -118,13 +118,6 @@ const PALETTE := {
 	"Ǫ": Color("#8e9099"), "ǫ": Color("#8c1a1f"), "Ǭ": Color("#f0c98b"), "ǭ": Color("#b4b6b9"), "Ǯ": Color("#2d1c18"), "ǯ": Color("#410f15"),
 	"ǰ": Color("#b77327"), "Ǳ": Color("#493942"),
 	# --- art-20 portraits: end ---
-	# --- dosa-ai: begin ---
-	# The AI 도사's colours PALETTE did not have (docs/shots/dosa-ai.md).
-	"ǲ": Color("#eac1a9"), "ȅ": Color("#a32526"), "Ȇ": Color("#dd9e37"), "ȇ": Color("#7a475d"), "Ȉ": Color("#631a18"), "ȉ": Color("#ae7568"),
-	"Ȋ": Color("#602e55"), "ȋ": Color("#482d38"), "Ȍ": Color("#f6e2cf"), "ȍ": Color("#362c1d"), "Ȏ": Color("#ca744a"), "ȏ": Color("#704639"),
-	"Ȑ": Color("#d3322a"), "ȑ": Color("#3a1b31"), "Ȓ": Color("#f4c095"), "ȓ": Color("#ac7183"), "Ȕ": Color("#c4524f"), "ȕ": Color("#c99a2a"),
-	"Ȗ": Color("#c8302a"),
-	# --- dosa-ai: end ---
 }
 
 const SPRITES := {
@@ -49658,8 +49651,9 @@ const SPRITES := {
 	],
 	# --- art-20 portrait sprites: end ---
 	# --- dosa-ai: begin ---
-	# The 도사 (a woman since 2026-11-29) in the five views, whole frames made from AI generations (one
-	# sprite-gen directional run) and converted; _dosa_ai() puts them under the painter's do_* names. docs/shots/dosa-ai.md.
+	# The 도사 (a woman since 2026-11-29) in the five views, whole frames put together from hand-drawn parts
+	# (sprite-tools/pilot/do_hand.py, hand_do/*.txt; the AI still docs/shots/ref_ai/dosa_f/raw.png is the reference);
+	# _dosa_ai() puts them under the painter's do_* names. docs/shots/dosa-hand.md.
 	"doai_down_idle0": [
 		"........................................",
 		"........................................",
