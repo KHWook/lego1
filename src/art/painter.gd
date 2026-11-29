@@ -545,9 +545,24 @@ static func dive_turn(e) -> float:
 
 
 ## Paints the world. With a Motion (main.gd's), bodies, shots and 이무기 are drawn between their last two steps, by
-## its blend; without one, where the world has them.
-func draw(canvas: CanvasItem, world, moving = null) -> void:
+## its blend; without one, where the world has them. part: all of it (""), or one of the three it is made of, in
+## the order they lie: GROUND (the ground and what lies on it), WARNS (the warnings, which main.gd keeps out of the
+## field's light: src/art/light.gd), OVER (the shadows, the bodies and what flies).
+const GROUND := "ground"
+const WARNS := "warns"
+const OVER := "over"
+
+func draw(canvas: CanvasItem, world, moving = null, part := "") -> void:
 	smooth = moving
+	if part == "" or part == GROUND:
+		_draw_ground(canvas, world)
+	if part == "" or part == WARNS:
+		_draw_warns(canvas, world)
+	if part == "" or part == OVER:
+		_draw_over(canvas, world)
+
+
+func _draw_ground(canvas: CanvasItem, world) -> void:
 	var depth: int = world.segs()[world.segment].depth
 	var place: String = world.ground_place()
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
@@ -565,6 +580,9 @@ func draw(canvas: CanvasItem, world, moving = null) -> void:
 		_puddle(canvas, pd)
 	for o in world.props:
 		_prop(canvas, o, world.steps)
+
+
+func _draw_warns(canvas: CanvasItem, world) -> void:
 	for e in world.enemies:
 		if e.warning():
 			var done: float = float(e.t) / e.attack.telegraph
@@ -574,6 +592,14 @@ func draw(canvas: CanvasItem, world, moving = null) -> void:
 		_warning(canvas, c.warn, 1.0 - float(c.at - world.ticks) / c.flight)
 	for r in world.rains:
 		_rain_mark(canvas, r, world.ticks)
+	for o in world.props:
+		if o.kind == "kiln" and o.state == "warn":
+			var row: Dictionary = o.get_meta("r", o.T)
+			_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": row.reach }, 1.0 - float(o.t) / row.warn)
+
+
+func _draw_over(canvas: CanvasItem, world) -> void:
+	var place: String = world.ground_place()
 	var p = world.player
 	_shadow(canvas, _at(p), SHADOW_SIZE)
 	for e in world.enemies:
@@ -1308,8 +1334,6 @@ func _prop(canvas: CanvasItem, o, steps: int) -> void:
 	if o.kind == "shrine" and o.state == "ready" and o.t > 0: # how long he has stood on it
 		canvas.draw_arc(o.pos + Vector2(0, -18), 22.0, -PI / 2.0, -PI / 2.0 + TAU * float(o.t) / o.T.stand, 32, Color("#ffd96b"), 2.0)
 	canvas.draw_texture(tex, (o.pos - feet).round())
-	if o.kind == "kiln" and o.state == "warn":
-		_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": r.reach }, 1.0 - float(o.t) / r.warn)
 	if o.kind == "lamp" and o.state == "lit": # its light: no 혼 gets up in it, and 저승차사's name is wiped
 		canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)

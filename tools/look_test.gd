@@ -1,0 +1,246 @@
+## 화면 분위기 판 (docs/sessions/look-pass.md): the field's light is what its tables say, and the world does not know
+## it is lit. Each place has its own colour, darker with depth and never so dark that the ground is lost; what burns
+## or glows gives a light where it is, and what does not gives none; a crowd of lights keeps the heaviest.
+## That the warnings and the HUD take no light is main.gd's node tree, seen on the screen (docs/shots/look_*.png).
+extends RefCounted
+
+const World := preload("res://src/sim/world.gd")
+const Config := preload("res://src/sim/config.gd")
+const Build := preload("res://src/sim/build.gd")
+const Bot := preload("res://src/bot.gd")
+const Light := preload("res://src/art/light.gd")
+const Painter := preload("res://src/art/painter.gd")
+const Effects := preload("res://src/art/effects.gd")
+const Enemy := preload("res://src/sim/enemy.gd")
+
+const NEVER := { "at": INF, "pos": Vector2.ZERO }
+const DARKEST := 0.4 # no place's colour is darker than this on any channel: the ground still reads
+
+
+static func scenes() -> Array:
+	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _unseen]
+
+
+static func run() -> Array:
+	var out := []
+	for s in scenes():
+		out.append_array(s.call())
+	return out
+
+
+static func _scene(kind := "", e_at := Vector2.ZERO, place := "sutgamagol") -> World:
+	var w := World.new(1, Build.basic(), true, { "place": place })
+	w.plan = [NEVER.duplicate()]
+	w.boss_due = false
+	w.enemies = []
+	w.props = []
+	if kind != "":
+		w._come(kind, w.player.pos + e_at, 1.0)
+	return w
+
+
+## An object of this kind put on the field, ready.
+static func _object(w: World, kind: String, at: Vector2):
+	var o := Enemy.new(at, 1000 + w.props.size(), kind)
+	o.state = "ready"
+	w.props.append(o)
+	return o
+
+
+## The sources near a place (within px of it).
+static func _near(all: Array, at: Vector2, px := 80.0) -> Array:
+	return all.filter(func(s): return s.pos.distance_to(at) <= px)
+
+
+## Every place has its colour; the four differ; deeper is darker; none loses the ground.
+static func _ambient() -> Array:
+	var out := []
+	var seen := {}
+	for place in Config.PLACES:
+		if not Light.AMBIENT.has(place):
+			out.append("ambient: %s has no colour" % place)
+			continue
+		seen[Light.AMBIENT[place]] = true
+		var last := 2.0
+		for depth in Light.DEPTH.size():
+			var c: Color = Light.ambient_of(place, depth)
+			if c.get_luminance() >= last:
+				out.append("ambient: %s is not darker at depth %d" % [place, depth])
+			last = c.get_luminance()
+			if minf(c.r, minf(c.g, c.b)) < DARKEST:
+				out.append("ambient: %s at depth %d is %s, darker than %.1f" % [place, depth, c, DARKEST])
+	if seen.size() != Config.PLACES.size():
+		out.append("ambient: two places share a colour")
+	var warm: Color = Light.AMBIENT.sutgamagol
+	var cold: Color = Light.AMBIENT.mulangae
+	if warm.r <= warm.b or cold.b <= cold.r:
+		out.append("ambient: 숯가마골 is not red or 물안개 나루 is not blue")
+	return out
+
+
+## Every row of the table is whole, and names something the game has.
+static func _table() -> Array:
+	var out := []
+	var own := ["hero", "skill", "burning", "coal", "burn", "trail", "molten", "fire_trail", "spill", "burst"]
+	var arts := {}
+	for k in Config.ENEMIES:
+		arts[Config.ENEMIES[k].art] = true
+	for key in Light.GLOWS:
+		var g: Dictionary = Light.GLOWS[key]
+		if not (g.has("radius") or g.has("by")) or not g.has("energy") or not g.has("lift") or not g.has("flicker"):
+			out.append("table: %s lacks a number" % key)
+		if key != "burst" and not g.has("colour"):
+			out.append("table: %s has no colour" % key)
+		var thing: String = key.split("/")[0]
+		if not own.has(key) and not arts.has(thing) and not Config.OBJECTS.has(thing):
+			out.append("table: %s is neither a yokai's art nor an object" % key)
+	return out
+
+
+## A 숯가마 glows, more while it is about to burst and less once it has; a 돌장승 only while it is lit; a 장독 never.
+static func _props() -> Array:
+	var out := []
+	var w := _scene()
+	var at: Vector2 = w.player.pos + Vector2(300, 0)
+	var kiln = _object(w, "kiln", at)
+	var strengths := {}
+	for state in ["ready", "warn", "cool"]:
+		kiln.state = state
+		var got := _near(Light.sources(w), at)
+		if got.size() != 1:
+			out.append("props: a 숯가마 (%s) gives %d lights" % [state, got.size()])
+		else:
+			strengths[state] = got[0].energy * got[0].radius
+	if strengths.size() == 3 and not (strengths.warn > strengths.ready and strengths.ready > strengths.cool):
+		out.append("props: the 숯가마 is not brightest about to burst and dimmest cooled: %s" % strengths)
+	w.props = []
+	var lamp = _object(w, "lamp", at)
+	if not _near(Light.sources(w), at).is_empty():
+		out.append("props: an unlit 돌장승 gives light")
+	lamp.state = "lit"
+	if _near(Light.sources(w), at).size() != 1:
+		out.append("props: a lit 돌장승 gives no light")
+	w.props = []
+	_object(w, "jar", at)
+	if not _near(Light.sources(w), at).is_empty():
+		out.append("props: a 장독 gives light")
+	return out
+
+
+## 화마 and a 도깨비불 light the ground where they stand, 화마 much wider; a 도깨비 gives none until it burns; one
+## under the water gives none.
+static func _yokai() -> Array:
+	var out := []
+	var w := _scene("hwama", Vector2(250, 0))
+	var bul = w._come("bul", w.player.pos + Vector2(-250, 0), 1.0)
+	var dok = w._come("dokkaebi", w.player.pos + Vector2(0, 200), 1.0)
+	var all := Light.sources(w)
+	var big := _near(all, w.enemies[0].pos, 100.0)
+	var small := _near(all, bul.pos)
+	if big.size() != 1 or small.size() != 1:
+		return ["yokai: 화마 gives %d lights and a 도깨비불 %d" % [big.size(), small.size()]]
+	if big[0].radius < small[0].radius * 2.0:
+		out.append("yokai: 화마's light (%.0f) is not much wider than a 도깨비불's (%.0f)" % [big[0].radius, small[0].radius])
+	if not _near(all, dok.pos).is_empty():
+		out.append("yokai: a 도깨비 that is not burning gives light")
+	dok.burn_left = 60
+	dok.burn_stacks = 1
+	if dok.burning() and _near(Light.sources(w), dok.pos).size() != 1:
+		out.append("yokai: a burning 도깨비 gives no light")
+	w.enemies[0].hidden = true
+	if not _near(Light.sources(w), w.enemies[0].pos, 100.0).is_empty():
+		out.append("yokai: a hidden one gives light")
+	return out
+
+
+## Fire on the ground gives light: a burning patch by its size, a line of fire along its length, 들불 fading out.
+static func _fire() -> Array:
+	var out := []
+	var w := _scene()
+	var at: Vector2 = w.player.pos + Vector2(300, 0)
+	w.hazards = [{ "shape": "circle", "pos": at, "radius": 30.0, "left": 60, "what": "burn" }]
+	var burn := _near(Light.sources(w), at)
+	if burn.size() != 1 or absf(burn[0].radius - 30.0 * Light.GLOWS.burn.by) > 0.01:
+		out.append("fire: a burning patch of 30 does not give one light of %.0f" % (30.0 * Light.GLOWS.burn.by))
+	w.hazards = [{ "shape": "line", "pos": at, "dir": Vector2.DOWN, "length": 180.0, "width": 20.0, "left": 60, "what": "trail" }]
+	var line := Light.sources(w).filter(func(s): return absf(s.pos.x - at.x) < 1.0)
+	if line.size() != Light.ALONG:
+		out.append("fire: a line of fire gives %d lights, not %d along it" % [line.size(), Light.ALONG])
+	w.hazards = [{ "shape": "ring", "pos": at, "radius": 140.0, "inner": 0.8, "left": 60, "what": "coil" }]
+	if not _near(Light.sources(w), at, 200.0).is_empty():
+		out.append("fire: 이무기's ring of water gives light")
+	w.hazards = []
+	var strong := 0.0
+	for left in [120, 10]:
+		w.zones = [{ "pos": at, "shape": "circle", "radius": 28.0, "left": left, "what": "fire_trail" }]
+		var got := _near(Light.sources(w), at)
+		if got.size() != 1:
+			return out + ["fire: 들불 gives %d lights" % got.size()]
+		if left == 120:
+			strong = got[0].energy
+		elif got[0].energy >= strong:
+			out.append("fire: 들불 burning out is as bright as when it began")
+	return out
+
+
+## He carries a faint light, brighter for a moment as a skill starts; a burst the screen shows gives its own colour.
+static func _hero() -> Array:
+	var out := []
+	var w := _scene()
+	var plain := _near(Light.sources(w), w.player.pos)
+	if plain.size() != 1:
+		return ["hero: he gives %d lights standing" % plain.size()]
+	w.player.action = "skill"
+	w.player.act_t = 0
+	var flash := _near(Light.sources(w), w.player.pos)
+	if flash.size() != 2:
+		out.append("hero: a skill starting gives no flash")
+	w.player.act_t = Light.FLASH
+	if _near(Light.sources(w), w.player.pos).size() != 1:
+		out.append("hero: the flash outlasts its %d steps" % Light.FLASH)
+	w.player.action = ""
+	var fx := Effects.new()
+	var at: Vector2 = w.player.pos + Vector2(300, 0)
+	fx.rings = [{ "pos": at, "radius": 30.0, "left": Effects.RING_LIFE, "color": Color(0.2, 0.9, 0.3) }]
+	var burst := _near(Light.sources(w, null, fx), at)
+	if burst.size() != 1 or burst[0].colour != Color(0.2, 0.9, 0.3):
+		out.append("hero: a burst does not give a light of its own colour")
+	return out
+
+
+## More lights than the renderer takes: the heaviest LIGHTS_MOST get a light, 화마's among them, in the same order
+## every time.
+static func _crowd() -> Array:
+	var out := []
+	var w := _scene("hwama", Vector2(250, 0))
+	for i in 30:
+		w._come("bul", w.player.pos + Vector2(-300 + i * 12, 150), 1.0)
+	var all := Light.sources(w)
+	var lit := Light.heaviest(all)
+	if all.size() < 32 or lit.size() != Light.LIGHTS_MOST:
+		return ["crowd: %d sources gave %d lights, not %d" % [all.size(), lit.size(), Light.LIGHTS_MOST]]
+	if Light.LIGHTS_MOST > 15:
+		out.append("crowd: the renderer lights one canvas item with 15 lights at most")
+	if not lit.any(func(s): return s.radius == Light.GLOWS.hwama.radius):
+		out.append("crowd: 화마's light was crowded out by small ones")
+	if Light.heaviest(Light.sources(w)).map(func(s): return s.pos) != lit.map(func(s): return s.pos):
+		out.append("crowd: the same crowd lit different lights the second time")
+	return out
+
+
+## The world does not know it is lit (D4): the same seed and the same bot end the same with the light read every step.
+static func _unseen() -> Array:
+	var ends := []
+	for watched in [false, true]:
+		var w := World.new(3, Build.basic())
+		var bot := Bot.new()
+		var fx := Effects.new()
+		for i in 2400:
+			w.step(bot.frame(w))
+			if watched:
+				fx.step(w)
+				Light.heaviest(Light.sources(w, null, fx))
+				Light.ambient_of(w.ground_place(), w.segs()[w.segment].depth)
+		ends.append([w.steps, w.ticks, w.phase, w.segment, w.player.pos, w.player.hp, w.enemies.size(), w.rng.state(),
+			w.enemies.map(func(e): return [e.kind, e.pos, e.hp])])
+	return [] if ends[0] == ends[1] else ["unseen: the lit world ended %s, the other %s" % [ends[1].slice(0, 7), ends[0].slice(0, 7)]]
