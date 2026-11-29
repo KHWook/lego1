@@ -89,7 +89,7 @@
 | A18a (캐릭터 디테일과 동작, AI 참고) | main에 합침: 약 4등신 40x50, 걷기 다리 교차, 깊은 내딛기 (브랜치 `claude/art-18a`) |
 | A18b (보스 디테일, AI 참고) | main에 합침: 묵직한 화마, 참고 그림의 비율과 재질 (브랜치 `claude/art-18b`, 코드 `claude/art18-code`) |
 | A18c (캐릭터 얼굴·어깨·치마 디테일) | 보류: 눈이 뭉치고 치마가 딱딱해 합치지 않음, 카메라 확대 샘플(`claude/zoom-sample`)로 넘어감 |
-| A19 (맵 장식) | 진행 중: 장소마다 지나갈 수 있는 장식 (브랜치 `claude/art-19`, `sessions/look-pass.md`) |
+| A19 (맵 장식) | main에 합침: 장소마다 지나갈 수 있는 장식 (브랜치 `claude/art-19`, `sessions/look-pass.md`) |
 | A20 (큰 초상화) | main에 합침: AI 초상화 10장을 글자 격자로 (브랜치 `claude/art-20-ai`; 손그림 `claude/art-20`은 합치지 않음) |
 | 궁수 AI 프레임 | main에 합침: 서기·걷기·활쏘기·맞기 5방향 (브랜치 `claude/archer-ai`); 다듬기와 남은 동작 진행 중 |
-| 조명과 대기 코드 | 진행 중: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
+| 조명과 대기 코드 | main에 합침: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
