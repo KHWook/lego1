@@ -70,3 +70,6 @@
 | 보스전 지형 | main에 합침: `sessions/boss-arenas.md` (브랜치 `claude/boss-arenas`) |
 | A10 | main에 합침: 주막 마당 채우기 (브랜치 `claude/art-10`, `sessions/art-10.md`) |
 | 보스 지형 다듬기 | 진행 중 (코드 세션): 사슬 예고가 장승에서 끝남, 벽 박기 멈춤, 말뚝 감기 줄임 (브랜치 `claude/arena-tune`) |
+| A11a | 진행 중 (그림 세션, Fable): 화마, 거대 불가사리 키우기 (브랜치 `claude/art-11a`, `sessions/art-11.md`) |
+| A11b | 진행 중 (디테일 세션, Fable): 이무기, 저승차사 키우기 (브랜치 `claude/art-11b`) |
+| 보스 크기 코드 | 대기 (A11 뒤): 판정, 예고, 지형 간격을 큰 보스에 맞춤 |
