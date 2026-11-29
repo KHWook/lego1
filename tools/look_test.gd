@@ -94,7 +94,7 @@ static func _table() -> Array:
 		var g: Dictionary = Light.GLOWS[key]
 		if not (g.has("radius") or g.has("by")) or not g.has("energy") or not g.has("lift") or not g.has("flicker"):
 			out.append("table: %s lacks a number" % key)
-		if key != "burst" and not g.has("colour"):
+		if not g.has("colour"):
 			out.append("table: %s has no colour" % key)
 		var thing: String = key.split("/")[0]
 		var painted: bool = Config.PLACES.values().any(func(pl): return pl.props.has(key))
@@ -211,6 +211,10 @@ static func _hero() -> Array:
 	var burst := _near(Light.sources(w, null, fx), at)
 	if burst.size() != 1 or burst[0].colour != Color(0.2, 0.9, 0.3):
 		out.append("hero: a burst does not give a light of its own colour")
+	fx.rings = [{ "pos": at, "radius": 52.0, "left": Effects.RING_LIFE, "color": null }] # a burst of no spirit: Effects gives it no colour and draws it pale
+	var pale := _near(Light.sources(w, null, fx), at)
+	if pale.size() != 1 or pale[0].colour != Light.GLOWS.burst.get("colour"):
+		out.append("hero: a burst of no spirit gives %d lights, not one of the table's pale colour" % pale.size())
 	return out
 
 
