@@ -96,5 +96,5 @@
 | 조명과 대기 코드 | main에 합침: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
 | 스타일 샘플 (횃불지기 문법, 2등신) | 멈춤(브랜치 `claude/style-sample-fd5e05`에 중간까지): 그림만 새로, 시뮬레이션 그대로, 2배 그리기, 화마 A/B 비교, 이무기는 나중에 새 디자인 (`sessions/style-sample.md`, 브랜치 `claude/style-sample`) |
 | 궁수 다시 굽기 | main에 합침: 고정 팔레트 16색, 외곽선 하나, 자동 검사, 손질 (`f83295e`); 2차 저고리 덩어리, 둥근 상투, 옆모습 활, 모든 동작 (브랜치 `claude/archer-rebake-2`) |
-| 궁수 3차 (손 마무리, Fable) | 손그림으로 전부 다시 그림, 보기 좋음. A5 외톨이 픽셀 166프레임이 기준선을 넘어 고치는 중 (브랜치 `claude/archer-polish`) |
+| 궁수 3차 (손 마무리, Fable) | main에 합침: 220프레임 손그림, AI 원본 기준, 외톨이 0, 기준선 낮춤 (브랜치 `claude/archer-polish`) |
 | 그림 검사 (래칫) | main에 합침 (`2fb5bcc`): 외톨이, 색 수, 외곽선 하나, 땅 대비와 배우 분리를 `./verify`로 (`sessions/art-checks.md`, 브랜치 `claude/art-checks`) |
