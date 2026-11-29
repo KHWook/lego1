@@ -88,3 +88,46 @@ They should get their own row once the limit resets.
 - up and diag_up use the down fall, and the diagonals use the down/up hit.
 - The game logs `SCRIPT ERROR ... 'colour'` from `painter.gd` lines 694/708 while running this build. The same
   errors appear on origin/main without this change, so they come from the lighting code, not from this branch.
+
+## Round 8: face detail and steadier details (no new generation)
+
+The ChatGPT usage limit was still in force, so every change below is a script edit to the grids:
+`C:\workspace\sprite-tools\pilot\do_ai.py`, plus the new `dosa_face.py`. Frame counts, `DO_TIMING` and `FIRES` are
+unchanged, the golden holds, and `./verify` passes.
+
+- **The head is hand-drawn.** Each view's head is drawn as a small text stamp (`dosa_face.py`, 10-13 px wide, 12 rows)
+  following the design still and the portrait. It is stamped onto idle frame 0, which every locked motion takes its
+  head from: idle, walk, attack, skill, and now hit too. So the face is identical in every motion of a view.
+  - **down and diag_down:** a face 1-2 px wider than before, framed by bangs from a centre part. Each eye has a dark
+    lash line over a purple iris and a white catch light. Also brows, a pink blush on each cheek, a soft nose
+    shadow and a 2 px mouth.
+  - **side:** the eye has a lash line, an iris and a highlight, plus a brow, a mouth corner and a blush.
+  - **diag_up and up:** the back of the head, with the braid gathered at the nape.
+  - **Every view:** the flower pin, with its gold bead and red tassel, on the back-left of the head, as in the design
+    still.
+  - 18 colours are fixed for the head and the talisman. The rest of the body is k-means to 16, so the palette is 34
+    colours, 15 of them reusing existing keys.
+- **Braid.** The walk now locks idle frame 0 down to 68% of the body height, which takes in the braid's length.
+  Before, it stopped at 62%, so the braid swayed with the AI's noise. The ribbon end below the lock still moves a
+  little.
+- **Talisman.**
+  - In idle and walk, the AI's yellow blob by her face becomes one clean 3x4 talisman (yellow paper, shaded corners,
+    a red mark down the middle).
+  - In the attack and skill frames, every talisman-yellow blob away from her body's middle column is redrawn the same
+    way. Bits a few pixels apart count as one talisman. The sash's tucked talismans are left as they are.
+- **Hair edges.** Dark green fringe pixels are now keyed out as well (green leading red and blue by 5 or more, with
+  both under 90).
+
+New images:
+- `dosa_ai2_face.png`: the five heads at 8x. The top row is round 7, the bottom row round 8.
+- `dosa_ai2_views.png`: the five idle views at 4x, round 7 against round 8.
+- `dosa_ai_views.png`, `dosa_ai_walk.gif`, `dosa_ai_attack.gif`, `dosa_ai_skill.gif`, `dosa_ai_game.png`: refreshed
+  (the old male 도사 against the current frames).
+
+### Still imperfect / left over
+- **`up_fall` still has to be generated** once the usage limit resets. The up and diag_up falls still use the down
+  fall.
+- roll and fall frames are not locked, because the body turns over. Their faces are the AI's own small ones.
+- The ribbon end and the sleeve edges still move a little in the walk below the locked rows.
+- The talisman stamp is 3x4. At game size it reads as a yellow card rather than showing its mark.
+- The head stamps are fixed pixels on a 45-row body, so retuning the body height means redrawing them.
