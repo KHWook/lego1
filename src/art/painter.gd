@@ -99,6 +99,16 @@ const IMU_LIFT := 8.0
 const IMU_TOP_SHAPE := [Vector2(-34, -12), Vector2(-22, -19), Vector2(-4, -20), Vector2(12, -14), Vector2(30, -8), Vector2(37, 0),
 	Vector2(30, 8), Vector2(12, 14), Vector2(-4, 20), Vector2(-22, 19), Vector2(-34, 12)]
 const IMU_TOP_INKS := [Color("#33508f"), Color("#1c2a55"), Color("#f2c84b"), Color("#c8343a"), Color("#e9e2c4")] # skin, line, eyes, mouth, horns
+## 시점 점검의 나머지 (view-fix.md). A ball rolling up or down the screen shows the ball seen from the front: each
+## part X of its frame that has an X_v drawn (art A16: gb_ball0_v, gb_ballplate1_0_v, gsr_ball0_v ...) is swapped
+## for it; with none drawn the frame stays as it is. UPRIGHT marks such a frame's texture. A warning's circle keeps
+## its true shape (the blow is reckoned on that circle); it is set on the ground by its rim alone: the far half
+## (the top) fainter, the near half (the bottom) heavier with a darker line under it.
+const UPRIGHT := "@v"
+const WARN_FAR := 0.6 # the far half of a round warning's rim, of its alpha
+const WARN_NEAR := 1.5 # px the near half's rim is thicker by
+const WARN_UNDER := 0.6 # how dark the line under the near half is, of the rim's colour
+const WARN_SOFT := 0.85 # a round warning's fill, of what it was: a little lighter, so the ground shows through
 const COIL_TICK := 8 # steps a frame of the ring's water shows
 const COIL_PIECE := 40.0 # px of the ring a piece covers where art has not drawn one
 const COIL_INKS := [Color(0.45, 0.65, 0.9, 0.3), Color(0.82, 0.93, 1.0, 0.85)] # the band, and the ripples on it
@@ -214,6 +224,7 @@ static func names() -> Array:
 					for i in t[motion].size():
 						out.append(BODY % [prefix, view, motion, i])
 	out.append_array(IMUGI_PARTS)
+	out.append_array(VIEW_ART)
 	out.append_array(PLACE_FX)
 	out.append_array(UNDERWORLD_FX)
 	out.append_array(DETAIL_FX)
@@ -461,7 +472,7 @@ static func look(e) -> Color:
 func texture(name: String, flipped := false, white := false, faded := false) -> ImageTexture:
 	var key := "%s|%s|%s|%s" % [name, flipped, white, faded]
 	if not textures.has(key):
-		var img := Sprites.image(name)
+		var img: Image = upright_image(name.trim_suffix(UPRIGHT)) if name.ends_with(UPRIGHT) else Sprites.image(name)
 		if faded: # 저승 물든 (art-6.md): the one formula for every frame
 			img = Sprites.underworld(img)
 		if flipped:
@@ -474,6 +485,63 @@ func texture(name: String, flipped := false, white := false, faded := false) -> 
 						img.set_pixel(x, y, Color(1.0, 1.0, 1.0, c.a))
 		textures[key] = ImageTexture.create_from_image(img)
 	return textures[key]
+
+
+## A frame with every part that has a front-seen twin (X_v) swapped for it, or null when none of its parts has one
+## (or it is not a frame put together from parts).
+static func upright_image(name: String):
+	var frame = Sprites.frames().get(name)
+	if frame == null:
+		return null
+	var swapped := [false]
+	var layers := _upright_layers(frame.layers, swapped)
+	return Sprites._compose({ "size": frame.size, "layers": layers }) if swapped[0] else null
+
+
+static func _upright_layers(layers: Array, swapped: Array) -> Array:
+	var out := []
+	for l in layers:
+		var row: Array = l.duplicate()
+		if row[0] is Array:
+			row[0] = _upright_layers(row[0], swapped)
+		elif _has(row[0] + "_v"):
+			row[0] = row[0] + "_v"
+			swapped[0] = true
+		out.append(row)
+	return out
+
+
+static var _uprights := {} # frame -> whether it has a front-seen twin
+
+
+static func has_upright(name: String) -> bool:
+	if not _uprights.has(name):
+		_uprights[name] = upright_image(name) != null
+	return _uprights[name]
+
+
+## Whether a roll going dir shows the ball from the front: when it goes more up or down the screen than across it,
+## held Motion.TURN_HOLD past the diagonal either way (was: what it showed), so it does not flick on the line.
+static func rolls_upright(dir: Vector2, was: bool) -> bool:
+	return atan2(absf(dir.y), absf(dir.x)) > PI / 4.0 + (-Motion.TURN_HOLD if was else Motion.TURN_HOLD)
+
+
+## The frame name to draw an enemy's body by: its frame, or for a ball rolling up or down the one seen from the front.
+func _body_name(e, f: Dictionary) -> String:
+	if f.motion != "roll" or e.state != "attack":
+		return f.name
+	var was: bool = smooth.upright.get(e.get_instance_id(), false) if smooth != null else false
+	var up := rolls_upright(e.aim, was)
+	if smooth != null:
+		smooth.upright[e.get_instance_id()] = up
+	return f.name + UPRIGHT if up and has_upright(f.name) else f.name
+
+
+## The angle 이무기's shadow under the water lies at: the way it goes, from where it went under to where it will rise
+## (its aim where the two are one place). fx_dive* is drawn lying along +x.
+static func dive_turn(e) -> float:
+	var way: Vector2 = e.warns[0].pos - e.pos if not e.warns.is_empty() else Vector2.ZERO
+	return (way if way.length() > 1.0 else e.aim).angle()
 
 
 ## Paints the world. With a Motion (main.gd's), bodies, shots and 이무기 are drawn between their last two steps, by
@@ -573,6 +641,7 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		_imugi(canvas, e, steps)
 		return
 	var f := enemy_frame(e, steps, _face(e, _ways(e.T.art)))
+	f.name = _body_name(e, f)
 	var at: Vector2 = (_at(e) - f.feet).round() + Vector2(0.0, f.lift)
 	var pressed := _squash(canvas, e, at + f.feet)
 	if e.kind == "chasa" or e.underworld: # a pale rim: 저승차사 shows on 저승 어귀's dark ground, a 저승 물든 one is told from a living one
@@ -765,17 +834,29 @@ func _warning(canvas: CanvasItem, w: Dictionary, done: float) -> void:
 		"ring":
 			var inner: float = w.radius * w.inner
 			canvas.draw_set_transform(w.pos.round())
-			canvas.draw_arc(Vector2.ZERO, (w.radius + inner) / 2.0, 0.0, TAU, 96, soft, w.radius - inner)
+			canvas.draw_arc(Vector2.ZERO, (w.radius + inner) / 2.0, 0.0, TAU, 96, Color(soft, soft.a * WARN_SOFT), w.radius - inner)
 			var reach: float = (w.radius - inner) * maxf(done, 0.05)
-			canvas.draw_arc(Vector2.ZERO, inner + reach / 2.0, 0.0, TAU, 96, grown, reach)
-			canvas.draw_arc(Vector2.ZERO, w.radius - WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
-			canvas.draw_arc(Vector2.ZERO, inner + WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
+			canvas.draw_arc(Vector2.ZERO, inner + reach / 2.0, 0.0, TAU, 96, Color(grown, grown.a * WARN_SOFT), reach)
+			_round_rim(canvas, w.radius, ink[1], true)
+			_round_rim(canvas, inner, ink[1], false)
 		_:
 			canvas.draw_set_transform(w.pos.round())
-			canvas.draw_circle(Vector2.ZERO, w.radius, soft)
-			canvas.draw_circle(Vector2.ZERO, w.radius * maxf(done, 0.05), grown)
-			canvas.draw_arc(Vector2.ZERO, w.radius - WARN_RIM / 2.0, 0.0, TAU, 96, ink[1], WARN_RIM)
+			canvas.draw_circle(Vector2.ZERO, w.radius, Color(soft, soft.a * WARN_SOFT))
+			canvas.draw_circle(Vector2.ZERO, w.radius * maxf(done, 0.05), Color(grown, grown.a * WARN_SOFT))
+			_round_rim(canvas, w.radius, ink[1], true)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## A round warning's rim, on the circle the blow is reckoned on (radius: its outer edge when outer, else the inner
+## edge of a ring), drawn so it lies on the ground: the far half fainter, the near half thicker over a darker line.
+## Every part stays within the true circle's edge, so what shows is what hits.
+func _round_rim(canvas: CanvasItem, radius: float, ink: Color, outer: bool) -> void:
+	var side := -1.0 if outer else 1.0 # which way is inside the band from this edge
+	var at := func(width: float) -> float: return radius + side * width / 2.0
+	canvas.draw_arc(Vector2.ZERO, at.call(WARN_RIM), PI, TAU, 48, Color(ink, ink.a * WARN_FAR), WARN_RIM)
+	var near := WARN_RIM + WARN_NEAR
+	canvas.draw_arc(Vector2.ZERO, at.call(near), 0.0, PI, 48, ink, near)
+	canvas.draw_arc(Vector2.ZERO, at.call(1.0), 0.15, PI - 0.15, 48, Color(ink.r * WARN_UNDER, ink.g * WARN_UNDER, ink.b * WARN_UNDER, ink.a), 1.0)
 
 
 ## A cone's outline: its point, then its arc (90 degrees along +x, World.in_shape's cone).
@@ -946,7 +1027,9 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		var a: Dictionary = e.attack
 		var done: float = clampf(float(e.t - a.get("pre", 0)) / maxi(1, a.telegraph - a.get("pre", 0)), 0.0, 0.999)
 		var shadow := texture("fx_dive%d" % int(done * 3.0))
-		canvas.draw_texture(shadow, (e.warns[0].pos - shadow.get_size() / 2.0).round())
+		canvas.draw_set_transform(e.warns[0].pos.round(), dive_turn(e)) # lying the way it goes
+		canvas.draw_texture(shadow, -shadow.get_size() / 2.0)
+		canvas.draw_set_transform(Vector2.ZERO)
 		return
 	var at := imugi_body(e, steps - _lag(), smooth.imugi(e) if smooth != null else null)
 	var total: int = at.size()
@@ -972,7 +1055,10 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 	if from > 0: # where it goes under: the water closing over it
 		var ring := texture("fx_dive0")
-		canvas.draw_texture(ring, (at[mini(from, total - 1)] - ring.get_size() / 2.0).round(), Color(1, 1, 1, 0.7))
+		var k: int = mini(from, total - 1)
+		canvas.draw_set_transform(at[k].round(), (at[k - 1] - at[k]).angle() if at[k - 1] != at[k] else e.face.angle()) # along its body there
+		canvas.draw_texture(ring, -ring.get_size() / 2.0, Color(1, 1, 1, 0.7))
+		canvas.draw_set_transform(Vector2.ZERO)
 		return
 	var h := imugi_head(e, at[0] - at[1] if total > 1 else Vector2.ZERO, _face(e, 4))
 	if h.rear < 1.0: # on the ground: seen from above, turned the way it goes
