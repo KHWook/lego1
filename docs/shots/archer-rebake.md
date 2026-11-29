@@ -122,3 +122,97 @@ Pick by the remaining complaint:
 - If the jacket and hair are acceptable, polish the 4-head archer with this script (also skill, roll, hit and fall,
   which use the same steps).
 - If they are not acceptable, the fix is simpler shapes, which points to the 2-head sample.
+
+## Round 2: simpler shapes, a drawn head, the side bow moved, and all seven motions
+
+Round 2 fixes round 1's "Still muddy" list, then rebakes skill, roll, hit and fall the same way. Altogether that is
+all seven motions in all five views, 220 frames. The script is `C:\workspace\sprite-tools\pilot\ar_rebake2.py`, a
+copy of `ar_rebake.py` with the changes below (`ar_rebake.py` is not modified). Command:
+`python ar_rebake2.py rb/r2 <worktree>/src/art/sprites.gd --write`.
+
+These stay the same: canvas, feet, frame names and counts, `AR_TIMING`, `FIRES`, and the `PALETTE` block. The golden
+holds:
+
+```
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; ...)
+verify: PASS
+```
+
+### Files
+
+- `archer_rebake2_views.png`: idle frame 0 in the five views at 4x. The top row is now (f83295e), the bottom row is
+  round 2. `archer_rebake2_views_1x.png` is the same at game size.
+- `archer_rebake2_walk.gif`, `archer_rebake2_attack.gif`, `archer_rebake2_skill.gif`, `archer_rebake2_roll.gif`,
+  `archer_rebake2_hit.gif`, `archer_rebake2_fall.gif`: down, side and up as now/new pairs, at twice the game's frame
+  lengths.
+- `archer_rebake2_game_crop.png`: the archer from `--bot --build=궁수 --seed=3 --shot-at=900` at 4x, now left and new
+  right. `archer_rebake2_game.png` is the whole screen, now on top.
+
+### What changed
+
+1. **The jacket in big masses** (`simplify`):
+   - Absorbing: a leather, trousers or hair blob of up to 12 px, mostly inside the jacket, becomes jacket. A blob of
+     up to 3 px takes the most common other shade of its own material around it.
+   - Re-shading: the olive is painted again from the light direction (top left):
+     - `$` in a 2 px band where the silhouette edge is down or to the right
+     - `!` on a 1 px rim where it is up or to the left
+     - `$` 1 px under anything lying on the jacket (strap, arm, belt)
+     - the AI's own big folds kept: dark patches of 8 px or more, light ones of 5 or more
+     - `#` everywhere else
+2. **Quiver strap locked.** In every walk frame, the torso's own leather becomes jacket. Idle frame 0's strap
+   (the torso leather) is put on at the frame's bob, wherever the frame is jacket or leather. This fixes the strap
+   that moved around in walk frames 3 to 6.
+3. **Hair and topknot, drawn by hand on idle frame 0** (`HEAD_ART`, 56 to 96 pixels per view) and pasted onto every
+   head-locked frame:
+   - The pointed cone is now a round bun, one row taller.
+   - A dongot (`Y`) runs across the bun in the front and back views; in the side view only its head shows, as one
+     `Y` over `L`.
+   - The hair has its light (`ǳ`) top left, with a few `ǳ` strands running up to the bun. The back views (up,
+     diag_up) get strands below the band too.
+   - In the side view, the band now goes round to the forehead, and the gap above the face is filled.
+   - `HEAD_ROWS` is 16.
+4. **The side standing bow** hangs `SIDE_BOW_DY` = 5 rows lower, below the chin. Its grip now sits at the front hand,
+   and the hand's skin is kept on top of the bow. The AI's bow pixels near both the old and the new place are
+   erased, and the holes are filled. The face is clear in idle and walk.
+5. **The string is one step darker.** The ivory changed from `Ā` (#f6e5d7) to `I` (#cfc4ab), an existing key. It is
+   one palette colour, so the leg wraps and the eye lights darken with it. It is now about as light as the skin,
+   not the lightest line on the figure. The palette is still 16 colours.
+6. **The other motions.**
+   - skill and hit wear idle frame 0's head; for hit, the head is placed with a sideways search of -4..4.
+   - roll and fall keep their own frames, because the body turns over.
+   - Every motion goes through the same palette, clean-up, simplification and outline.
+7. Crumbs that the outline splits off a shade are absorbed back into their material.
+
+### Checks over 220 frames
+
+| check | result |
+|---|---|
+| colours ≤ 16 | 11 to 16 |
+| isolated pixels 0 | 0 |
+| outline breaks 0 | 0 |
+| head equal to idle frame 0's (idle, walk, attack, skill, hit) | 0 differing pixels |
+| frames that failed | none |
+| **small blobs in a material** (one shade, ≤ 3 px, inside other shades of its own material) | **0** (round 1's idle, walk and attack had 2008 over 115 frames, at most 45 in one frame; that count includes the eyes) |
+
+There were 63 light swaps. `outline_inside` is 1407 pixels. It is reported, not a failure: mostly the drawn bows,
+the eyes and the drawn hair.
+
+### Verdict at game size
+
+**Better:**
+- The jacket reads as olive with a shadowed right side and a lit left edge. It is no longer camouflage. The
+  remaining brown is real leather: the strap, the belt, and the quiver on the back.
+- The strap stays put in the walk.
+- The head reads as hair, with a visible light side and a round bun with a gold pin. Before, it was a dark cone, and
+  the change is clearest in the back views.
+- The side face is free of the bow.
+- The string no longer glares.
+
+**Still imperfect:**
+- The front views keep a few leather patches the AI drew on the chest. They are larger than 12 px, so they are not
+  absorbed.
+- In down walk frames 3 and 6, the bow string shows on the left, because the AI moved the bow there.
+- The darker ivory makes the leg wraps a little grey.
+- The rolls are clean balls but carry less detail than before.
+- The fall frames keep their own heads, so they have the round-1 hair and no eyes.
+- The side profile eye is small.
