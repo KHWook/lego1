@@ -21,14 +21,14 @@ art-20 samples, which read as too scary.
 | `portrait_archer` | 118x144 | 28 (1 existing key) | 6.0 px, 178x212 | 9.11 px | 148 |
 | `portrait_dosa` | 112x145 | 28 (0 existing keys) | 5.99 px, 172x222 | 9.49 px | 142 |
 | `portrait_hwama` | 191x144 | 32 (1 existing key) | 4.51 px, 306x241 | 6.89 px | 191 |
-| `portrait_imugi` | 188x154 | 32 (3 existing keys) | 5.5 px, 251x202 | 6.94 px | 260 |
+| `portrait_imugi` | 186x160 | 32 (3 existing keys) | 6.0 px, 214x182 | 6.83 px | 92 |
 | `portrait_gb` | 197x152 | 32 (3 existing keys) | 5.99 px, 234x184 | 7.01 px | 525 |
 | `portrait_chasa` | 207x164 | 32 (5 existing keys) | 5.99 px, 233x187 | 7.0 px | 523 |
 
 The targets were about 120x140 for people and 200x160 for bosses. Each portrait is cropped to its figure, so the
 sizes vary a little around those targets.
 
-The portraits share **242 new palette keys**, drawn from Latin Extended-A and -B letters, one column each. They are
+The portraits share **243 new palette keys**, drawn from Latin Extended-A and -B letters, one column each. They are
 in their own block at the end of `PALETTE`, between `# --- art-20 portraits ... begin/end ---` comments. A colour
 within dE 3 of an existing solid key reuses that key, and the portraits share colours with each other where they are
 within dE 2.5. The sprites are in their own block at the end of `SPRITES`, also between marker comments, so a merge
@@ -39,8 +39,8 @@ with another art branch only meets them in one place.
 1. **Bases.**
    - 주모, 보부상 and 노도사: the in-game `jumo_idle0`, `bob_idle0` and `old_idle0`, enlarged 12x with
      nearest-neighbour scaling.
-   - 검객, 궁수 and 도사, and the four bosses: the AI reference stills in the direction checkout's
-     `docs/shots/ref_ai/<subject>/raw.png` (불가사리 is `bulgasari/`).
+   - 검객, 궁수 and 도사, and three of the bosses: the AI reference stills in the direction checkout's
+     `docs/shots/ref_ai/<subject>/raw.png` (불가사리 is `bulgasari/`). 이무기 was finally made from text, with the 화마 portrait as its style reference.
 2. **Generation.** One `sprite-gen gen --provider codex --transparent` call per portrait, using one shared prompt
    template:
    - Bust (chest up), three-quarter view turned right.
@@ -71,19 +71,20 @@ godot --headless --path . --script res://tools/art_sheet.gd -- <out.png>
 ./verify
 ```
 
-## Generation calls: 12
+## Generation calls: 13
 
-There was one call for each of the 10 subjects. Two subjects were generated again:
-- **도사:** the first one had a stray second eyebrow bar on the forehead.
-- **이무기:** the retry asked for a clean side profile with one eye. The model still drew the far eye, because its
-  base is the top-down head with two eyes.
+There was one call for each of the 10 subjects, and three more:
+- **도사 (1 more):** the first one had a stray second eyebrow bar on the forehead.
+- **이무기 (2 more):** the first two takes drew both eyes stacked on the side of the head, because their base was the
+  top-down head. The third take is made from text (`prompts4/imugi3.txt`). It uses the 화마 portrait as the only
+  reference, for style and the side-profile pose: a true side profile with one eye.
 
-The first takes are kept in `sprite-tools/pilot/raw4/first/`. Nothing failed, and no usage limit was hit.
+The earlier takes are kept in `sprite-tools/pilot/raw4/first/`. Nothing failed, and no usage limit was hit.
 
 ## Known faults
 
-- **이무기:** both eyes show stacked on the side of the head. This is stylised but odd, and it is the one portrait
-  worth redrawing or generating again from a side-view base.
+- **이무기:** its raw is a little smoother and flatter-shaded than the others', because it came from text plus the
+  화마's style instead of its own sprite. It has a few loose gold sparkles around it, like 화마's embers.
 - **검객:** the see-through brim becomes a dark weave with a few open cells. That reads fine as a gat, but it is not
   truly see-through.
 - **Colour noise:** fur and rock (불가사리, 화마, 차사's robe) needed the most speck cleaning (about 500 pixels each).
