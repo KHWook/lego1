@@ -402,3 +402,10 @@
 - 증명하지 못한 것: 진짜 패드와 휴대폰 터치로 해 보지 않았다(패드 버튼과 스틱 매핑, 터치는 사건을 만들어 넣는 테스트로만 확인). 1366×768 같은 작은 창에서 소수 배율을 눈으로 보지 않았다(규칙은 `touch_test`의 `_scaling`이 확인). 1920×1080 창에서 `--bot`으로 녹화한 프레임은 봤다(`docs/shots/stage0.png`).
 - CONCEPT의 "아직 열린 것"에 적었던 질문 셋(걷는 속도, 대각 모습, 패드 버튼)은 방향 논의에서 답해서 main의 CONCEPT에 들어갔다(속도는 1단계에서 정함, 몸은 8방향, 패드는 자리대로).
 - 반영: `src/sim/`, `src/main.gd`, `src/main.tscn`, `src/screen.gd`, `src/touch.gd`, `src/bot.gd`, `src/art/painter.gd`, `tools/checks.gd`, `tools/verify.gd`, `tools/replay_test.gd`, `tools/walk_test.gd`, `tools/touch_test.gd`, `tests/`, `verify`, `project.godot`(main_scene, aspect), `.claude/settings.json`, `CLAUDE.md`, `docs/PRINCIPLES.md`, `docs/shots/stage0.png`.
+
+## 2026-11-29 · 초상화는 AI 그림을 글자 격자로 바꿔 넣는다 (A20)
+
+- 문제: 큰 초상화(대화, 보스 등장)를 손으로 그린 샘플(`claude/art-20`)이 "너무 무섭다"는 사용자 의견을 받았다. 사용자는 GPT AI 그림을 쓰자고 했다.
+- 결정: 초상화 10장(주모, 보부상, 노도사, 검객, 궁수, 도사, 화마, 이무기, 거대 불가사리, 저승차사)은 sprite-gen의 codex 공급자(ChatGPT 구독)로 만든다. 그다음 픽셀 격자에 맞추고 초상화마다 28~32색으로 줄여 `sprites.gd`의 글자 격자(`portrait_<누구>`)로 넣는다. 그림은 여전히 텍스트다("그림은 텍스트" 규칙은 그대로). 팔레트 키 243개와 스프라이트는 각자의 블록에 둔다. 만든 방법과 명령은 `docs/shots/art-20.md`, 변환 스크립트는 저장소 밖 `C:\workspace\sprite-tools\pilot\portrait.py`이다.
+- 범위: 움직이는 전투 그림은 AI 프레임을 넣지 않고 참고만 한다(`docs/shots/pilot_spritegen/NOTES.md`: 작은 크기에서 뭉개지고, 프레임마다 모양이 일렁이고, 부품 구조에 맞지 않는다). 손그림 초상화 브랜치 `claude/art-20`은 합치지 않는다.
+- 생성 13번(이무기는 두 눈이 겹쳐 옆모습으로 다시 만듦).
