@@ -56,6 +56,8 @@ var stage := 1 # a 그슨대's stage (its row's stages), from 1
 var age := 0 # steps it has been on the field
 var hidden := false # 이무기 under the water: it cannot be hit
 var trail: Array = [] # 이무기: where its head has been, newest first, for its segments
+var wave := 0.0 # 이무기: how far along its snaking it is (radians), by the way it has gone
+var shown := [0, -1] # 이무기: the parts seen, from (head first while it sinks) to (exclusive; -1 all, head first while it rises)
 var layers := 0 # 거대 불가사리: armour layers left
 var layer_hp := 0.0 # what the outer one can still take
 var hardened := 0 # steps a 풀무 귀신's hardening still lasts
@@ -84,8 +86,7 @@ func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
 	layers = T.get("layers", 0)
 	layer_hp = T.get("layer_hp", 0.0)
 	if T.has("segments"):
-		for i in T.segments * T.spacing + 1:
-			trail.append(pos)
+		lay(face)
 
 
 ## Its body's radius: from its drawing's size where its row says so (size_from: the 불가사리, which art redraws
@@ -108,7 +109,16 @@ func parts() -> Array:
 		for i in T.segments:
 			var share: float = float(i) / maxi(1, T.segments - 1)
 			out.append([trail[mini(trail.size() - 1, (i + 1) * T.spacing)], lerpf(T.segment_radius[0], T.segment_radius[1], share)])
+		return out.slice(shown[0], out.size() if shown[1] < 0 else shown[1]) # sinking or rising head first
 	return out
+
+
+## 이무기's body laid out straight behind it, away from dir (as it comes, and as it rises from the water).
+func lay(dir: Vector2) -> void:
+	trail = []
+	var back: Vector2 = -dir.normalized() if dir != Vector2.ZERO else Vector2.UP
+	for i in T.segments * T.spacing + 1:
+		trail.append((pos + back * i * T.trail_px).clamp(Config.FIELD.position, Config.FIELD.end))
 
 
 ## Whether something radius r at at touches any part of it.
@@ -180,6 +190,7 @@ func step(world) -> void:
 				world.attack_step(self)
 				if t >= attack.steps and not dead:
 					state = "flee" if scared else "walk"
+					shown = [0, -1]
 					scared = false
 					t = 0
 					warns = []
@@ -200,7 +211,12 @@ func step(world) -> void:
 							vel = ((goal - pos).normalized() if pos.distance_to(goal) > 8.0 else Vector2.ZERO) * speed
 						else:
 							vel = _move(to) * speed
-		if vel != Vector2.ZERO and state != "attack":
+		if T.has("snake") and vel != Vector2.ZERO and state != "attack": # it snakes: sideways, a wave every wave_px it goes
+			wave += vel.length() * Config.STEP / T.snake.wave_px * TAU
+			face = vel.normalized()
+			vel += face.orthogonal() * vel.length() * T.snake.amp * cos(wave)
+			walk_steps += 1
+		elif vel != Vector2.ZERO and state != "attack":
 			face = vel.normalized()
 			walk_steps += 1
 	if root > 0:
@@ -210,7 +226,7 @@ func step(world) -> void:
 		pos = world.solid_out(pos, radius) # it does not walk through what is solid
 	if T.has("top"): # a tall boss stands clear of the top edge, so its head stays on screen
 		pos.y = maxf(pos.y, Config.FIELD.position.y + T.top)
-	if not trail.is_empty():
+	if not trail.is_empty() and pos.distance_to(trail[0]) >= T.trail_px: # a point of its path every trail_px it goes
 		trail.push_front(pos)
 		trail.pop_back()
 

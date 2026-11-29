@@ -745,6 +745,7 @@ func _affect(e, s: Dictionary) -> void:
 						e.frozen = roundi(sp.freeze * lasting)
 						if e.state == "attack":
 							e.state = "walk"
+							e.shown = [0, -1]
 							e.warns = []
 						tell("freeze", { "pos": e.pos })
 		"wood":
@@ -997,14 +998,21 @@ func attack_step(e) -> void:
 			if e.t == a.telegraph:
 				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "jet" })
 				_lands(e, e.warns, a)
-		"dive":
+		"dive": # head first under, its body after it; and up again head first, its body rising behind (이무기의 움직임)
+			var total: int = e.T.segments + 1
+			if e.t < a.pre:
+				e.shown = [mini(total - 1, e.t * total / maxi(1, a.pre)), -1]
 			if e.t == a.pre:
 				e.hidden = true
+				e.shown = [0, -1]
 				tell("dive", { "pos": e.pos })
+			if e.t > a.telegraph:
+				var up: int = 1 + (e.t - a.telegraph) * (total - 1) / maxi(1, mini(e.T.sink, a.steps - a.telegraph - 1))
+				e.shown = [0, -1 if up >= total else up]
 			if e.t == a.telegraph:
 				e.pos = e.warns[0].pos
-				for i in e.trail.size():
-					e.trail[i] = e.pos
+				e.lay(e.aim)
+				e.shown = [0, 1]
 				e.hidden = false
 				_lands(e, e.warns, a)
 				tell("emerge", { "pos": e.pos })
