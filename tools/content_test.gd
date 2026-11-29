@@ -17,7 +17,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_pull, _grow, _shell, _spit, _dive, _head_first, _snake, _still, _jet_coil, _segments_hit, _spin, _blow, _harden, _layers, _eat, _size,
+	return [_pull, _grow, _shell, _spit, _dive, _head_first, _snake, _still, _laid, _jet_coil, _segments_hit, _spin, _blow, _harden, _layers, _eat, _size,
 		_tiers, _places, _ally, _ally_down, _ally_cards, _coops, _fire_trail, _blade, _net, _ice, _whirl, _fireballs,
 		_resonance_home, _release, _bag_sort, _prep_status]
 
@@ -224,6 +224,27 @@ static func _still() -> Array:
 	if tail != before or tail.distance_to(e.pos) < e.T.segments * e.T.spacing * e.T.trail_px * 0.9:
 		return ["imugi: standing still its body heaped onto its head (tail %.0f px from it)" % tail.distance_to(e.pos)]
 	return []
+
+
+## Laid out by the field's edge (it came in at the top, or rose beside a wall) its body turns along the edge: every
+## point of its path is on the field and a step from the one before, none heaped on another.
+static func _laid() -> Array:
+	var out := []
+	var w := _scene(Build.basic(), [Vector2(150, 0)], "imugi")
+	var e = w.enemies[0]
+	for row in [[Vector2(480, 60), Vector2.DOWN], [Vector2(900, 500), Vector2.LEFT], [Vector2(30, 52), Vector2(1, 1)], [Vector2(480, 300), Vector2.RIGHT]]:
+		e.pos = row[0]
+		e.lay(row[1])
+		var short := 0
+		for i in range(1, e.trail.size()):
+			if e.trail[i].distance_to(e.trail[i - 1]) < e.T.trail_px * 0.9:
+				short += 1
+			if not Config.FIELD.grow(0.01).has_point(e.trail[i]):
+				out.append("laid: at %s its body leaves the field (%s)" % [row[0], e.trail[i]])
+				break
+		if short > 2 or e.trail.size() != e.T.segments * e.T.spacing + 1:
+			out.append("laid: at %s heading %s, %d of its path's %d points are heaped" % [row[0], row[1], short, e.trail.size()])
+	return out
 
 
 ## The dive goes head first: halfway down the head is under and the tail still out; coming up the head is out first

@@ -113,12 +113,21 @@ func parts() -> Array:
 	return out
 
 
-## 이무기's body laid out straight behind it, away from dir (as it comes, and as it rises from the water).
+## 이무기's body laid out behind it, away from dir (as it comes, and as it rises from the water): straight, and where
+## that would leave the field, turned along the field's edge (toward the side with more room), so a long body by an
+## edge lies along it and is not heaped on one spot.
 func lay(dir: Vector2) -> void:
-	trail = []
 	var back: Vector2 = -dir.normalized() if dir != Vector2.ZERO else Vector2.UP
-	for i in T.segments * T.spacing + 1:
-		trail.append((pos + back * i * T.trail_px).clamp(Config.FIELD.position, Config.FIELD.end))
+	var at: Vector2 = pos.clamp(Config.FIELD.position, Config.FIELD.end)
+	trail = [at]
+	for i in T.segments * T.spacing:
+		var to: Vector2 = at + back * T.trail_px
+		if not Config.FIELD.has_point(to) and to.clamp(Config.FIELD.position, Config.FIELD.end).distance_to(at) < T.trail_px * 0.9:
+			var along := Vector2(0.0, 1.0) if to.x < Config.FIELD.position.x or to.x > Config.FIELD.end.x else Vector2(1.0, 0.0)
+			back = along if (Config.FIELD.get_center() - at).dot(along) >= 0.0 else -along
+			to = at + back * T.trail_px
+		at = to.clamp(Config.FIELD.position, Config.FIELD.end)
+		trail.append(at)
 
 
 ## Whether something radius r at at touches any part of it.
