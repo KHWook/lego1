@@ -62,6 +62,9 @@ var seed_value := 1
 var seed_fixed := false
 var auto := false # --auto, or a touch screen: attack without holding the key
 var effects
+var met := {} # the bosses this expedition has shown the coming of (Hud.newly_met), by the body
+var intro_kind := "" # the boss whose coming is being shown: the world waits
+var intro_t := 0
 var warns: Node2D # the warnings: over the ground, under the bodies, and out of the field's light (src/art/light.gd)
 var over: Node2D # the bodies and what flies, and the screen's effects
 var air: Node2D # the place's air (src/art/weather.gd): rain, ash, sparks, over the bodies and out of the light
@@ -288,6 +291,12 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _shot_now(): # hold still for --shot
 		return
+	if intro_kind != "": # a boss's coming: the world waits, and the presses are not the fight's
+		intro_t += 1
+		if Hud.intro_over(intro_t, f.pressed) or (bot != null and fast > 1):
+			intro_kind = ""
+		hud.show_intro(intro_kind, intro_t)
+		return
 	if bot != null:
 		for i in fast:
 			world.step(bot.frame(world))
@@ -304,6 +313,11 @@ func _physics_process(_delta: float) -> void:
 		motion.hold()
 	shake = effects.offset()
 	hud.show_world(world)
+	var came = Hud.newly_met(world, met)
+	if came != null and (shot == "" or shot_at == "intro"):
+		intro_kind = came.kind
+		intro_t = 0
+		hud.show_intro(intro_kind, 0)
 
 
 ## The build of the next expedition: --build's, else the loadout's (Profile.build).
@@ -313,6 +327,9 @@ func the_build() -> Dictionary:
 
 ## A new expedition from the loadout: the bot's next seed, the same seed again with --seed=N, else a fresh one.
 func start() -> void:
+	met = {}
+	intro_kind = ""
+	hud.show_intro("", 0)
 	if bot != null:
 		seed_value += 1
 	elif not seed_fixed:
@@ -391,6 +408,8 @@ func _shot_now() -> bool:
 		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
+	if shot_at == "intro": # a boss's coming, come in
+		return intro_kind != "" and intro_t >= Hud.INTRO_IN + 8
 	if shot_at.begins_with("object:"): # an object answering a blow (맵 상호작용)
 		var k := shot_at.substr(7)
 		if k == "shrine":

@@ -15,13 +15,15 @@ const Enemy := preload("res://src/sim/enemy.gd")
 const Weather := preload("res://src/art/weather.gd")
 const Decor := preload("res://src/art/decor.gd")
 const Field := preload("res://src/sim/field.gd")
+const Hud := preload("res://src/hud.gd")
+const Menu := preload("res://src/menu.gd")
 
 const NEVER := { "at": INF, "pos": Vector2.ZERO }
 const DARKEST := 0.4 # no place's colour is darker than this on any channel: the ground still reads
 
 
 static func scenes() -> Array:
-	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _air, _clouds, _furnace, _decor, _decor_show, _unseen]
+	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _air, _clouds, _furnace, _decor, _decor_show, _intro, _faces, _unseen]
 
 
 static func run() -> Array:
@@ -395,6 +397,55 @@ static func _decor_show() -> Array:
 		if Decor.drawn(n) and not Painter.names().has(n):
 			out.append("decor: %s is drawn and not among the painter's names" % n)
 			break
+	return out
+
+
+## A boss's coming is shown once: the first time it stands on the field and not again, never for a yokai that is not
+## a boss or for a boss that has fallen; it lasts INTRO steps, a press ends it early but not in its first moments,
+## and the world is the same before and after (it is not stepped: main.gd only waits).
+static func _intro() -> Array:
+	var out := []
+	var w := _scene("dokkaebi", Vector2(200, 0))
+	var met := {}
+	if Hud.newly_met(w, met) != null:
+		out.append("intro: a 도깨비's coming was shown")
+	var boss = w._come("hwama", w.player.pos + Vector2(250, 0), 1.0)
+	boss.boss = true
+	var first = Hud.newly_met(w, met)
+	if first != boss:
+		return out + ["intro: 화마's coming was not shown"]
+	if Hud.newly_met(w, met) != null:
+		out.append("intro: 화마's coming was shown twice")
+	var fallen = w._come("gb", w.player.pos + Vector2(-250, 0), 1.0)
+	fallen.boss = true
+	fallen.dead = true
+	if Hud.newly_met(w, met) != null:
+		out.append("intro: a fallen boss's coming was shown")
+	if Hud.intro_over(Hud.INTRO - 1, {}) or not Hud.intro_over(Hud.INTRO, {}):
+		out.append("intro: it does not last %d steps" % Hud.INTRO)
+	if Hud.intro_over(Hud.INTRO_FIRM - 1, { "attack": true }) or not Hud.intro_over(Hud.INTRO_FIRM, { "dodge": true }) or Hud.intro_over(Hud.INTRO_FIRM, { "left": true }):
+		out.append("intro: a press does not end it after %d steps, or one ends it sooner, or walking ends it" % Hud.INTRO_FIRM)
+	if Hud.INTRO > 120 or Hud.INTRO < 60:
+		out.append("intro: it lasts %d steps, not one to two seconds" % Hud.INTRO)
+	return out
+
+
+## Every boss of every expedition and each of the inn's people has a face to show, by the name art A20 draws them
+## under; one art has not drawn has none (the screens then show a plain plate).
+static func _faces() -> Array:
+	var out := []
+	var bosses := {}
+	for k in Config.ENEMIES:
+		if Config.ENEMIES[k].get("boss", false):
+			bosses[k] = true
+	for k in bosses:
+		if Hud.portrait(k) == "":
+			out.append("faces: the boss %s has no portrait_%s" % [k, k])
+	for who in Config.FOLK:
+		if not Menu.FACES.has(who) or Hud.portrait(Menu.FACES[who]) == "":
+			out.append("faces: %s of the inn has no portrait" % who)
+	if Hud.portrait("nobody") != "":
+		out.append("faces: someone not drawn has a portrait")
 	return out
 
 

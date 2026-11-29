@@ -55,6 +55,22 @@ const FONT_OK := "# fonts-ok"
 
 static var _fonts := {}
 
+## A boss's coming (화면 분위기 판, art A20's portrait_<boss>): the first time a boss stands on the field the fight
+## holds INTRO steps while a band shows its portrait and its name; a press after INTRO_FIRM steps ends it at once.
+## The world is not stepped meanwhile (main.gd), so it is a pause, not a rule: the replay and the golden never see it.
+const INTRO := 96
+const INTRO_FIRM := 14 # a press this early is taken for the fight's, not for skipping
+const INTRO_IN := 16 # steps the band, the portrait and the name take to come in
+const INTRO_BAND := Rect2(0.0, 158.0, 960.0, 204.0)
+const INTRO_BACK := Color(0.05, 0.04, 0.08, 0.82)
+const INTRO_FACE_X := 700.0 # the portrait's middle, come in
+const INTRO_NAME_AT := Vector2(150.0, 232.0)
+const INTRO_SLIDE := 60.0 # px the portrait and the name slide as they come in
+const INTRO_KEYS := ["attack", "skill", "dodge"]
+
+var intro := "" # the boss being shown, or ""
+var intro_t := 0 # steps it has been shown
+
 var world
 var returned := {} # what the expedition brought home (Profile.return_from), for the result screen
 var focus := 0 # the card in focus on the card screen
@@ -122,6 +138,52 @@ static func _scripts(dir: String) -> Array:
 	for sub in d.get_directories():
 		out.append_array(_scripts(dir.path_join(sub)))
 	return out
+
+
+## The boss on the field that has not been met yet, or null: one that is a boss, alive, and not in met (which
+## main.gd keeps for the expedition, by the body). Marks it met.
+static func newly_met(w, met: Dictionary):
+	for e in w.enemies:
+		if e.boss and not e.dead and not met.has(e.get_instance_id()):
+			met[e.get_instance_id()] = true
+			return e
+	return null
+
+
+## Whether a boss's coming is over after t steps with these presses: its time is up, or a press came after INTRO_FIRM.
+static func intro_over(t: int, pressed: Dictionary) -> bool:
+	return t >= INTRO or (t >= INTRO_FIRM and INTRO_KEYS.any(func(k): return pressed.has(k)))
+
+
+## The picture of someone's face (art A20), or "" where art has not drawn it.
+static func portrait(who: String) -> String:
+	var name := "portrait_%s" % who
+	return name if Sprites.SPRITES.has(name) else ""
+
+
+func show_intro(kind: String, t: int) -> void:
+	intro = kind
+	intro_t = t
+	queue_redraw()
+
+
+func _intro() -> void:
+	var come: float = clampf(float(intro_t) / INTRO_IN, 0.0, 1.0)
+	var ease_in: float = 1.0 - (1.0 - come) * (1.0 - come)
+	var band := Rect2(INTRO_BAND.position.x, INTRO_BAND.get_center().y - INTRO_BAND.size.y * ease_in / 2.0, INTRO_BAND.size.x, INTRO_BAND.size.y * ease_in)
+	draw_rect(band, INTRO_BACK)
+	draw_rect(Rect2(band.position, Vector2(band.size.x, 1.0)), GOLD)
+	draw_rect(Rect2(band.position.x, band.end.y - 1.0, band.size.x, 1.0), GOLD)
+	var face := portrait(intro)
+	if face != "":
+		var tex := _texture(face)
+		var at := Vector2(INTRO_FACE_X - tex.get_width() / 2.0 + INTRO_SLIDE * (1.0 - ease_in), INTRO_BAND.end.y - tex.get_height())
+		draw_texture(tex, at.round(), Color(1, 1, 1, ease_in))
+	if come >= 1.0:
+		var at2 := INTRO_NAME_AT
+		_label(Config.ENEMIES[intro].name, at2, HUGE, GOLD)
+		_label(Config.PLACES[world.ground_place()].name, at2 + Vector2(0.0, 26.0), SMALL, PAPER)
+		draw_rect(Rect2(at2 + Vector2(0.0, 22.0), Vector2(120.0, 1.0)), GOLD)
 
 
 func show_world(w) -> void:
@@ -218,6 +280,8 @@ func _draw() -> void:
 			_choice()
 		elif world.phase == "won" or world.phase == "dead":
 			_result()
+		if intro != "":
+			_intro()
 	for i in range(used, labels.size()):
 		labels[i].visible = false
 

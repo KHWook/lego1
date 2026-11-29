@@ -1420,11 +1420,19 @@ func _under(canvas: CanvasItem, e, steps: int) -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 
 
+## A frame's size. One seen from the front (UPRIGHT) is put together on its side frame's canvas, and Sprites knows
+## it only by that name.
+static func frame_size(name: String) -> Vector2:
+	var plain := name.trim_suffix(UPRIGHT)
+	if not _sizes.has(plain):
+		_sizes[plain] = Vector2(Sprites.image(plain).get_size())
+	return _sizes[plain]
+
+
 ## What a spirit leaves on an enemy, over its body: burning flames at its feet (thicker with more stacks), ice round it
 ## while it is frozen. Both grow with a big body.
 func _over(canvas: CanvasItem, e, f: Dictionary, at: Vector2, steps: int) -> void:
-	var size: Vector2 = _sizes.get(f.name, Vector2(Sprites.image(f.name).get_size()))
-	_sizes[f.name] = size
+	var size: Vector2 = frame_size(f.name)
 	var k: float = maxf(1.0, size.x * 0.6 / 16.0)
 	if e.burning():
 		var burn := texture("fx_el_burn%d" % ((steps / EL_TICK + e.id) % 3))
