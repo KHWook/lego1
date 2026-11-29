@@ -594,12 +594,18 @@ const OBJECTS := {
 	"kiln": { "name": "숯가마", "react": "burst", "radius": 16.0, "cool": 600, "warn": 36, "reach": 70.0, "damage": 2.0,
 		"burn": 180, "burn_dps": 0.5, "spirit": { "fire": { "reach": 1.5, "damage": 1.5 } } },
 	"pool": { "name": "물웅덩이", "react": "pool", "radius": 30.0, "cool": 480, "slow": 0.4, "freeze": 0, "reach": 34.0,
-		"spirit": { "water": { "set": { "freeze": 150 } } } },
+		"ice": 600, "spirit": { "water": { "set": { "freeze": 150 } } } }, # ice: steps it stays frozen once water froze it (no 이무기 dives in it)
 	"bellows": { "name": "풀무", "react": "gust", "radius": 14.0, "cool": 360, "reach": 160.0, "push": 360.0, "half_arc": deg_to_rad(40.0),
 		"spirit": { "wood": { "push": 1.6, "reach": 1.3 } } },
 	"cauldron": { "name": "쇳물 통", "react": "spill", "radius": 14.0, "cool": 720, "reach": 46.0, "left": 300, "tick": 20, "damage": 0.5,
 		"spirit": { "metal": { "left": 2.0 } } },
 	"lamp": { "name": "돌장승", "react": "lamp", "radius": 12.0, "cool": 720, "lit": 360, "reach": 120.0, "shrink": 4.0, "spirit": {} },
+	## 보스전의 지형 (CONCEPT): stood in the middle of a boss's segment, solid (they stop bodies and shots). 물독: struck,
+	## it breaks and water spreads (splash px round it, lasting puddle steps); 화마 in it leaves no fire for douse steps.
+	## 말뚝 and the 용광로 벽 answer no blow; they are there to be run into or wound round (Config.CRASH, ARENA).
+	"waterjar": { "name": "물독", "react": "douse", "radius": 15.0, "cool": 0, "splash": 70.0, "puddle": 480, "douse": 300, "spirit": {} },
+	"post": { "name": "말뚝", "react": "none", "radius": 10.0, "cool": 0, "spirit": {} },
+	"wall": { "name": "무너진 용광로 벽", "react": "none", "radius": 26.0, "cool": 0, "spirit": {} },
 }
 ## Which objects stand in each place (its own besides the 장독 and, once an expedition, the 성황당 돌탑), how many 장독
 ## a segment (jars[0] + 0..jars[1] by the seed), the segment the 돌탑 stands in (1 + 0..shrine by the seed, never
@@ -607,6 +613,28 @@ const OBJECTS := {
 ## clear of where he starts nor apart of one another, spots of them (the ground's props take the ones left).
 const FIELD_OBJECTS := { "own": { "sutgamagol": ["kiln"], "mulangae": ["pool"], "soebu": ["bellows", "cauldron"], "jeo": ["lamp"] },
 	"jars": [1, 1], "shrine": 2, "band": [44.0, 130.0], "clear": 150.0, "apart": 110.0, "spots": 9 }
+## 보스전의 지형 (docs/CONCEPT.md): what stands in the middle of a boss's segment, by its ground (Config.OBJECTS kinds):
+## solid ones stop bodies and shots (2-4); flat ones lie on the ground. They go by the seed (Field.arena) in from the
+## edge by inset px, clear of where he starts and where the boss comes (by clear), apart px from one another.
+const ARENAS := {
+	"sutgamagol": { "solid": ["kiln", "kiln", "kiln", "waterjar"], "flat": [] },
+	"mulangae": { "solid": ["post", "post", "post", "post"], "flat": ["pool", "pool", "pool"] },
+	"soebu": { "solid": ["wall", "wall"], "flat": ["bellows"] },
+	"jeo": { "solid": ["lamp", "lamp", "lamp", "lamp"], "flat": [] },
+}
+const ARENA_FIELD := { "inset": 150.0, "clear": 140.0, "apart": 120.0 }
+## A rush (an attack that does "charge") that runs into something solid ends there: the one rushing reels stun steps
+## (a boss's super armour lifts while it reels), loses layer armour layers, and the thing it hit does prop ("cool": it
+## must wait, "crack": a wall shows its cracks). By who rushes and what it hits (parts); "*" for anything else.
+const CRASH := {
+	"hwama": { "kiln": { "stun": 90, "prop": "cool" }, "*": { "stun": 45 } },
+	"gb": { "wall": { "stun": 75, "layer": 1, "prop": "crack" }, "*": { "stun": 40 } },
+	"*": { "*": { "stun": 20 } },
+}
+## The bosses' other uses of the ground: 이무기 dives and comes up only in a pool not frozen (when there are pools);
+## its coil caught round a 말뚝 (within coil_catch px of the ring) binds it coil_stun steps; 저승차사's chain wound round
+## a solid thing between it and him ends there; standing in a lit 돌장승's light wipes its name out.
+const ARENA := { "coil_catch": 14.0, "coil_stun": 150 }
 ## The 성황당 돌탑's blessings (for the expedition): speed (his speed, like 짚신), cooldown (his skill's, a share
 ## less), hp (his most hp, and that much healed).
 const BLESSINGS := {

@@ -66,6 +66,11 @@ var revived := false # got up from its 혼: it leaves none again
 var revive_kind := "" # a 혼: what it gets up as, and with what hp
 var revive_hp := 0.0
 var gazed := 0.0 # 어둑시니: steps of being looked at, toward its next stage
+var solid := false # an object (World.props) that stops bodies and shots: 보스전의 지형
+var stunned := 0 # steps it reels after running into something solid (or caught round a 말뚝): no move, no attack, no super armour
+var doused := 0 # 화마 in the 물독's water: steps it leaves no fire
+var cracks := 0 # a 용광로 벽: how often it has been run into
+var coiled := 0 # a 말뚝: steps 이무기's body stays wound round it
 
 
 func _init(at: Vector2, id_: int, kind_ := "dokkaebi", hp_mult := 1.0) -> void:
@@ -136,7 +141,7 @@ func shell(from_pos: Vector2, pierce: bool) -> float:
 
 
 func armored() -> bool:
-	return T.armor
+	return T.armor and stunned == 0
 
 
 func step(world) -> void:
@@ -152,6 +157,12 @@ func step(world) -> void:
 	cool = maxi(0, cool - 1)
 	for k in cools:
 		cools[k] = maxi(0, cools[k] - 1)
+	doused = maxi(0, doused - 1)
+	if stunned > 0: # it ran into something solid: it reels in place (World._crash)
+		stunned -= 1
+		vel = Vector2.ZERO
+		stagger = maxi(0, stagger - 1)
+		return
 	if dummy or frozen > 0:
 		vel = Vector2.ZERO
 		stagger = maxi(0, stagger - 1)
@@ -184,13 +195,19 @@ func step(world) -> void:
 					if cool == 0 and world.pick_attack(self):
 						pass
 					else:
-						vel = _move(to) * speed
+						var goal: Vector2 = world.goal(self) # 이무기 heads for a pool to dive in (보스전의 지형); the rest for him
+						if goal != world.player.pos:
+							vel = ((goal - pos).normalized() if pos.distance_to(goal) > 8.0 else Vector2.ZERO) * speed
+						else:
+							vel = _move(to) * speed
 		if vel != Vector2.ZERO and state != "attack":
 			face = vel.normalized()
 			walk_steps += 1
 	if root > 0:
 		vel = Vector2.ZERO
 	pos = (pos + (vel + world.apart(self)) * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
+	if not hidden:
+		pos = world.solid_out(pos, radius) # it does not walk through what is solid
 	if not trail.is_empty():
 		trail.push_front(pos)
 		trail.pop_back()

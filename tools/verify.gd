@@ -17,6 +17,7 @@ const SoundTest := preload("res://tools/sound_test.gd")
 
 const UnderworldTest := preload("res://tools/underworld_test.gd")
 const ObjectsTest := preload("res://tools/objects_test.gd")
+const ArenaTest := preload("res://tools/arena_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -161,6 +162,13 @@ func _initialize() -> void:
 		printerr("objects: " + line)
 	if objs.is_empty():
 		print("objects: where they stand, the 장독, 숯가마, 물웅덩이, 풀무, 쇳물 통, 돌장승 and 돌탑, by the spirit that strikes them, hold (%d scenes)" % ObjectsTest.scenes().size())
+	else:
+		failed = true
+	var arena: Array = ArenaTest.run()
+	for line in arena:
+		printerr("arena: " + line)
+	if arena.is_empty():
+		print("arena: the bosses' ground: solid, 화마's rush and the 물독, 이무기's pools and 말뚝, the wall and the 풀무, 저승차사's 장승 and light, the bot hiding, hold (%d scenes)" % ArenaTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

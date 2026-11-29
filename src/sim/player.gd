@@ -163,7 +163,7 @@ func step(world, inp) -> void:
 		vel = knock * (1.0 - float(act_t) / P.hurt)
 		if act_t >= P.hurt:
 			action = ""
-		_move()
+		_move(world)
 		return
 	var dir := heading(inp)
 	var main: Dictionary = skills[0]
@@ -224,7 +224,7 @@ func step(world, inp) -> void:
 		if dir != Vector2.ZERO:
 			face = dir
 			walk_steps += 1
-	_move()
+	_move(world)
 	if action == "skill" and sk.kind == "rush" and vel != Vector2.ZERO:
 		world.rush(self, sk, Skill.rush_phase(sk, act_t)[1])
 
@@ -286,7 +286,7 @@ func _start(what: String) -> void:
 	struck = {}
 
 
-func _move() -> void:
+func _move(world) -> void:
 	var was := pos
 	var pulled := Vector2.ZERO
 	if grab_left > 0 and grabbed_by != null and not grabbed_by.dead:
@@ -297,6 +297,7 @@ func _move() -> void:
 		grab_left = 0
 		grabbed_by = null
 	pos = (pos + (vel + pulled + shove) * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
+	pos = world.solid_out(pos, P.radius) # 보스전의 지형: what is solid stops him
 	shove *= SHOVE_KEEP
 	if action == "":
 		walked += pos.distance_to(was)

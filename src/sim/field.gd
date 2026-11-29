@@ -65,3 +65,26 @@ static func layout(ground: String, seed_value: int, segment_key: int) -> Array:
 	for i in mini(kinds.size(), at.size()):
 		out.append({ "kind": kinds[i], "pos": at[i] })
 	return out
+
+
+## A boss segment's ground in the middle (보스전의 지형, Config.ARENAS): [{ kind, pos, solid }], the solid ones first;
+## in from the edge by inset, clear of where he starts and where the boss comes, apart from one another; by the seed.
+static func arena(ground: String, seed_value: int) -> Array:
+	var A: Dictionary = Config.ARENA_FIELD
+	var row: Dictionary = Config.ARENAS.get(ground, { "solid": [], "flat": [] })
+	var kinds: Array = row.solid.map(func(k): return [k, true]) + row.flat.map(func(k): return [k, false])
+	var inner: Rect2 = Config.FIELD.grow(-A.inset)
+	var boss_at := Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0)
+	var out := []
+	for n in kinds.size() * 30:
+		if out.size() >= kinds.size():
+			break
+		var at := Vector2(lerpf(inner.position.x, inner.end.x, (mix(seed_value + n, 21) % 1000) / 1000.0),
+			lerpf(inner.position.y, inner.end.y, (mix(seed_value + n, 22) % 1000) / 1000.0)).round()
+		if at.distance_to(Config.PLAYER.start) < A.clear or at.distance_to(boss_at) < A.clear:
+			continue
+		if out.any(func(o): return o.pos.distance_to(at) < A.apart):
+			continue
+		var k: Array = kinds[out.size()]
+		out.append({ "kind": k[0], "pos": at, "solid": k[1] })
+	return out
