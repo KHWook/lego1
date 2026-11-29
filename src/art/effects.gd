@@ -40,6 +40,7 @@ var lines: Array = [] # { from, to, left }: metal chains
 var marks: Array = [] # { pos, dir, left, color }: where a 빠르게 blow landed
 var textures := {}
 var shake := 0.0
+var moved := false # the particles flew on the last step (not held by hit-stop)
 var _seed := 12345
 
 
@@ -50,8 +51,10 @@ func _next() -> float:
 
 ## Call after every world step.
 func step(world) -> void:
+	moved = false
 	if world.freeze > 0 and world.events.is_empty():
 		return # hit-stop holds the sparks in the air too
+	moved = true
 	for ev in world.events:
 		match ev.kind:
 			"hit":
@@ -118,9 +121,11 @@ func offset() -> Vector2:
 	return (Vector2(_next() * 2.0 - 1.0, _next() * 2.0 - 1.0) * shake).round()
 
 
-func draw(canvas: CanvasItem) -> void:
+## lag: how many steps behind the world the picture is (Motion.lag): a particle is drawn that far back on its way.
+func draw(canvas: CanvasItem, lag := 0.0) -> void:
+	var back: float = lag * STEP if moved else 0.0
 	for p in particles:
-		canvas.draw_rect(Rect2(p.pos.round(), Vector2.ONE * p.size), Color(p.color, clampf(p.left / p.life * 1.5, 0.0, 1.0)))
+		canvas.draw_rect(Rect2((p.pos - p.vel * back).round(), Vector2.ONE * p.size), Color(p.color, clampf(p.left / p.life * 1.5, 0.0, 1.0)))
 	for r in rings:
 		var done: float = 1.0 - r.left / RING_LIFE
 		var c: Color = r.color if r.color != null else RING

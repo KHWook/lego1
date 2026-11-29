@@ -12,6 +12,7 @@ const Sprites := preload("res://src/art/sprites.gd")
 const Field := preload("res://src/sim/field.gd")
 const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
+const Motion := preload("res://src/art/motion.gd")
 
 ## The view for each of the 8 ways, counted clockwise on the screen from right (y is down), and whether it is
 ## flipped: right, down-right, down, down-left, left, up-left, up, up-right.
@@ -81,6 +82,7 @@ const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
 ## 이무기의 움직임 (art-13.md): a segment turned more than IMU_BEND radians from the next shows bent; the tail's fin waves
 ## 0 1 2 1 a frame every IMU_TAIL_TICK steps; the slow ripple sways a segment up to IMU_RIPPLE px (most at the tail).
 const IMU_BEND := 0.16
+const IMU_STRAIGHT := 0.1 # a segment shown bent stays bent until its turn is under this (Motion.bent)
 const IMU_TAIL_WAVE := [0, 1, 2, 1]
 const IMU_TAIL_TICK := 8
 const IMU_RIPPLE := 3.0
@@ -145,6 +147,31 @@ const GROUND_EDGE := [Color("#5a4636"), Color("#4a4448"), Color("#3e3a48")] # be
 
 var textures := {} # "<frame>|<flipped>|<white>" -> ImageTexture, made on first use
 var grounds := {} # the ground now: its key -> its ImageTexture (one kept: each segment of each run has its own)
+var smooth = null # src/art/motion.gd while draw runs with one: the places between two steps, the held facings, the squash
+
+
+## Where to draw a body: between its last two places with a Motion, else where the world has it.
+func _at(b) -> Vector2:
+	return smooth.pos(b) if smooth != null else b.pos
+
+
+## The facing to draw a body by, of n ways: the one it is held to with a Motion, else its own.
+func _face(b, n: int) -> Vector2:
+	return smooth.face(b, n) if smooth != null else b.face
+
+
+## How far behind the world's clock the picture is (Motion.lag), in steps.
+func _lag() -> float:
+	return smooth.lag() if smooth != null else 0.0
+
+
+## Draws what follows squashed about a point on the ground (a body just hit, or landed); false when it is not.
+func _squash(canvas: CanvasItem, b, feet: Vector2) -> bool:
+	var by: Vector2 = smooth.squash(b) if smooth != null else Vector2.ONE
+	if by == Vector2.ONE:
+		return false
+	canvas.draw_set_transform(feet - feet * by, 0.0, by)
+	return true
 
 
 func ground_texture(place: String, depth: int, seed_value := 0, segment := 0) -> ImageTexture:
@@ -286,7 +313,7 @@ static func way(face: Vector2) -> int:
 
 ## His frame now: { name, flipped, motion, index }. The motion follows what he is doing (Player.action); a skill's
 ## motion is stretched to the skill's own steps (a form or an option makes it slower or faster).
-static func body_frame(p, steps: int) -> Dictionary:
+static func body_frame(p, steps: int, face = null) -> Dictionary:
 	var ch: Dictionary = Config.CHARACTERS[p.character]
 	var timing: Dictionary = TIMINGS[ch.art]
 	var motion := "idle"
@@ -312,9 +339,10 @@ static func body_frame(p, steps: int) -> Dictionary:
 	elif p.vel != Vector2.ZERO:
 		motion = "walk"
 		ticks = maxi(0, p.walk_steps - 1)
-	var w: Array = WAYS[way(p.face)]
+	var w: Array = WAYS[way(p.face if face == null else face)]
 	var i := frame_at(timing[motion], ticks, loop)
-	return { "name": BODY % [ch.art, w[0], motion, i], "flipped": w[1], "motion": motion, "index": i }
+	return { "name": BODY % [ch.art, w[0], motion, i], "flipped": w[1], "motion": motion, "index": i,
+		"lift": Motion.bob(ticks, _sum(timing.walk, timing.walk.size())) if motion == "walk" else 0.0 }
 
 
 ## How many ways an enemy's drawing faces: 8 for the elites and the boss (five views), else 4 (three).
@@ -334,7 +362,7 @@ static func _drawn(name: String) -> bool:
 ## An enemy's frame now, the same way: its views (the side, and for 8 ways the diagonals, flipped when it faces left;
 ## a diagonal not drawn shows the side), its attack's motion (a boss holds its first frame through its pre) or its
 ## walk or breath. A 그슨대's frames go by its stage, 거대 불가사리's by its armour left.
-static func enemy_frame(e, steps: int) -> Dictionary:
+static func enemy_frame(e, steps: int, face = null) -> Dictionary:
 	var art: String = e.T.art
 	var row: Dictionary = ENEMY_ART[art]
 	var timing: Dictionary = row.timing
@@ -347,13 +375,14 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 		prefix = "gb%d" % e.layers
 	var view := "side"
 	var flipped := false
+	var facing: Vector2 = e.face if face == null else face
 	if _ways(art) == 8:
-		var w: Array = WAYS[way(e.face)]
+		var w: Array = WAYS[way(facing)]
 		view = w[0]
 		flipped = w[1]
 	else:
-		view = "side" if absf(e.face.x) > absf(e.face.y) else ("up" if e.face.y < 0.0 else "down")
-		flipped = view == "side" and e.face.x < 0.0
+		view = "side" if absf(facing.x) > absf(facing.y) else ("up" if facing.y < 0.0 else "down")
+		flipped = view == "side" and facing.x < 0.0
 	var motion := "idle"
 	var ticks: int = steps + e.id * 7 # so a crowd does not breathe as one
 	var loop := true
@@ -382,7 +411,12 @@ static func enemy_frame(e, steps: int) -> Dictionary:
 		# no feet given: the middle of the drawing, 2 above its foot. Flipped: the feet are mirrored with the drawing,
 		# which matters for a body not in the middle of its canvas (자라 장군, 풀무 귀신: room ahead for spear and gust)
 		feet = Vector2(size.x / 2.0, size.y - 2.0) if feet == null else Vector2(size.x - feet.x, feet.y)
-	return { "name": name, "flipped": flipped, "motion": motion, "index": i, "feet": feet }
+	var lift := 0.0
+	if motion == "walk":
+		lift = Motion.bob(ticks, _sum(timing.walk, timing.walk.size()))
+	elif row.get("float", false):
+		lift = Motion.drift(steps, e.id)
+	return { "name": name, "flipped": flipped, "motion": motion, "index": i, "feet": feet, "lift": lift }
 
 
 static var _sizes := {} # frame -> its size, for the feet of those that go by their drawing's size
@@ -427,11 +461,16 @@ func texture(name: String, flipped := false, white := false, faded := false) -> 
 	return textures[key]
 
 
-func draw(canvas: CanvasItem, world) -> void:
+## Paints the world. With a Motion (main.gd's), bodies, shots and 이무기 are drawn between their last two steps, by
+## its blend; without one, where the world has them.
+func draw(canvas: CanvasItem, world, moving = null) -> void:
+	smooth = moving
 	var depth: int = world.segs()[world.segment].depth
 	var place: String = world.ground_place()
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
-	canvas.draw_texture(ground_texture(place, depth, world.seed_value, world.segment + (100 if world.deep else 0)), Vector2.ZERO)
+	var ground := ground_texture(place, depth, world.seed_value, world.segment + (100 if world.deep else 0))
+	canvas.draw_texture(ground, Vector2.ZERO)
+	_beyond(canvas, ground)
 	for s in world.scraps:
 		var sc := texture("fx_shards2")
 		canvas.draw_texture(sc, (s - sc.get_size() / 2.0).round())
@@ -453,17 +492,17 @@ func draw(canvas: CanvasItem, world) -> void:
 	for r in world.rains:
 		_rain_mark(canvas, r, world.ticks)
 	var p = world.player
-	_shadow(canvas, p.pos, SHADOW_SIZE)
+	_shadow(canvas, _at(p), SHADOW_SIZE)
 	for e in world.enemies:
-		_shadow(canvas, e.pos, Vector2(e.radius, e.radius * 0.32))
+		_shadow(canvas, _at(e), Vector2(e.radius, e.radius * 0.32))
 		if e.elite or e.boss:
 			_elite_ring(canvas, e)
 	var bodies: Array = world.enemies.duplicate()
 	bodies.append(p)
 	if world.ally != null:
 		bodies.append(world.ally)
-		_shadow(canvas, world.ally.pos, SHADOW_SIZE)
-		canvas.draw_set_transform(world.ally.pos.round(), 0.0, ELITE_RING)
+		_shadow(canvas, _at(world.ally), SHADOW_SIZE)
+		canvas.draw_set_transform(_at(world.ally).round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 32, ALLY_RING, 1.5) # the support character's ring
 		canvas.draw_set_transform(Vector2.ZERO)
 	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y)
@@ -475,37 +514,52 @@ func draw(canvas: CanvasItem, world) -> void:
 	for sh in world.shots:
 		_shot(canvas, sh, world.steps)
 	for c in world.coals:
-		_coal(canvas, c, world.ticks)
+		_coal(canvas, c, world.ticks, _lag())
 	for r in world.rains:
-		_rain_fall(canvas, r, world.ticks)
+		_rain_fall(canvas, r, world.ticks, _lag())
 	for fl in world.flying:
 		_flying(canvas, fl, world.steps)
 	if p.grab_left > 0 and p.grabbed_by != null:
 		if p.grabbed_by.kind == "chasa":
-			_chain(canvas, p.grabbed_by.pos, p.pos)
+			_chain(canvas, _at(p.grabbed_by), _at(p))
 		else:
-			_grab(canvas, p.grabbed_by.pos, p.pos)
+			_grab(canvas, _at(p.grabbed_by), _at(p))
 	for m in world.marks:
-		_mark(canvas, p.pos, m, world.steps)
+		_mark(canvas, _at(p), m, world.steps)
 	var fog: String = Config.PLACES[place].fog
 	if fog != "":
 		_fog(canvas, fog, world.steps)
 
 
+## The ground just beyond the screen, seen when the view leans or shakes: the ground's own edge, mirrored outward
+## (SHAKE_MARGIN wide, on every side and corner), so no plain band shows there.
+func _beyond(canvas: CanvasItem, ground: Texture2D) -> void:
+	var size: Vector2 = ground.get_size()
+	var m := SHAKE_MARGIN
+	for ix in 3: # left of, over and right of the screen
+		for iy in 3:
+			if ix == 1 and iy == 1:
+				continue
+			var from := Rect2([0.0, 0.0, size.x - m][ix], [0.0, 0.0, size.y - m][iy], size.x if ix == 1 else m, size.y if iy == 1 else m)
+			var to := Rect2([-m, 0.0, size.x][ix], [-m, 0.0, size.y][iy], from.size.x * (1.0 if ix == 1 else -1.0), from.size.y * (1.0 if iy == 1 else -1.0))
+			canvas.draw_texture_rect_region(ground, to, from)
+
+
 func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 	if e.kind == "hon":
 		var hon := texture("hon_float%d" % frame_at(Sprites.HON_TIMING.float, steps + e.id * 5, true))
-		canvas.draw_texture(hon, (e.pos - Vector2(hon.get_width() / 2.0, hon.get_height())).round())
+		canvas.draw_texture(hon, (_at(e) - Vector2(hon.get_width() / 2.0, hon.get_height() - Motion.drift(steps, e.id))).round())
 		return
 	_under(canvas, e, steps)
 	if e.hardened > 0: # a 풀무 귀신 hardened it: a ring under its feet
 		var ring := texture("fx_harden%d" % ((steps / 8) % 3))
-		canvas.draw_texture(ring, (e.pos - Vector2(ring.get_width() / 2.0, ring.get_height() * 0.6)).round())
+		canvas.draw_texture(ring, (_at(e) - Vector2(ring.get_width() / 2.0, ring.get_height() * 0.6)).round())
 	if e.T.art == "imu":
 		_imugi(canvas, e, steps)
 		return
-	var f := enemy_frame(e, steps)
-	var at: Vector2 = (e.pos - f.feet).round()
+	var f := enemy_frame(e, steps, _face(e, _ways(e.T.art)))
+	var at: Vector2 = (_at(e) - f.feet).round() + Vector2(0.0, f.lift)
+	var pressed := _squash(canvas, e, at + f.feet)
 	if e.kind == "chasa" or e.underworld: # a pale rim: 저승차사 shows on 저승 어귀's dark ground, a 저승 물든 one is told from a living one
 		var rim := texture(f.name, f.flipped, true)
 		for off in AROUND:
@@ -517,6 +571,8 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			canvas.draw_texture(glow, at + off, c)
 	canvas.draw_texture(texture(f.name, f.flipped, white, e.underworld and not white), at, Color.WHITE if white else look(e))
+	if pressed:
+		canvas.draw_set_transform(Vector2.ZERO)
 	_over(canvas, e, f, at, steps)
 	if e.kind == "chasa" and e.state == "attack" and e.attack.motion == "cast" and f.index >= 1 and f.index <= 2:
 		var fx := texture("fx_chasa_%s%d" % [CHASA_FX.get(e.attack.place, "fire"), mini(2, (steps / 6) % 3)], f.flipped)
@@ -526,18 +582,18 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 ## The marker every elite (and the boss) wears (자는 동안 정한 것): a ring of the place's colour under its feet.
 func _elite_ring(canvas: CanvasItem, e) -> void:
 	var c: Color = Config.PLACES[Config.PLACE].colour
-	canvas.draw_set_transform(e.pos.round(), 0.0, ELITE_RING)
+	canvas.draw_set_transform(_at(e).round(), 0.0, ELITE_RING)
 	canvas.draw_arc(Vector2.ZERO, e.radius + 6.0, 0.0, TAU, 40, Color(c, 0.9), 2.0)
 	canvas.draw_arc(Vector2.ZERO, e.radius + 9.0, 0.0, TAU, 40, Color(c, 0.35), 2.0)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
 func _hero(canvas: CanvasItem, p, steps: int) -> void:
-	var f := body_frame(p, steps)
+	var f := body_frame(p, steps, _face(p, WAYS.size()))
 	var tex := texture(f.name, f.flipped, f.motion == "hit" and p.act_t <= FLASH)
 	var big: bool = tex.get_size() != Vector2(Sprites.MD_SIZE) # an action frame: the character sits at MD_ACT_AT in it
 	var origin := FEET + (Vector2(Sprites.MD_ACT_AT) if big else Vector2.ZERO)
-	var feet: Vector2 = p.pos.round()
+	var feet: Vector2 = _at(p).round()
 	var above: bool = p.aim.y >= SLASH_ABOVE
 	var s = p.current()
 	var melee: bool = s != null and s.kind == "melee"
@@ -546,7 +602,10 @@ func _hero(canvas: CanvasItem, p, steps: int) -> void:
 	if s != null and s.kind == "rush":
 		_dash_trail(canvas, p, s)
 	var blink: bool = p.invuln > 0 and f.motion != "hit" and f.motion != "fall" and (steps / BLINK) % 2 == 1
-	canvas.draw_texture(tex, feet - origin, Color(1.0, 1.0, 1.0, 0.35 if blink else 1.0))
+	var pressed := _squash(canvas, p, feet)
+	canvas.draw_texture(tex, feet - origin + Vector2(0.0, f.lift), Color(1.0, 1.0, 1.0, 0.35 if blink else 1.0))
+	if pressed:
+		canvas.draw_set_transform(Vector2.ZERO)
 	if melee and above:
 		_slash_trails(canvas, p, s)
 
@@ -572,10 +631,10 @@ func _slash_trails(canvas: CanvasItem, p, s: Dictionary) -> void:
 		var size := Vector2(sw.reach / SLASH_REACH, narrow * flip * sw.reach / SLASH_REACH)
 		var turns: Array = [0.0] if sw.half_arc <= PI / 2.0 + 0.1 else [sw.half_arc - PI / 2.0, PI / 2.0 - sw.half_arc]
 		for turn in turns:
-			canvas.draw_set_transform(p.pos.round() + WAIST, dir.angle() + turn, size)
+			canvas.draw_set_transform(_at(p).round() + WAIST, dir.angle() + turn, size)
 			canvas.draw_texture(texture("fx_slash%d" % n), -SLASH_PIVOT, tint(s))
 		if s.form == "wide" and n <= 1: # 넓게: one more crescent on the sweep's outer edge, and the spirit's flecks on it
-			canvas.draw_set_transform(p.pos.round() + WAIST + dir * sw.reach * 0.8, dir.angle(), Vector2(1.0, flip * narrow))
+			canvas.draw_set_transform(_at(p).round() + WAIST + dir * sw.reach * 0.8, dir.angle(), Vector2(1.0, flip * narrow))
 			var crescent := texture("fx_form_wide")
 			canvas.draw_texture(crescent, -Vector2(0.0, crescent.get_height() / 2.0), tint(s))
 			_fleck(canvas, s, Vector2(4.0, -4.0), p.act_t)
@@ -585,7 +644,7 @@ func _slash_trails(canvas: CanvasItem, p, s: Dictionary) -> void:
 func _dash_trail(canvas: CanvasItem, p, s: Dictionary) -> void:
 	if Skill.rush_phase(s, p.act_t)[0] != "move":
 		return
-	canvas.draw_set_transform(p.pos.round() + WAIST, p.aim.angle())
+	canvas.draw_set_transform(_at(p).round() + WAIST, p.aim.angle())
 	canvas.draw_texture(texture("fx_dash"), DASH_TRAIL_AT, tint(s))
 	canvas.draw_set_transform(Vector2.ZERO)
 
@@ -596,7 +655,7 @@ func _shot(canvas: CanvasItem, sh: Dictionary, steps: int) -> void:
 	if sh.spec.has("blade"): # 솔바람 검's wind blade
 		name = "fx_slash1"
 	var tex := texture(name)
-	canvas.draw_set_transform(sh.pos.round(), sh.dir.angle())
+	canvas.draw_set_transform((smooth.shot_pos(sh) if smooth != null else sh.pos).round(), sh.dir.angle())
 	var form: String = sh.spec.get("form", "")
 	if form == "pierce": # 꿰뚫기: a long blade trailing it
 		var blade := texture("fx_form_pierce")
@@ -619,8 +678,8 @@ func _rain_mark(canvas: CanvasItem, r: Dictionary, ticks: int) -> void:
 
 
 ## A rain's arrows coming down on their mark.
-func _rain_fall(canvas: CanvasItem, r: Dictionary, ticks: int) -> void:
-	var left: float = float(r.at - ticks) / r.spec.delay
+func _rain_fall(canvas: CanvasItem, r: Dictionary, ticks: int, lag := 0.0) -> void:
+	var left: float = (r.at - ticks + lag) / r.spec.delay
 	var tex := texture("do_charm_fly%d" % ((ticks / CHARM_FLAP) % 2) if r.spec.get("fireball", false) else "ar_rain_fall") # 불비: fire, not arrows
 	for i in 3:
 		var off := Vector2((i - 1) * r.radius * 0.5, -FALL_HEIGHT * left - i * 6.0)
@@ -778,8 +837,8 @@ func _hazard(canvas: CanvasItem, h: Dictionary, steps: int) -> void:
 
 
 ## A thrown coal on its arc from the hand to its mark.
-func _coal(canvas: CanvasItem, c: Dictionary, ticks: int) -> void:
-	var done: float = 1.0 - float(c.at - ticks) / c.flight
+func _coal(canvas: CanvasItem, c: Dictionary, ticks: int, lag := 0.0) -> void:
+	var done: float = 1.0 - (c.at - ticks + lag) / c.flight
 	var at: Vector2 = c.from.lerp(c.to, done) + Vector2(0.0, -COAL_ARC * 4.0 * done * (1.0 - done) - 14.0 * (1.0 - done))
 	var tex := texture("sut_coal_fly%d" % ((ticks / 4) % 2))
 	canvas.draw_texture(tex, (at - tex.get_size() / 2.0).round())
@@ -880,7 +939,7 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		var shadow := texture("fx_dive%d" % int(done * 3.0))
 		canvas.draw_texture(shadow, (e.warns[0].pos - shadow.get_size() / 2.0).round())
 		return
-	var at := imugi_body(e, steps)
+	var at := imugi_body(e, steps - _lag(), smooth.imugi(e) if smooth != null else null)
 	var total: int = at.size()
 	var from: int = e.shown[0] # sinking head first: the head and the first segments are under
 	var to: int = total if e.shown[1] < 0 else e.shown[1] # rising head first: the last segments are still under
@@ -889,7 +948,7 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		var toward: Vector2 = at[i - 1] - at[i]
 		var behind: Vector2 = at[i] - at[mini(i + 1, total - 1)] if i + 1 < total else toward
 		var bend: float = behind.angle_to(toward) if behind != Vector2.ZERO and toward != Vector2.ZERO else 0.0
-		var bent: bool = absf(bend) > IMU_BEND # a sharp turn: the bent segment (art-13.md), flipped to the turn's side
+		var bent: bool = smooth.bent(e, i, bend, IMU_BEND, IMU_STRAIGHT) if smooth != null else absf(bend) > IMU_BEND # a sharp turn: the bent segment (art-13.md), flipped to the turn's side
 		var name: String = ["imu_seg%d" % (i % 2), "imu_seg_mid", "imu_seg_small"][mini(third, 2)]
 		if bent:
 			name = ["imu_seg_bend%d" % (i % 2), "imu_seg_mid_bend", "imu_seg_small_bend"][mini(third, 2)]
@@ -909,23 +968,23 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 	var open: bool = e.state == "attack" and e.attack.do == "jet" and e.t < e.attack.telegraph + FLY_OPEN
 	var head: String
 	var flip := false
-	if absf(e.face.x) >= absf(e.face.y):
+	var facing := _face(e, 4)
+	if absf(facing.x) >= absf(facing.y):
 		head = "imu_head_side_open" if open else "imu_head_side"
-		flip = e.face.x < 0.0
-	elif e.face.y > 0.0:
+		flip = facing.x < 0.0
+	elif facing.y > 0.0:
 		head = "imu_head_down_open" if open else "imu_head_down"
 	else:
 		head = "imu_head_up"
 	var tex := texture(head, flip, e.stagger > 0)
-	canvas.draw_texture(tex, (e.pos - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0)).round())
+	canvas.draw_texture(tex, (at[0] - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0)).round())
 
 
 ## Where 이무기's head and segments are drawn: on its path (Enemy.parts' places, the whole body), each segment swayed
-## a little sideways by a slow ripple that grows toward the tail (drawn only: the hits stay on the path).
-static func imugi_body(e, steps: int) -> Array:
-	var out := [e.pos]
-	for i in e.T.segments:
-		out.append(e.trail[mini(e.trail.size() - 1, (i + 1) * e.T.spacing)])
+## a little sideways by a slow ripple that grows toward the tail (drawn only: the hits stay on the path). The
+## segments slide between the path's points (Motion.path); places, when given, are a Motion's between two steps.
+static func imugi_body(e, steps: float, places = null) -> Array:
+	var out: Array = Motion.path(e) if places == null else places
 	for i in range(1, out.size()):
 		var along: Vector2 = out[i - 1] - out[i]
 		if along == Vector2.ZERO:
@@ -937,7 +996,7 @@ static func imugi_body(e, steps: int) -> Array:
 
 ## Something flying for a moment: 자라's spray, 이무기's jet, 풀무 귀신's gust, 쇠도깨비's scraps.
 func _flying(canvas: CanvasItem, fl: Dictionary, steps: int) -> void:
-	var done: float = 1.0 - float(fl.left) / fl.total
+	var done: float = clampf(1.0 - (fl.left + _lag()) / fl.total, 0.0, 1.0)
 	match fl.what:
 		"chain": # 저승차사's chain flying out along its line
 			_chain(canvas, fl.from, fl.from + fl.dir * fl.length * minf(1.0, done * 2.0))
@@ -1093,13 +1152,13 @@ func _under(canvas: CanvasItem, e, steps: int) -> void:
 	var k: float = maxf(1.0, e.radius * 2.0 / 16.0)
 	if e.slow_left > 0 and e.frozen == 0:
 		var slow := texture("fx_el_slow%d" % ((steps / EL_TICK) % 2))
-		canvas.draw_set_transform(e.pos.round(), 0.0, Vector2(k, k))
+		canvas.draw_set_transform(_at(e).round(), 0.0, Vector2(k, k))
 		canvas.draw_texture(slow, -slow.get_size() / 2.0)
 		canvas.draw_set_transform(Vector2.ZERO)
 	if e.stagger > 0 and e.knock.length() > GUST_KNOCK:
 		var gust := texture("fx_el_gust%d" % mini(2, (e.T.stagger - e.stagger) / 4))
 		var dir: Vector2 = e.knock.normalized()
-		canvas.draw_set_transform((e.pos - dir * (e.radius + 4.0) + Vector2(0.0, -8.0)).round(), dir.angle())
+		canvas.draw_set_transform((_at(e) - dir * (e.radius + 4.0) + Vector2(0.0, -8.0)).round(), dir.angle())
 		canvas.draw_texture(gust, -Vector2(gust.get_width(), gust.get_height() / 2.0))
 		canvas.draw_set_transform(Vector2.ZERO)
 
@@ -1112,7 +1171,7 @@ func _over(canvas: CanvasItem, e, f: Dictionary, at: Vector2, steps: int) -> voi
 	var k: float = maxf(1.0, size.x * 0.6 / 16.0)
 	if e.burning():
 		var burn := texture("fx_el_burn%d" % ((steps / EL_TICK + e.id) % 3))
-		canvas.draw_set_transform((e.pos + Vector2(0.0, -2.0)).round(), 0.0, Vector2(k, k))
+		canvas.draw_set_transform((_at(e) + Vector2(0.0, -2.0)).round(), 0.0, Vector2(k, k))
 		canvas.draw_texture(burn, -Vector2(burn.get_width() / 2.0, burn.get_height()), Color(1, 1, 1, clampf(0.55 + 0.15 * e.burn_stacks, 0.55, 1.0)))
 		canvas.draw_set_transform(Vector2.ZERO)
 	if e.frozen > 0:
