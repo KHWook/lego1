@@ -70,10 +70,10 @@
 | 보스전 지형 | main에 합침: `sessions/boss-arenas.md` (브랜치 `claude/boss-arenas`) |
 | A10 | main에 합침: 주막 마당 채우기 (브랜치 `claude/art-10`, `sessions/art-10.md`) |
 | 보스 지형 다듬기 | main에 합침: 사슬 예고가 장승에서 끝남, 벽 박기 멈춤, 말뚝 감기 줄임 (브랜치 `claude/arena-tune`) |
-| A11a | 그림 끝남, 보스 크기 코드에서 합침: 화마, 거대 불가사리 키우기 (브랜치 `claude/art-11a`, `sessions/art-11.md`) |
-| A11b | 그림 끝남, 보스 크기 코드에서 합침: 이무기, 저승차사 키우기 (브랜치 `claude/art-11b`) |
-| 보스 크기 코드 | 진행 중 (코드 세션, A11a·A11b를 합쳐서, 브랜치 `claude/boss-size`): 판정, 예고, 지형 간격을 큰 보스에 맞춤 |
-| A12a | 그림 끝남, 보스 크기 코드에서 합침: 화마, 거대 불가사리의 선과 디테일 (브랜치 `claude/art-12a`, `sessions/art-12.md`) |
-| A12b | 그림 끝남, 보스 크기 코드에서 합침: 이무기, 저승차사의 선과 디테일 (브랜치 `claude/art-12b`) |
-| A13 | 진행 중 (디테일 세션, Fable): 이무기 마디를 위에서 본 모습으로 (브랜치 `claude/art-13`, `sessions/imugi-motion.md`) |
-| 이무기 움직임 코드 | 대기 (보스 크기와 A13 뒤): 굽이치기, 마디 간격, 물결 (브랜치 `claude/imugi-motion`) |
+| A11a | main에 합침: 화마, 거대 불가사리 키우기 (브랜치 `claude/art-11a`, `sessions/art-11.md`) |
+| A11b | main에 합침: 이무기, 저승차사 키우기 (브랜치 `claude/art-11b`) |
+| 보스 크기 코드 | main에 합침: 판정, 예고, 지형 간격을 큰 보스에 맞춤 |
+| A12a | main에 합침: 화마, 거대 불가사리의 선과 디테일 (브랜치 `claude/art-12a`, `sessions/art-12.md`) |
+| A12b | main에 합침: 이무기, 저승차사의 선과 디테일 (브랜치 `claude/art-12b`) |
+| A13 | main에 합침: 이무기 마디를 위에서 본 모습으로 (브랜치 `claude/art-13`, `sessions/imugi-motion.md`) |
+| 이무기 움직임 코드 | main에 합침: 굽이치기, 마디 간격, 물결 (브랜치 `claude/imugi-motion`) |
