@@ -13,13 +13,15 @@ const Painter := preload("res://src/art/painter.gd")
 const Effects := preload("res://src/art/effects.gd")
 const Enemy := preload("res://src/sim/enemy.gd")
 const Weather := preload("res://src/art/weather.gd")
+const Decor := preload("res://src/art/decor.gd")
+const Field := preload("res://src/sim/field.gd")
 
 const NEVER := { "at": INF, "pos": Vector2.ZERO }
 const DARKEST := 0.4 # no place's colour is darker than this on any channel: the ground still reads
 
 
 static func scenes() -> Array:
-	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _air, _clouds, _unseen]
+	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _air, _clouds, _furnace, _decor, _decor_show, _unseen]
 
 
 static func run() -> Array:
@@ -93,8 +95,9 @@ static func _table() -> Array:
 		if key != "burst" and not g.has("colour"):
 			out.append("table: %s has no colour" % key)
 		var thing: String = key.split("/")[0]
-		if not own.has(key) and not arts.has(thing) and not Config.OBJECTS.has(thing):
-			out.append("table: %s is neither a yokai's art nor an object" % key)
+		var painted: bool = Config.PLACES.values().any(func(pl): return pl.props.has(key))
+		if not own.has(key) and not arts.has(thing) and not Config.OBJECTS.has(thing) and not painted:
+			out.append("table: %s is neither a yokai's art, an object, nor a prop of a place" % key)
 	return out
 
 
@@ -307,6 +310,94 @@ static func _clouds() -> Array:
 	return out
 
 
+## 쇠부리터's small furnaces, painted into the ground, glow where they are painted; 숯가마골's woodpiles do not.
+static func _furnace() -> Array:
+	var out := []
+	var w := _scene("", Vector2.ZERO, "soebu")
+	var stood: Array = Painter.ground_props("soebu", w.seed_value, w.segment).filter(func(st): return st.name == "sbr_furnace")
+	if stood.is_empty():
+		return ["furnace: 쇠부리터's first ground has no furnace painted"]
+	var all := Light.sources(w)
+	for st in stood:
+		if _near(all, st.pos, 4.0).size() != 1:
+			out.append("furnace: the furnace painted at %s gives %d lights" % [st.pos, _near(all, st.pos, 4.0).size()])
+	var plain := _scene()
+	for st in Painter.ground_props("sutgamagol", plain.seed_value, plain.segment):
+		if not _near(Light.sources(plain), st.pos, 4.0).is_empty():
+			out.append("furnace: %s at %s gives light" % [st.name, st.pos])
+	return out
+
+
+## The decorations of a segment: the same every time for the same seed and segment and others for another; many
+## round the rim and few in the middle, and those in the middle are the low ones; none on an object, a prop, the
+## boss's ground or where he starts; every name is one its place's table has; every place has its own.
+static func _decor() -> Array:
+	var out := []
+	for place in Config.PLACES:
+		if not Decor.KINDS.has(place):
+			out.append("decor: %s has no decorations" % place)
+			continue
+		var row: Dictionary = Decor.KINDS[place]
+		var key := 100 if place == "jeo" else 0
+		var laid := Decor.laid(place, 7, key + 4, true)
+		if laid != Decor.laid(place, 7, key + 4, true):
+			out.append("decor: %s's are not the same the second time" % place)
+		if laid.map(func(d): return d.pos) == Decor.laid(place, 7, key + 2).map(func(d): return d.pos):
+			out.append("decor: two of %s's segments have the same decorations" % place)
+		var middle: Rect2 = Config.FIELD.grow(-Decor.MIDDLE_IN)
+		var inside := laid.filter(func(d): return middle.grow(-20.0).has_point(d.pos))
+		var rim := laid.filter(func(d): return not middle.has_point(d.pos))
+		if rim.size() < 80 or inside.size() > rim.size() / 4:
+			out.append("decor: %s has %d round the rim and %d in the middle" % [place, rim.size(), inside.size()])
+		var taken := []
+		for o in Field.layout(place, 7, key + 4) + Field.arena(place, 7 + key):
+			taken.append(o.pos)
+		for st in Painter.ground_props(place, 7, key + 4):
+			taken.append(st.pos)
+		for d in laid:
+			var what: String = d.name.trim_prefix(row.prefix)
+			if not d.name.begins_with(row.prefix) or not row[d.where].has(what):
+				out.append("decor: %s is not in %s's table under %s" % [d.name, place, d.where])
+				break
+			if d.where == Decor.LOW and not row[Decor.LOW].has(what):
+				out.append("decor: %s lies in the middle and is not a low thing" % d.name)
+			if d.pos.distance_to(Config.PLAYER.start) < Decor.START_CLEAR:
+				out.append("decor: %s stands where he starts" % d.name)
+			for t in taken:
+				if d.pos.distance_to(t) < Decor.CLEAR:
+					out.append("decor: %s at %s stands on what is at %s" % [d.name, d.pos, t])
+		for d in inside:
+			if d.where != Decor.LOW and d.where != Decor.NEAR:
+				out.append("decor: %s (%s) stands in the middle of the fight" % [d.name, d.where])
+				break
+	return out
+
+
+## How a decoration shows: its feet are at the middle of its drawing a little above the bottom; one art has not
+## drawn shows as itself (the painter draws a mound); a tall one hides a body standing behind it inside its
+## drawing, and not one in front of it, beside it, or behind a low one; the names are for the painter's list.
+static func _decor_show() -> Array:
+	var out := []
+	if Decor.feet(Vector2(40, 30)) != Vector2(20, 30 - Decor.FOOT):
+		out.append("decor: the feet of a 40x30 drawing are at %s" % Decor.feet(Vector2(40, 30)))
+	var d := { "name": "deco_none_here0", "pos": Vector2(300, 300), "where": Decor.EDGE }
+	if Decor.drawn(d.name) or Decor.frame(d, 40) != d.name:
+		out.append("decor: one that is not drawn shows as %s" % Decor.frame(d, 40))
+	var tall := Vector2(40, 56)
+	if not Decor.hides(d.pos, tall, d.pos + Vector2(6, -20)):
+		out.append("decor: a body behind a tall one is not hidden by it")
+	if Decor.hides(d.pos, tall, d.pos + Vector2(6, 10)) or Decor.hides(d.pos, tall, d.pos + Vector2(40, -20)) or Decor.hides(d.pos, Vector2(40, 20), d.pos + Vector2(6, -10)):
+		out.append("decor: a body in front of, beside, or behind a low one counts as hidden")
+	var names := Decor.names()
+	if names.size() < 60 or names.any(func(n): return not n.begins_with("deco_")):
+		out.append("decor: the table names %d drawings" % names.size())
+	for n in names:
+		if Decor.drawn(n) and not Painter.names().has(n):
+			out.append("decor: %s is drawn and not among the painter's names" % n)
+			break
+	return out
+
+
 ## The world does not know it is lit (D4): the same seed and the same bot end the same with the light read every step.
 static func _unseen() -> Array:
 	var ends := []
@@ -322,6 +413,7 @@ static func _unseen() -> Array:
 				Light.ambient_of(w.ground_place(), w.segs()[w.segment].depth)
 				Weather.air(w.ground_place(), w.steps)
 				Weather.clouds(w.ground_place(), w.steps)
+				Decor.laid(w.ground_place(), w.seed_value, w.segment + (100 if w.deep else 0), w.segs()[w.segment].boss != "")
 		ends.append([w.steps, w.ticks, w.phase, w.segment, w.player.pos, w.player.hp, w.enemies.size(), w.rng.state(),
 			w.enemies.map(func(e): return [e.kind, e.pos, e.hp])])
 	return [] if ends[0] == ends[1] else ["unseen: the lit world ended %s, the other %s" % [ends[1].slice(0, 7), ends[0].slice(0, 7)]]

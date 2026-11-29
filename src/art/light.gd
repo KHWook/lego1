@@ -9,6 +9,7 @@
 extends Node2D
 
 const Config := preload("res://src/sim/config.gd")
+const Painter := preload("res://src/art/painter.gd")
 
 ## place -> the colour laid over its field (what white becomes where no light falls)
 const AMBIENT := {
@@ -35,6 +36,7 @@ const GLOWS := {
 	"cauldron": { "radius": 110.0, "colour": IRON, "energy": 0.9, "lift": 12.0, "flicker": 0.06 },
 	"cauldron/cool": { "radius": 52.0, "colour": EMBER, "energy": 0.3, "lift": 12.0, "flicker": 0.0 },
 	"lamp/lit": { "radius": 190.0, "colour": LAMP, "energy": 1.2, "lift": 26.0, "flicker": 0.05 },
+	"sbr_furnace": { "radius": 56.0, "colour": EMBER, "energy": 0.45, "lift": 0.0, "flicker": 0.1 }, # 쇠부리터's small furnaces, painted into the ground
 	"bul": { "radius": 72.0, "colour": FIRE, "energy": 0.8, "lift": 10.0, "flicker": 0.15 },
 	"sut": { "radius": 48.0, "colour": EMBER, "energy": 0.4, "lift": 12.0, "flicker": 0.1 },
 	"gama": { "radius": 110.0, "colour": FIRE, "energy": 0.7, "lift": 30.0, "flicker": 0.1 },
@@ -61,6 +63,8 @@ const HALO := 0.16 # the glow: a halo this strong (of the source's energy) added
 const HALO_REACH := 0.55 # of the source's radius
 const TEXTURE := 256 # the light's picture: a round falloff this many px across
 const HEIGHT := 24.0 # how high the lights hang over the ground, for nothing but the renderer's sums
+
+static var _stood := {} # the glowing props painted into the ground now: their key -> [{ name, pos }]
 
 var ambient: CanvasModulate
 var lamps: Array = [] # the PointLight2D nodes, made as they are needed, LIGHTS_MOST at most
@@ -92,6 +96,12 @@ static func sources(world, moving = null, effects = null) -> Array:
 			key = o.kind if o.state == "ready" else ""
 		if GLOWS.has(key):
 			_add(out, key, o.pos, world.steps, o.id)
+	var segment_key: int = world.segment + (100 if world.deep else 0)
+	var stood_key := "%s/%d/%d" % [world.ground_place(), world.seed_value, segment_key]
+	if not _stood.has(stood_key):
+		_stood = { stood_key: Painter.ground_props(world.ground_place(), world.seed_value, segment_key).filter(func(st): return GLOWS.has(st.name)) }
+	for st in _stood[stood_key]:
+		_add(out, st.name, st.pos, world.steps, int(st.pos.x))
 	for e in world.enemies:
 		if e.dead or e.hidden:
 			continue

@@ -1039,17 +1039,30 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 			var decal := Sprites.image("%s%d" % [pl.decals[(h >> 7) % pl.decals.size()], depth])
 			var at := Vector2i(cx * cell + (h >> 3) % 8, cy * cell + (h >> 11) % 8)
 			img.blend_rect(decal, Rect2i(Vector2i.ZERO, decal.get_size()), at)
-	var spots := prop_spots(salt).slice(Field.layout(place, seed_value, segment).size()) if not pl.props.is_empty() else [] # the objects stand on the first
-	spots.sort_custom(func(a, b): return a.y < b.y) # the nearer over the farther
-	for i in spots.size():
-		var prop := Sprites.image(pl.props[(i + _hash(salt, 11)) % pl.props.size()]) # each kind in turn, from a start the salt picks
+	for st in ground_props(place, seed_value, segment):
+		var prop := Sprites.image(st.name)
 		if PROP_DIM[depth] < 1.0:
 			for y in prop.get_height():
 				for x in prop.get_width():
 					var c := prop.get_pixel(x, y)
 					prop.set_pixel(x, y, Color(c.r * PROP_DIM[depth], c.g * PROP_DIM[depth], c.b * PROP_DIM[depth], c.a))
-		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(spots[i]) - prop.get_size() / 2)
+		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(st.pos) - prop.get_size() / 2)
 	return img
+
+
+## The props painted into a segment's ground: [{ name, pos (its middle) }], the nearer after the farther. They stand
+## on the spots the objects leave (Field.spots), each kind in turn from a start the salt picks.
+static func ground_props(place: String, seed_value: int, segment: int) -> Array:
+	var pl: Dictionary = Config.PLACES[place]
+	if pl.props.is_empty():
+		return []
+	var salt := Field.salt(seed_value, segment)
+	var spots: Array = prop_spots(salt).slice(Field.layout(place, seed_value, segment).size()) # the objects stand on the first
+	spots.sort_custom(func(a, b): return a.y < b.y)
+	var out := []
+	for i in spots.size():
+		out.append({ "name": pl.props[(i + _hash(salt, 11)) % pl.props.size()], "pos": spots[i] })
+	return out
 
 
 ## Where a segment's things stand, by its salt (Field.spots: the world's objects take the first, the props the rest).
