@@ -34,6 +34,7 @@ var paths_was := {} # 이무기 id -> its head and segments' places before the l
 var paths_now := {}
 var ways := {} # "id/ways" -> the way it is shown facing
 var bends := {} # "id/segment" -> whether that segment shows bent
+var upright := {} # body id -> whether its roll shows the ball seen from the front (Painter.rolls_upright)
 var pressed := {} # body id -> { left, total, by }: its squash
 var hps := {} # body id -> its hp after the last step
 var acts := {} # body id -> its action after the last step
@@ -85,6 +86,7 @@ func capture(world) -> void:
 	for id in hps.keys():
 		if not seen.has(id):
 			pressed.erase(id)
+			upright.erase(id)
 			hps.erase(id)
 			acts.erase(id)
 	var flown := []

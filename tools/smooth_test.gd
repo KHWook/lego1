@@ -13,13 +13,14 @@ const Bot := preload("res://src/bot.gd")
 const Motion := preload("res://src/art/motion.gd")
 const Painter := preload("res://src/art/painter.gd")
 const Effects := preload("res://src/art/effects.gd")
+const Sprites := preload("res://src/art/sprites.gd")
 
 const EPS := 0.001
 const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": false }
 
 
 static func scenes() -> Array:
-	return [_between, _jump, _held, _shot, _facing, _view, _imugi, _bend, _squash, _bob, _sparks, _view_rule, _unseen]
+	return [_between, _jump, _held, _shot, _facing, _view, _imugi, _bend, _squash, _bob, _sparks, _view_rule, _view_fix, _unseen]
 
 
 static func run() -> Array:
@@ -432,6 +433,43 @@ static func _view_rule() -> Array:
 		if not Painter.VIEW_ART.has(Painter.coil_frame(i * 5, i)) or Painter.coil_frame(i * 5, i).begins_with("imu_seg"):
 			out.append("view: the coil's ring is drawn with %s" % Painter.coil_frame(i * 5, i))
 			break
+	return out
+
+
+## 시점 점검의 나머지: 이무기's shadow under the water lies the way it goes (from where it went under to where it will
+## rise), whichever way that is; a ball rolling up or down the screen is the one seen from the front, across it the
+## side one, and on the diagonal it keeps what it showed; a frame none of whose parts has a front-seen twin stays as
+## it is; a round warning keeps its true circle.
+static func _view_fix() -> Array:
+	var out := []
+	var w := _scene("imugi", Vector2(200, 0), "mulangae")
+	var e = w.enemies[0]
+	var turns := {}
+	for k in 8:
+		e.warns = [{ "shape": "circle", "pos": e.pos + Vector2.from_angle(TAU * k / 8.0) * 150.0, "radius": 60.0 }]
+		var turn: float = Painter.dive_turn(e)
+		turns[snappedf(turn, 0.01)] = true
+		if absf(angle_difference(turn, TAU * k / 8.0)) > 0.01:
+			out.append("fix: diving toward %.2f its shadow lies at %.2f" % [TAU * k / 8.0, turn])
+	if turns.size() != 8:
+		out.append("fix: diving 8 ways its shadow lay only %d ways" % turns.size())
+	if not Painter.rolls_upright(Vector2.DOWN, false) or not Painter.rolls_upright(Vector2.UP, false) or Painter.rolls_upright(Vector2.RIGHT, true) or Painter.rolls_upright(Vector2.LEFT, true):
+		out.append("fix: a ball rolling up or down is not the front one, or one rolling across is")
+	var shown := false
+	var kinds := {}
+	for i in 40:
+		shown = Painter.rolls_upright(Vector2.from_angle(PI / 4.0 + (0.05 if i % 2 == 0 else -0.05)), shown)
+		kinds[shown] = true
+	if kinds.size() != 1:
+		out.append("fix: a roll wavering on the diagonal flicked between the two balls")
+	if Painter.has_upright("dokkaebi_side_idle0") or Painter.upright_image("ar_arrow") != null:
+		out.append("fix: a frame with no front-seen parts was given a front-seen twin")
+	for name in ["gb3_side_roll3", "gsr_side_roll3"]:
+		var twins: bool = Sprites.SPRITES.has(Sprites.frames()[name].layers.filter(func(l): return l[0] is String and l[0].contains("ball"))[0][0] + "_v")
+		if Painter.has_upright(name) != twins:
+			out.append("fix: %s has its ball's _v drawn (%s) but the painter's front frame says %s" % [name, twins, Painter.has_upright(name)])
+		if twins and Painter.upright_image(name).get_data() == Sprites.image(name).get_data():
+			out.append("fix: %s seen from the front is the same picture" % name)
 	return out
 
 
