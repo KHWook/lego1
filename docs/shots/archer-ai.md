@@ -1,15 +1,20 @@
 # archer-ai: the 궁수 in the game, from AI generations
 
-The archer's **idle, walk, attack and hit** frames are now whole frames made from AI image generations and converted
-to text grids. They cover all five drawn views (down, diag_down, side, diag_up, up); the left views are mirrored as
-before. **skill, roll and fall** keep the hand-drawn part-assembled frames. Nothing else changed: same frame counts,
+**Every motion of the archer** (idle, walk, attack, skill, roll, hit, fall) is now a whole frame made from AI image
+generations and converted to text grids. They cover all five drawn views (down, diag_down, side, diag_up, up); the
+left views are mirrored as before. Round 5 made idle, walk, attack and hit. Round 6 (below) polished them and added
+skill, roll and fall. Nothing else changed: same frame counts,
 same `AR_TIMING`, same `FIRES` (the release is still frame 4). The golden is unchanged and `./verify` passes,
 including the walk and feet checks.
 
 ## Files
 
-- `archer_ai_views.png`: idle frame 0 in the five views at 4x. Top row is the old frames, bottom row the new ones.
-- `archer_ai_walk.gif`: the walk in the down, side and up views, each as an old/new pair, at 5 ticks per frame.
+- `archer_ai_views.png`: idle frame 0 in the five views at 4x. Top row is the hand-drawn frames, bottom row the
+  current AI frames.
+- `archer_ai2_views.png`: round 5 against round 6, with idle frame 0 in the five views and then the down attack.
+- `archer_ai_skill.gif`, `archer_ai_roll.gif`, `archer_ai_fall.gif`: the hand-drawn frames against the AI frames in
+  the down, side and up views, at twice the game's frame lengths.
+- `archer_ai_walk.gif`: the walk in the down, side and up views, as hand-drawn/AI pairs.
 - `archer_ai_attack.gif`: the attack at `AR_TIMING`'s frame lengths (played at half speed), old/new pairs.
 - `archer_ai_game.png`: a real game screenshot (`--bot --build=궁수 --seed=3 --shot-at=900`).
 
@@ -101,3 +106,50 @@ steady in idle (locked) but wobbles a pixel in walk. Neither was hand-edited.
 - **Faces:** in the down and diag_down views they lose the hand-drawn version's clear eyes.
 - **Seams:** the head lock removes the boiling, but it leaves a slightly odd topknot and feather seam in some walk
   frames.
+
+## Round 6: polish, and skill, roll and fall
+
+**Generation calls: 13** (14 allowed), all on codex with the ChatGPT subscription, with no retries. That makes 33 in
+total for the archer.
+
+The new rows come from a second run, `run_ar2`:
+- `prepare --directions ...` with `<view>_skill` (6 frames), `<view>_roll` (7), and `down_fall`, `side_fall` and
+  `up_fall` (4 each).
+- **No new anchors.** Round 5's raw idle rows were copied in, then `extract` and `anchor` baked the same five
+  anchors (`cmp` confirms the side anchor is byte-identical).
+- `gen-set` drew 10 skill/roll rows and 3 fall rows, each from its view's anchor. The fallen body barely differs
+  between the front and back views, so the diagonals use down's and up's fall (the hand-drawn set did the same).
+  This kept the run inside the budget.
+- After `gen-set`, `extract` and `compose-atlas` ran as before.
+
+Skill's release lands on frame 2, as `FIRES.archer.skill` needs. Frame counts, `AR_TIMING` and `FIRES` are
+unchanged, and the golden holds.
+
+The bake is `C:\workspace\sprite-tools\pilotr_ai2.py`. Every fix below is made by that script on the grids,
+so it can be run again:
+- **One head per view.** Idle frame 0 gives the head and body for idle and walk, and the head for attack and skill.
+  This stops the quiver wobble and the topknot seam, and keeps the face the same across motions. hit keeps its own
+  frame 0's head. roll and fall keep their own frames, because the body turns over.
+- **Eyes.** In the down and diag_down views, the eyes on that head are redrawn as 2x2 eyes: dark (`e`) with a white
+  catch light (`W`). In diag_down a row of skin separates them from the brow. Both colours are fixed in the palette.
+- **The bow.**
+  - Standing (idle and walk), down, diag views and up: the AI's broken wooden pixels around its strongest bow column
+    are erased. The hand-drawn edge-on bow (`ar_bow_edge`, with its string) goes in their place, on the AI's own bow
+    position.
+  - Side idle and walk, and every attack and skill frame: the hand-drawn set's bow, arrow and arm layers for the same
+    frame are laid on, moved to the AI body. The AI's own bow pixels near them are erased first.
+  - In the attack and skill, this makes the draw readable: arm back, string drawn, arrow visible.
+  - Everything is quantized together afterwards, so the drawn parts take the AI palette.
+- **Specks.** Pink chroma fringe is keyed out, and speck cleaning is harder (dE 28).
+- **Shadows.** Only the ground shadow under the feet is taken from the hand-drawn frames. The roll's see-through
+  afterimages are left out.
+
+The palette is 32 colours: 30 k-means colours plus the eye's dark and white.
+
+### Still imperfect
+- The attack and skill are a hybrid. The drawn arm and bow sit on an AI body, so in some frames the AI's own arm is
+  still partly visible under the drawn one, and the drawn arm's olive is slightly flatter than the AI jacket.
+- In idle, walk and attack, the drawn bow is cleaner and darker than the rest of the AI art.
+- The faces in the up views are unchanged (hair only). The side faces keep the AI eye, which is readable but small.
+- The roll's middle frames are AI balls with some colour noise.
+- Fall uses one row for each pair of views: diag_down uses down's, and diag_up uses up's.
