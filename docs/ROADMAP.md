@@ -98,4 +98,4 @@
 | 궁수 다시 굽기 | main에 합침: 고정 팔레트 16색, 외곽선 하나, 자동 검사, 손질 (`f83295e`); 2차 저고리 덩어리, 둥근 상투, 옆모습 활, 모든 동작 (브랜치 `claude/archer-rebake-2`) |
 | 궁수 3차 (손 마무리, Fable) | main에 합침: 220프레임 손그림, AI 원본 기준, 외톨이 0, 기준선 낮춤 (브랜치 `claude/archer-polish`) |
 | 그림 검사 (래칫) | main에 합침 (`2fb5bcc`): 외톨이, 색 수, 외곽선 하나, 땅 대비와 배우 분리를 `./verify`로 (`sessions/art-checks.md`, 브랜치 `claude/art-checks`) |
-| 검객·도사 손그림 | 진행 중: 궁수 3차 방식으로 H1 검객 `claude/swordsman-hand`, H2 도사 `claude/dosa-hand` (`sessions/hand-redraw.md`) |
+| 검객·도사 손그림 | main에 합침: 궁수 3차 방식으로 H1 검객 `claude/swordsman-hand`, H2 도사 `claude/dosa-hand` (`sessions/hand-redraw.md`) |
