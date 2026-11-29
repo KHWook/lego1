@@ -35,16 +35,16 @@ const ENEMY_ART := {
 	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0), "ways": 4, "float": true },
 	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0), "ways": 4 },
 	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 78.0), "ways": 8 },
-	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 73.0), "ways": 8 },
+	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(59.0, 119.0), "ways": 8 }, # art-11.md (A11a)
 	"mul": { "timing": Sprites.MUL_TIMING, "feet": Vector2(20.0, 32.0), "ways": 4 },
 	"gsd": { "timing": Sprites.GSD_TIMING, "feet": null, "ways": 4, "float": true, "prefixes": ["gsd1", "gsd2", "gsd3"] },
 	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 59.0), "ways": 8 },
 	"gsr": { "timing": Sprites.GSR_TIMING, "feet": null, "ways": 4 },
 	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
 	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(28.0, 57.0), "ways": 8 },
-	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] },
+	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(58.0, 85.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] }, # art-11.md (A11a)
 	"eod": { "timing": Sprites.EOD_TIMING, "feet": null, "ways": 4, "prefixes": ["eod1", "eod2", "eod3", "eod4"], "rest": "approach" },
-	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(32.0, 63.0), "ways": 8 },
+	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(52.0, 105.0), "ways": 8 }, # art-11.md (A11b)
 }
 ## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
 const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
@@ -953,7 +953,7 @@ func _fog(canvas: CanvasItem, fog: String, steps: int) -> void:
 ## 저승차사's chain from its hand to to: links of chasa_chain turned along it, the weight at the end.
 func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	var link := texture("chasa_chain")
-	var a: Vector2 = from + Vector2(0.0, -30.0)
+	var a: Vector2 = from + Vector2(0.0, -58.0) # the throwing hand (art-11.md, A11b)
 	var b: Vector2 = to + Vector2(0.0, -16.0)
 	var n: int = maxi(1, int(a.distance_to(b) / link.get_width()))
 	canvas.draw_set_transform(a.round(), (b - a).angle())

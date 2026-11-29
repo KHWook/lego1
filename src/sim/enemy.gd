@@ -208,6 +208,8 @@ func step(world) -> void:
 	pos = (pos + (vel + world.apart(self)) * Config.STEP).clamp(Config.FIELD.position, Config.FIELD.end)
 	if not hidden:
 		pos = world.solid_out(pos, radius) # it does not walk through what is solid
+	if T.has("top"): # a tall boss stands clear of the top edge, so its head stays on screen
+		pos.y = maxf(pos.y, Config.FIELD.position.y + T.top)
 	if not trail.is_empty():
 		trail.push_front(pos)
 		trail.pop_back()
