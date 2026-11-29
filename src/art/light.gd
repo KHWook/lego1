@@ -53,7 +53,7 @@ const GLOWS := {
 	"molten": { "radius": 90.0, "colour": IRON, "energy": 0.7, "lift": 2.0, "flicker": 0.05 },
 	"fire_trail": { "by": 2.6, "colour": FIRE, "energy": 0.7, "lift": 4.0, "flicker": 0.15 }, # 들불
 	"spill": { "by": 2.0, "colour": IRON, "energy": 0.9, "lift": 2.0, "flicker": 0.05 }, # a 쇳물 통 tipped over
-	"burst": { "by": 2.2, "energy": 0.9, "lift": 6.0, "flicker": 0.0 }, # where something burst: in the burst's own colour
+	"burst": { "by": 2.2, "colour": WHITE, "energy": 0.9, "lift": 6.0, "flicker": 0.0 }, # where something burst: in the burst's own colour (a spirit's), or this pale one where it has none
 }
 const ALONG := 3 # lights along a line of fire or molten iron
 const FLASH := 10 # steps a skill's flash lasts

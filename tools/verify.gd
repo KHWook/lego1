@@ -20,6 +20,7 @@ const ObjectsTest := preload("res://tools/objects_test.gd")
 const ArenaTest := preload("res://tools/arena_test.gd")
 const SmoothTest := preload("res://tools/smooth_test.gd")
 const LookTest := preload("res://tools/look_test.gd")
+const DrawTest := preload("res://tools/draw_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -185,6 +186,13 @@ func _initialize() -> void:
 		printerr("smooth: " + line)
 	if smooth.is_empty():
 		print("smooth: bodies and shots between two steps, jumps shown where they land, the held facing, the view's lean, 이무기's sliding body, the squash and the bob hold, and the world does not know (%d scenes)" % SmoothTest.scenes().size())
+	else:
+		failed = true
+	var draws: Array = await DrawTest.run(self)
+	for line in draws:
+		printerr("draw: " + line)
+	if draws.is_empty():
+		print("draw: the bot's fights in every place are drawn whole, ground to HUD (%d pictures; a script error in one fails verify)" % DrawTest.pictures())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()
