@@ -68,3 +68,4 @@
 | 오브젝트 다듬기 | main에 합침: 장독 줄이기, 원거리 조준, 장식 숯가마 빼기, 정령 효과 잇기 (브랜치 `claude/objects-tune`) |
 | A9 | main에 합침: 맵 오브젝트와 보스전 지형 그림 (브랜치 `claude/art-9`) |
 | 보스전 지형 | 진행 중 (코드 세션): `sessions/boss-arenas.md` (브랜치 `claude/boss-arenas`) |
+| A10 | 진행 중 (그림 세션, Fable): 주막 마당 채우기 (브랜치 `claude/art-10`, `sessions/art-10.md`) |
