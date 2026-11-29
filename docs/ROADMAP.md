@@ -97,3 +97,4 @@
 | 스타일 샘플 (횃불지기 문법, 2등신) | 멈춤(브랜치 `claude/style-sample-fd5e05`에 중간까지): 그림만 새로, 시뮬레이션 그대로, 2배 그리기, 화마 A/B 비교, 이무기는 나중에 새 디자인 (`sessions/style-sample.md`, 브랜치 `claude/style-sample`) |
 | 궁수 다시 굽기 | main에 합침: 고정 팔레트 16색, 외곽선 하나, 자동 검사, 손질 (`f83295e`); 2차 저고리 덩어리, 둥근 상투, 옆모습 활, 모든 동작 (브랜치 `claude/archer-rebake-2`) |
 | 궁수 3차 (손 마무리, Fable) | 진행 중: 가슴 얼룩, 쓰러짐 머리, 감개 색, 옆모습 눈, 걷기 활 (`sessions/archer-polish.md`, 브랜치 `claude/archer-polish`) |
+| 그림 검사 (래칫) | 진행 중: 외톨이, 색 수, 외곽선 하나, 땅 대비와 배우 분리를 `./verify`로 (`sessions/art-checks.md`, 브랜치 `claude/art-checks`) |
