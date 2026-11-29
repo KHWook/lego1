@@ -18,6 +18,7 @@ const SoundTest := preload("res://tools/sound_test.gd")
 const UnderworldTest := preload("res://tools/underworld_test.gd")
 const ObjectsTest := preload("res://tools/objects_test.gd")
 const ArenaTest := preload("res://tools/arena_test.gd")
+const SmoothTest := preload("res://tools/smooth_test.gd")
 const Hud := preload("res://src/hud.gd")
 const Balance := preload("res://tools/balance.gd")
 const Build := preload("res://src/sim/build.gd")
@@ -169,6 +170,13 @@ func _initialize() -> void:
 		printerr("arena: " + line)
 	if arena.is_empty():
 		print("arena: the bosses' ground: solid, 화마's rush and the 물독, 이무기's pools and 말뚝, the wall and the 풀무, 저승차사's 장승 and light, the bot hiding, hold (%d scenes)" % ArenaTest.scenes().size())
+	else:
+		failed = true
+	var smooth: Array = SmoothTest.run()
+	for line in smooth:
+		printerr("smooth: " + line)
+	if smooth.is_empty():
+		print("smooth: bodies and shots between two steps, jumps shown where they land, the held facing, the view's lean, 이무기's sliding body, the squash and the bob hold, and the world does not know (%d scenes)" % SmoothTest.scenes().size())
 	else:
 		failed = true
 	var fonts: Array = Hud.font_problems()

@@ -21,6 +21,7 @@ const Build := preload("res://src/sim/build.gd")
 const Save := preload("res://src/save.gd")
 const Menu := preload("res://src/menu.gd")
 const Sound := preload("res://src/audio/sound.gd")
+const Motion := preload("res://src/art/motion.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -81,6 +82,8 @@ var in_menu := false
 var build_flag := false # --build=... plays that build instead of the loadout's
 var returned := {} # what the expedition just over brought home (Profile.return_from), once it is over
 var sound # src/audio/sound.gd: it listens to the world and plays
+var motion # src/art/motion.gd: where things are drawn between two steps, and the view's lean
+var shake := Vector2.ZERO # how far the last step shook the screen (Effects.offset)
 
 
 func _ready() -> void:
@@ -129,6 +132,7 @@ func _ready() -> void:
 		world.begin_segment(start_segment)
 	painter = Painter.new()
 	effects = Effects.new()
+	motion = Motion.new()
 	auto = args.has("--auto") or profile.settings.auto
 	touch = Touch.new()
 	touch.pause_pressed.connect(_toggle_pause)
@@ -252,6 +256,7 @@ func _physics_process(_delta: float) -> void:
 	pending.merge(touch.take())
 	f.pressed = pending
 	pending = {}
+	motion.hold() # unless the world steps below, nothing is between two places
 	if paused or in_menu: # held keys count again once it goes on
 		return
 	if (world.phase == "won" or world.phase == "dead") and returned.is_empty():
@@ -273,9 +278,11 @@ func _physics_process(_delta: float) -> void:
 		world.step(with_auto(f, auto or touch.on))
 	effects.step(world)
 	sound.after_step(world)
-	position = effects.offset() # the field shakes; the HUD and the controls are on their own layer
+	motion.capture(world)
+	if fast > 1: # several steps at once: there is no one step to draw between
+		motion.hold()
+	shake = effects.offset()
 	hud.show_world(world)
-	queue_redraw()
 
 
 ## The build of the next expedition: --build's, else the loadout's (Profile.build).
@@ -294,6 +301,8 @@ func start() -> void:
 	_fit()
 	world = World.new(seed_value, the_build(), true, profile.world_options())
 	effects = Effects.new()
+	motion = Motion.new()
+	shake = Vector2.ZERO
 	ended = 0
 	returned = {}
 	hud.returned = {}
@@ -328,7 +337,13 @@ func _again() -> void:
 		_to_menu(screen_first if bot != null else "inn")
 
 
+## Every frame the screen shows, which may be more often than the world steps: the field is drawn again, as far
+## between the last two steps as this frame is (Motion.blend). The field shakes and leans as one, by whole pixels, so
+## nothing on it trembles against the rest; the HUD and the controls are on their own layer.
 func _process(delta: float) -> void:
+	motion.blend = Engine.get_physics_interpolation_fraction()
+	position = (shake - motion.view()).round()
+	queue_redraw()
 	touch.frame()
 	sound.frame(delta, world, in_menu, profile.settings.music)
 	if shot != "" and _shot_now():
@@ -393,8 +408,8 @@ func _shot_now() -> bool:
 func _draw() -> void:
 	if in_menu:
 		return
-	painter.draw(self, world)
-	effects.draw(self)
+	painter.draw(self, world, motion)
+	effects.draw(self, motion.lag())
 	if paused:
 		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), PAUSED_DIM)
 

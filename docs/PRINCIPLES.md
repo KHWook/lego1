@@ -14,7 +14,7 @@
 
 ## 1. 구조
 - `src/sim/`: 시뮬레이션. `World.step(input_frame)` 한 번이 고정 스텝 하나다. 노드도, 엔진 입력도, 시계도 없다. `config.gd`는 숫자 표, `rng.gd`는 유일한 무작위, `input_frame.gd`는 한 스텝의 입력(누르고 있는 것, 이번 스텝에 누른 것, 스틱 방향 번호), `player.gd`는 검객.
-- `src/main.gd`: 엔진과 시뮬레이션 사이의 유일한 다리. 키·패드 사건을 `InputFrame`으로 바꾸고, `_physics_process`(60 Hz)마다 `world.step`을 부르고, `_draw`에서 월드를 읽어서 그린다. 판마다 쓸 시드도 여기서 정한다(`fresh_seed`: 시계 둘을 섞은 1~999999. `--seed=N`이나 봇이면 정해진 시드). 시뮬레이션은 시드를 받기만 한다. 일시정지는 월드 밖의 일이다(멈춘 동안 스텝을 부르지 않는다).
+- `src/main.gd`: 엔진과 시뮬레이션 사이의 유일한 다리. 키·패드 사건을 `InputFrame`으로 바꾸고, `_physics_process`(60 Hz)마다 `world.step`을 부르고, 화면이 그릴 때마다(`_process`) 월드를 읽어서 그린다(걸음 사이는 `src/art/motion.gd`). 판마다 쓸 시드도 여기서 정한다(`fresh_seed`: 시계 둘을 섞은 1~999999. `--seed=N`이나 봇이면 정해진 시드). 시뮬레이션은 시드를 받기만 한다. 일시정지는 월드 밖의 일이다(멈춘 동안 스텝을 부르지 않는다).
 - `src/screen.gd`: 960×540 전장을 창에 맞추는 규칙. 16:9 고정에 남는 곳은 띠, 2배 이상 들어가면 정수 배율, 그보다 작으면 소수 배율(`--sharp`이면 1배 이상에서 정수).
 - `src/touch.gd`: 휴대폰의 터치 조작(엄지가 닿는 곳에 생기는 스틱, 공격·기술·회피 버튼, 일시정지 버튼). 버튼은 키와 같은 동작 이름으로, 스틱은 방향 번호(`InputFrame.stick`, 정수라 리플레이가 정확하다)로 바꿔 `main.gd`에 넘긴다. 패드의 왼쪽 스틱도 같은 방향 번호가 된다(`Main.pad_steer`).
 - `src/sim/enemy.gd`: 적(`Config.ENEMIES`: 도깨비, 단단함 시험용 불가사리). 다가가서 예고 뒤에 내리치고, 예고 전에 맞으면 비틀거리며 공격이 끊기고 예고 뒤에는 끝까지 나가며, 체력이 낮으면 도망친다. 정령 효과(화상, 둔화, 얼음, 묶임)를 지닌다. `world.gd`는 구간 하나: 시드에서 뽑은 웨이브, 투사체·화살비·부적진, 모든 타격이 지나는 `strike`(옵션, 정령, 상극, 단단함), 타격 멈춤(`freeze`), 끝(`clear`, `dead`).
@@ -23,7 +23,7 @@
 - `src/hud.gd`: HUD(체력, 구간 진행, 보스 체력)와 두 화면(강화 카드 고르기, 원정 결과). 글자는 Label로, 픽셀 폰트(`assets/fonts/` Galmuri, OFL)로 쓴다. `src/main.gd`가 카드 화면의 키·클릭을 월드가 아는 `pick_N`, `reroll`로 바꾼다.
 - `src/sim/profile.gd`: 원정 사이에 남는 것(인연, 해금, 가방, 도감, 준비한 빌드, 설정, 드롭 rng). 순수 데이터다. 원정마다 드롭 시드를 World에 주고, 귀환(`return_from`)과 합치기·녹이기·다시 뽑기·해금의 규칙을 갖는다. `src/save.gd`가 그것을 `user://profile.json`에 쓰고 읽는다(버전, 옆에 쓰고 이름 바꾸기, 모르는 항목 지키기, 못 읽는 파일 옮겨 두기: era-game의 records.gd를 따름). 시뮬레이션 밖이다.
 - `src/menu.gd`: 원정 사이의 화면(주막, 원정 준비, 가방, 도감, 설정). Profile의 규칙으로만 바꾸고, 바뀔 때마다 main.gd가 저장한다.
-- `src/art/`: 그림. `sprites.gd`는 글자 격자로 그린 스프라이트(글자 하나가 픽셀 하나, 그림 세션이 고친다), `painter.gd`는 월드를 읽어서 어떤 그림을 어디에 그릴지 정한다(8방향, 프레임마다 다른 길이, 조준 각도로 돌린 칼 궤적, 하얀 번쩍임, 바닥 예고). `effects.gd`는 `world.events`를 읽어 불꽃·먼지 입자와 화면 흔들림을 만든다(자기 생성기를 쓰고 월드 rng를 쓰지 않는다).
+- `src/art/`: 그림. `sprites.gd`는 글자 격자로 그린 스프라이트(글자 하나가 픽셀 하나, 그림 세션이 고친다), `painter.gd`는 월드를 읽어서 어떤 그림을 어디에 그릴지 정한다(8방향, 프레임마다 다른 길이, 조준 각도로 돌린 칼 궤적, 하얀 번쩍임, 바닥 예고). `motion.gd`는 걸음 사이의 그림을 맡는다(이전 걸음과 지금 걸음 사이의 자리, 화면의 작은 기울기, 방향 붙들기, 이무기 마디, 눌림과 흔들림. 월드를 읽기만 한다). `effects.gd`는 `world.events`를 읽어 불꽃·먼지 입자와 화면 흔들림을 만든다(자기 생성기를 쓰고 월드 rng를 쓰지 않는다).
 - `src/audio/`: 소리. `synth.gd`는 코드로 만든 악기, `music.gd`는 상황별 곡(장단과 음계의 글자 줄, 상황 → 곡을 고르는 한 곳 `SOURCES`, 박에 맞춰 넘어가기, 겹, 물러나기), `sfx.gd`는 효과음과 `world.events`를 듣는 `Ears`, `sound.gd`는 플레이어들(`main.gd`가 `after_step`과 `frame`만 부른다). 월드를 읽기만 한다(D4).
 - `tools/`: 검사, 테스트, 리플레이. `./verify`가 입구다.
 
@@ -58,7 +58,7 @@ Godot 내장 물리(`CharacterBody2D`, `move_and_slide`)는 게임 규칙에 쓰
 예외는 그 줄 끝에 `# check-ok: <이유>`. 이유 없는 예외는 받지 않는다.
 
 ## 4. 완료의 정의 (G)
-- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 저승 어귀와 이야기 장면(`tools/underworld_test.gd`) + 소리 장면(`tools/sound_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
+- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 저승 어귀와 이야기 장면(`tools/underworld_test.gd`) + 소리 장면(`tools/sound_test.gd`) + 부드러운 움직임 장면(`tools/smooth_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
 - G2. 게임플레이가 바뀌면 `./verify --update-golden`으로 일부러 다시 기록하고 DECISIONS에 남긴다. 골든 직접 편집은 막혀 있다(`.claude/settings.json`의 deny).
 - G3. 말이 아니라 증거. 검사 출력, 렌더한 프레임, 리플레이 결과를 보여준다.
 - G4. 검사도 검사한다. 규칙마다 `bad`/`good` 줄이 있고 `./verify`가 매번 자체 테스트를 돌린다. B1만 예외다(깨진 스크립트를 부르면 통과하는 실행에도 오류 줄이 찍힌다). B1은 심어 본 오류로 확인했다(`docs/DECISIONS.md`).
