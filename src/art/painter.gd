@@ -36,16 +36,16 @@ const ENEMY_ART := {
 	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0), "ways": 4, "float": true },
 	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0), "ways": 4 },
 	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 78.0), "ways": 8 },
-	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(59.0, 119.0), "ways": 8 }, # art-11.md (A11a)
+	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(59.0, 135.0), "ways": 8 }, # art-18.md (A18b)
 	"mul": { "timing": Sprites.MUL_TIMING, "feet": Vector2(20.0, 32.0), "ways": 4 },
 	"gsd": { "timing": Sprites.GSD_TIMING, "feet": null, "ways": 4, "float": true, "prefixes": ["gsd1", "gsd2", "gsd3"] },
 	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 59.0), "ways": 8 },
 	"gsr": { "timing": Sprites.GSR_TIMING, "feet": null, "ways": 4 },
 	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
 	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(28.0, 57.0), "ways": 8 },
-	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(58.0, 85.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] }, # art-11.md (A11a)
+	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(58.0, 93.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] }, # art-18.md (A18b)
 	"eod": { "timing": Sprites.EOD_TIMING, "feet": null, "ways": 4, "prefixes": ["eod1", "eod2", "eod3", "eod4"], "rest": "approach" },
-	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(52.0, 105.0), "ways": 8 }, # art-11.md (A11b)
+	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(52.0, 121.0), "ways": 8 }, # art-18.md (A18b)
 }
 ## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
 const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
@@ -138,12 +138,12 @@ const UNDER_RIM := Color(0.5, 0.74, 1.0, 0.7) # a 저승 물든 one's: colder an
 const AROUND := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 const WARN_RIM := 2.0 # a warning's rim, in pixels, whatever its size
 const MARK_SCALE := [2, 2, 3] # the name mark's size on each frame of its pulse: whole multiples
-const MARK_AT := Vector2(0.0, -70.0) # its middle, from his feet
+const MARK_AT := Vector2(0.0, -76.0) # its middle, from his feet: clear of the gat of a 50 px character (art-18.md)
 const MARK_CLOCK := [24.0, 3.0] # the ring round it that runs out with its time: radius, width
 const MARK_INK := Color(0.86, 0.16, 0.12)
 const INK_UNDER := Color(0.1, 0.08, 0.13) # the dark under the ring
-const FEET := Vector2(20.0, 42.0) # where the feet are in a 40x44 character frame: World.player.pos is drawn there
-const WAIST := Vector2(0.0, -12.0) # from his feet to his waist, where a slash's arc turns (art-1.md: (20, 30))
+const FEET := Vector2(20.0, 48.0) # where the feet are in a 40x50 character frame (art-18.md): World.player.pos is drawn there
+const WAIST := Vector2(0.0, -15.0) # from his feet to his waist, where a slash's arc turns (art-18.md: his belt at (20, 33))
 const SLASH_PIVOT := Vector2(0.0, 16.0) # the point of fx_slash* that sits on the waist (art-1.md)
 const SLASH_REACH := 44.0 # the reach fx_slash* is drawn for
 const DASH_TRAIL_AT := Vector2(-18.0, -7.0) # fx_dash's corner, from the waist, before turning: behind him
@@ -1204,7 +1204,7 @@ func _flying(canvas: CanvasItem, fl: Dictionary, steps: int) -> void:
 func _grab(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	var reach := texture("mul_reach")
 	var a: Vector2 = from + Vector2(0.0, -14.0)
-	var b: Vector2 = to + Vector2(0.0, -14.0)
+	var b: Vector2 = to + WAIST # the hand holds him by the waist
 	var n: int = maxi(1, int(a.distance_to(b) / reach.get_width()))
 	for i in n:
 		canvas.draw_texture(reach, (a.lerp(b, float(i) / n) - reach.get_size() / 2.0).round())
@@ -1224,7 +1224,7 @@ func _fog(canvas: CanvasItem, fog: String, steps: int) -> void:
 ## 저승차사's chain from its hand to to: links of chasa_chain turned along it, the weight at the end.
 func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	var link := texture("chasa_chain")
-	var a: Vector2 = from + Vector2(0.0, -58.0) # the throwing hand (art-11.md, A11b)
+	var a: Vector2 = from + Vector2(0.0, -74.0) # the throwing hand (art-18.md: the arm where it was, the feet 16 lower)
 	var b: Vector2 = to + Vector2(0.0, -16.0)
 	var n: int = maxi(1, int(a.distance_to(b) / link.get_width()))
 	canvas.draw_set_transform(a.round(), (b - a).angle())

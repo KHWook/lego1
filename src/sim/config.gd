@@ -8,7 +8,7 @@ extends RefCounted
 
 const STEP := 1.0 / 60.0 # the fixed simulation step, in seconds (D5: project.godot runs physics at 60 Hz)
 const VIEW := Vector2(960.0, 540.0) # the screen, in game pixels; project.godot's viewport must match (V1)
-const FIELD := Rect2(24.0, 48.0, 912.0, 484.0) # where feet can go: a 40x44 body stays on screen
+const FIELD := Rect2(24.0, 48.0, 912.0, 484.0) # where feet can go: a 40x50 body (feet at 48) stays on screen
 
 ## Every action the game knows (docs/CONCEPT.md, 조작), and the card offer's (pick_N takes card N, reroll draws again).
 ## Pause is answered outside the world (src/main.gd stops stepping).
@@ -306,14 +306,14 @@ const ENEMIES := {
 		],
 	},
 	"hwama": {
-		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 32.8, "hard": 1.0, "element": "fire",
+		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 37.0, "hard": 1.0, "element": "fire",
 		"armor": true, "boss": true, "move": "walk", "reach": 110.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
 		"flee": 0, "flee_speed": 0.0, "apart": 64.0, "apart_push": 4.0, "top": 90.0,
 		"attacks": [
 			{ "id": "summon", "do": "summon", "motion": "summon", "steps": 64, "telegraph": 48, "pre": 8, "within": 2000.0,
 				"cooldown": 600, "below": 0.5, "damage": 0, "count": 2 },
 			{ "id": "charge", "do": "charge", "motion": "charge", "steps": 77, "telegraph": 48, "pre": 18, "within": 320.0, "beyond": 120.0,
-				"cooldown": 200, "damage": 1, "length": 240.0, "width": 64.0, "move": 17, "trail": 180 },
+				"cooldown": 200, "damage": 1, "length": 240.0, "width": 72.0, "move": 17, "trail": 180 },
 			{ "id": "pillars", "do": "pillars", "motion": "pillars", "steps": 76, "telegraph": 48, "pre": 12, "within": 150.0,
 				"cooldown": 220, "damage": 1, "count": 8, "ahead": 120.0, "radius": 18.0, "burn": 30 },
 		],
