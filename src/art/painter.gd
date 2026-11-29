@@ -13,6 +13,7 @@ const Field := preload("res://src/sim/field.gd")
 const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
 const Motion := preload("res://src/art/motion.gd")
+const Decor := preload("res://src/art/decor.gd")
 
 ## The view for each of the 8 ways, counted clockwise on the screen from right (y is down), and whether it is
 ## flipped: right, down-right, down, down-left, left, up-left, up, up-right.
@@ -168,10 +169,13 @@ const LOOKS := { # how an effect on an enemy tints it
 	"frozen": Color(0.6, 0.85, 1.0), "slow": Color(0.78, 0.9, 1.0), "burn": Color(1.0, 0.78, 0.6), "root": Color(0.8, 1.0, 0.75),
 }
 const SHAKE_MARGIN := 16.0
+const DECO_INK := Color(0.12, 0.1, 0.12, 0.55) # a decoration art has not drawn yet: a dark mound
+const DECO_THROUGH := 0.45 # a tall decoration with a body behind it
 const GROUND_EDGE := [Color("#5a4636"), Color("#4a4448"), Color("#3e3a48")] # beyond the field, by depth, under the shake
 
 var textures := {} # "<frame>|<flipped>|<white>" -> ImageTexture, made on first use
 var grounds := {} # the ground now: its key -> its ImageTexture (one kept: each segment of each run has its own)
+var decors := {} # the decorations now: their key -> what Decor.laid gave (one kept, like the ground)
 var smooth = null # src/art/motion.gd while draw runs with one: the places between two steps, the held facings, the squash
 
 
@@ -225,6 +229,12 @@ static func names() -> Array:
 						out.append(BODY % [prefix, view, motion, i])
 	out.append_array(IMUGI_PARTS)
 	out.append_array(VIEW_ART)
+	for n in Decor.names(): # art A19: held by A2 once drawn; a plain mound stands in until then
+		if Decor.drawn(n):
+			out.append(n)
+			for i in 3:
+				if Decor.drawn(n + Decor.SWAY % i):
+					out.append(n + Decor.SWAY % i)
 	out.append_array(PLACE_FX)
 	out.append_array(UNDERWORLD_FX)
 	out.append_array(DETAIL_FX)
@@ -545,9 +555,24 @@ static func dive_turn(e) -> float:
 
 
 ## Paints the world. With a Motion (main.gd's), bodies, shots and 이무기 are drawn between their last two steps, by
-## its blend; without one, where the world has them.
-func draw(canvas: CanvasItem, world, moving = null) -> void:
+## its blend; without one, where the world has them. part: all of it (""), or one of the three it is made of, in
+## the order they lie: GROUND (the ground and what lies on it), WARNS (the warnings, which main.gd keeps out of the
+## field's light: src/art/light.gd), OVER (the shadows, the bodies and what flies).
+const GROUND := "ground"
+const WARNS := "warns"
+const OVER := "over"
+
+func draw(canvas: CanvasItem, world, moving = null, part := "") -> void:
 	smooth = moving
+	if part == "" or part == GROUND:
+		_draw_ground(canvas, world)
+	if part == "" or part == WARNS:
+		_draw_warns(canvas, world)
+	if part == "" or part == OVER:
+		_draw_over(canvas, world)
+
+
+func _draw_ground(canvas: CanvasItem, world) -> void:
 	var depth: int = world.segs()[world.segment].depth
 	var place: String = world.ground_place()
 	canvas.draw_rect(Rect2(-Vector2.ONE * SHAKE_MARGIN, Config.VIEW + Vector2.ONE * SHAKE_MARGIN * 2.0), GROUND_EDGE[depth]) # no band shows when the screen shakes
@@ -565,6 +590,9 @@ func draw(canvas: CanvasItem, world, moving = null) -> void:
 		_puddle(canvas, pd)
 	for o in world.props:
 		_prop(canvas, o, world.steps)
+
+
+func _draw_warns(canvas: CanvasItem, world) -> void:
 	for e in world.enemies:
 		if e.warning():
 			var done: float = float(e.t) / e.attack.telegraph
@@ -574,6 +602,14 @@ func draw(canvas: CanvasItem, world, moving = null) -> void:
 		_warning(canvas, c.warn, 1.0 - float(c.at - world.ticks) / c.flight)
 	for r in world.rains:
 		_rain_mark(canvas, r, world.ticks)
+	for o in world.props:
+		if o.kind == "kiln" and o.state == "warn":
+			var row: Dictionary = o.get_meta("r", o.T)
+			_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": row.reach }, 1.0 - float(o.t) / row.warn)
+
+
+func _draw_over(canvas: CanvasItem, world) -> void:
+	var place: String = world.ground_place()
 	var p = world.player
 	_shadow(canvas, _at(p), SHADOW_SIZE)
 	for e in world.enemies:
@@ -588,9 +624,13 @@ func draw(canvas: CanvasItem, world, moving = null) -> void:
 		canvas.draw_set_transform(_at(world.ally).round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 32, ALLY_RING, 1.5) # the support character's ring
 		canvas.draw_set_transform(Vector2.ZERO)
-	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y)
+	var depth: int = world.segs()[world.segment].depth
+	bodies.append_array(decor(place, world.seed_value, world.segment + (100 if world.deep else 0), world.segs()[world.segment].boss != ""))
+	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y) # a decoration stands among the bodies: before those nearer, behind those farther
 	for b in bodies:
-		if b == p or b == world.ally:
+		if b is Dictionary:
+			_deco(canvas, b, world, depth)
+		elif b == p or b == world.ally:
 			_hero(canvas, b, world.steps)
 		else:
 			_enemy(canvas, b, world.steps)
@@ -692,6 +732,36 @@ func _hero(canvas: CanvasItem, p, steps: int) -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 	if melee and above:
 		_slash_trails(canvas, p, s)
+
+
+## A segment's decorations (Decor.laid), kept while it is the one shown.
+func decor(place: String, seed_value: int, segment_key: int, boss: bool) -> Array:
+	var key := "%s/%d/%d/%s" % [place, seed_value, segment_key, boss]
+	if not decors.has(key):
+		decors = { key: Decor.laid(place, seed_value, segment_key, boss) }
+	return decors[key]
+
+
+## A decoration (art A19): its drawing with its feet on its place, swaying where art drew that, darker in the deeper
+## segments like the props, and half through while a body stands behind a tall one. Until art has drawn it, a plain
+## mound of its size.
+func _deco(canvas: CanvasItem, d: Dictionary, world, depth: int) -> void:
+	var dim: float = PROP_DIM[depth]
+	if not Decor.drawn(d.name):
+		var size: Vector2 = Decor.STAND_IN[d.where]
+		canvas.draw_set_transform(d.pos - Vector2(0.0, size.y / 2.0), 0.0, Vector2(1.0, size.y / size.x))
+		canvas.draw_circle(Vector2.ZERO, size.x / 2.0, Color(DECO_INK, DECO_INK.a * dim))
+		canvas.draw_set_transform(Vector2.ZERO)
+		return
+	var tex := texture(Decor.frame(d, world.steps))
+	var size2: Vector2 = tex.get_size()
+	var through := false
+	if size2.y > Decor.TALL:
+		for b in Motion.bodies(world):
+			if Decor.hides(d.pos, size2, _at(b)):
+				through = true
+				break
+	canvas.draw_texture(tex, d.pos - Decor.feet(size2), Color(dim, dim, dim, DECO_THROUGH if through else 1.0))
 
 
 ## Each sweep's arc while it cuts and just after (fx_slash0..3), turned to the aim plus the sweep's angle around his
@@ -969,17 +1039,30 @@ static func ground_image(place: String, depth: int, seed_value := 0, segment := 
 			var decal := Sprites.image("%s%d" % [pl.decals[(h >> 7) % pl.decals.size()], depth])
 			var at := Vector2i(cx * cell + (h >> 3) % 8, cy * cell + (h >> 11) % 8)
 			img.blend_rect(decal, Rect2i(Vector2i.ZERO, decal.get_size()), at)
-	var spots := prop_spots(salt).slice(Field.layout(place, seed_value, segment).size()) if not pl.props.is_empty() else [] # the objects stand on the first
-	spots.sort_custom(func(a, b): return a.y < b.y) # the nearer over the farther
-	for i in spots.size():
-		var prop := Sprites.image(pl.props[(i + _hash(salt, 11)) % pl.props.size()]) # each kind in turn, from a start the salt picks
+	for st in ground_props(place, seed_value, segment):
+		var prop := Sprites.image(st.name)
 		if PROP_DIM[depth] < 1.0:
 			for y in prop.get_height():
 				for x in prop.get_width():
 					var c := prop.get_pixel(x, y)
 					prop.set_pixel(x, y, Color(c.r * PROP_DIM[depth], c.g * PROP_DIM[depth], c.b * PROP_DIM[depth], c.a))
-		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(spots[i]) - prop.get_size() / 2)
+		img.blend_rect(prop, Rect2i(Vector2i.ZERO, prop.get_size()), Vector2i(st.pos) - prop.get_size() / 2)
 	return img
+
+
+## The props painted into a segment's ground: [{ name, pos (its middle) }], the nearer after the farther. They stand
+## on the spots the objects leave (Field.spots), each kind in turn from a start the salt picks.
+static func ground_props(place: String, seed_value: int, segment: int) -> Array:
+	var pl: Dictionary = Config.PLACES[place]
+	if pl.props.is_empty():
+		return []
+	var salt := Field.salt(seed_value, segment)
+	var spots: Array = prop_spots(salt).slice(Field.layout(place, seed_value, segment).size()) # the objects stand on the first
+	spots.sort_custom(func(a, b): return a.y < b.y)
+	var out := []
+	for i in spots.size():
+		out.append({ "name": pl.props[(i + _hash(salt, 11)) % pl.props.size()], "pos": spots[i] })
+	return out
 
 
 ## Where a segment's things stand, by its salt (Field.spots: the world's objects take the first, the props the rest).
@@ -1308,8 +1391,6 @@ func _prop(canvas: CanvasItem, o, steps: int) -> void:
 	if o.kind == "shrine" and o.state == "ready" and o.t > 0: # how long he has stood on it
 		canvas.draw_arc(o.pos + Vector2(0, -18), 22.0, -PI / 2.0, -PI / 2.0 + TAU * float(o.t) / o.T.stand, 32, Color("#ffd96b"), 2.0)
 	canvas.draw_texture(tex, (o.pos - feet).round())
-	if o.kind == "kiln" and o.state == "warn":
-		_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": r.reach }, 1.0 - float(o.t) / r.warn)
 	if o.kind == "lamp" and o.state == "lit": # its light: no 혼 gets up in it, and 저승차사's name is wiped
 		canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)
@@ -1339,11 +1420,19 @@ func _under(canvas: CanvasItem, e, steps: int) -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 
 
+## A frame's size. One seen from the front (UPRIGHT) is put together on its side frame's canvas, and Sprites knows
+## it only by that name.
+static func frame_size(name: String) -> Vector2:
+	var plain := name.trim_suffix(UPRIGHT)
+	if not _sizes.has(plain):
+		_sizes[plain] = Vector2(Sprites.image(plain).get_size())
+	return _sizes[plain]
+
+
 ## What a spirit leaves on an enemy, over its body: burning flames at its feet (thicker with more stacks), ice round it
 ## while it is frozen. Both grow with a big body.
 func _over(canvas: CanvasItem, e, f: Dictionary, at: Vector2, steps: int) -> void:
-	var size: Vector2 = _sizes.get(f.name, Vector2(Sprites.image(f.name).get_size()))
-	_sizes[f.name] = size
+	var size: Vector2 = frame_size(f.name)
 	var k: float = maxf(1.0, size.x * 0.6 / 16.0)
 	if e.burning():
 		var burn := texture("fx_el_burn%d" % ((steps / EL_TICK + e.id) % 3))

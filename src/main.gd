@@ -22,6 +22,8 @@ const Save := preload("res://src/save.gd")
 const Menu := preload("res://src/menu.gd")
 const Sound := preload("res://src/audio/sound.gd")
 const Motion := preload("res://src/art/motion.gd")
+const Light := preload("res://src/art/light.gd")
+const Weather := preload("res://src/art/weather.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -60,6 +62,13 @@ var seed_value := 1
 var seed_fixed := false
 var auto := false # --auto, or a touch screen: attack without holding the key
 var effects
+var met := {} # the bosses this expedition has shown the coming of (Hud.newly_met), by the body
+var intro_kind := "" # the boss whose coming is being shown: the world waits
+var intro_t := 0
+var warns: Node2D # the warnings: over the ground, under the bodies, and out of the field's light (src/art/light.gd)
+var over: Node2D # the bodies and what flies, and the screen's effects
+var air: Node2D # the place's air (src/art/weather.gd): rain, ash, sparks, over the bodies and out of the light
+var light # src/art/light.gd: the place's colour, the lights and the glow
 var hud
 var ended := 0 # steps since the segment ended
 var build: Dictionary # --build=...: the character and what is in his two slots (src/sim/build.gd)
@@ -136,6 +145,21 @@ func _ready() -> void:
 	auto = args.has("--auto") or profile.settings.auto
 	touch = Touch.new()
 	touch.pause_pressed.connect(_toggle_pause)
+	warns = Node2D.new()
+	var unlit := CanvasItemMaterial.new()
+	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	warns.material = unlit
+	warns.draw.connect(func(): if not in_menu: painter.draw(warns, world, motion, Painter.WARNS))
+	add_child(warns)
+	over = Node2D.new()
+	over.draw.connect(_draw_over)
+	add_child(over)
+	air = Node2D.new()
+	air.material = unlit
+	air.draw.connect(func(): if not in_menu: Weather.draw(air, world.ground_place(), world.steps - motion.lag()))
+	add_child(air)
+	light = Light.new()
+	add_child(light)
 	var layer := CanvasLayer.new() # the controls stay over the field
 	hud = Hud.new()
 	layer.add_child(hud)
@@ -267,6 +291,12 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _shot_now(): # hold still for --shot
 		return
+	if intro_kind != "": # a boss's coming: the world waits, and the presses are not the fight's
+		intro_t += 1
+		if Hud.intro_over(intro_t, f.pressed) or (bot != null and fast > 1):
+			intro_kind = ""
+		hud.show_intro(intro_kind, intro_t)
+		return
 	if bot != null:
 		for i in fast:
 			world.step(bot.frame(world))
@@ -283,6 +313,11 @@ func _physics_process(_delta: float) -> void:
 		motion.hold()
 	shake = effects.offset()
 	hud.show_world(world)
+	var came = Hud.newly_met(world, met)
+	if came != null and (shot == "" or shot_at == "intro"):
+		intro_kind = came.kind
+		intro_t = 0
+		hud.show_intro(intro_kind, 0)
 
 
 ## The build of the next expedition: --build's, else the loadout's (Profile.build).
@@ -292,6 +327,9 @@ func the_build() -> Dictionary:
 
 ## A new expedition from the loadout: the bot's next seed, the same seed again with --seed=N, else a fresh one.
 func start() -> void:
+	met = {}
+	intro_kind = ""
+	hud.show_intro("", 0)
 	if bot != null:
 		seed_value += 1
 	elif not seed_fixed:
@@ -344,6 +382,12 @@ func _process(delta: float) -> void:
 	motion.blend = Engine.get_physics_interpolation_fraction()
 	position = (shake - motion.view()).round()
 	queue_redraw()
+	warns.queue_redraw()
+	over.queue_redraw()
+	air.queue_redraw()
+	light.visible = not in_menu
+	if not in_menu:
+		light.show_world(world, motion, effects)
 	touch.frame()
 	sound.frame(delta, world, in_menu, profile.settings.music)
 	if shot != "" and _shot_now():
@@ -364,6 +408,8 @@ func _shot_now() -> bool:
 		return false
 	if shot_at == "offer":
 		return world.phase == "pick"
+	if shot_at == "intro": # a boss's coming, come in
+		return intro_kind != "" and intro_t >= Hud.INTRO_IN + 8
 	if shot_at.begins_with("object:"): # an object answering a blow (맵 상호작용)
 		var k := shot_at.substr(7)
 		if k == "shrine":
@@ -417,10 +463,18 @@ func _shot_now() -> bool:
 func _draw() -> void:
 	if in_menu:
 		return
-	painter.draw(self, world, motion)
-	effects.draw(self, motion.lag())
+	painter.draw(self, world, motion, Painter.GROUND)
+	Weather.draw_clouds(self, world.ground_place(), world.steps - motion.lag())
+
+
+## The bodies and the screen's effects, on their own node over the warnings.
+func _draw_over() -> void:
+	if in_menu:
+		return
+	painter.draw(over, world, motion, Painter.OVER)
+	effects.draw(over, motion.lag())
 	if paused:
-		draw_rect(Rect2(Vector2.ZERO, Config.VIEW), PAUSED_DIM)
+		over.draw_rect(Rect2(Vector2.ZERO, Config.VIEW), PAUSED_DIM)
 
 
 ## While the card screen is up: ← → (A D) move the focus, J, Space or Enter take the card in focus, a click takes the

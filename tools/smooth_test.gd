@@ -468,6 +468,8 @@ static func _view_fix() -> Array:
 		var twins: bool = Sprites.SPRITES.has(Sprites.frames()[name].layers.filter(func(l): return l[0] is String and l[0].contains("ball"))[0][0] + "_v")
 		if Painter.has_upright(name) != twins:
 			out.append("fix: %s has its ball's _v drawn (%s) but the painter's front frame says %s" % [name, twins, Painter.has_upright(name)])
+		if Painter.frame_size(name + Painter.UPRIGHT) != Vector2(Sprites.image(name).get_size()):
+			out.append("fix: %s seen from the front has no size (the fire and ice over its body are sized by it)" % name)
 		if twins and Painter.upright_image(name).get_data() == Sprites.image(name).get_data():
 			out.append("fix: %s seen from the front is the same picture" % name)
 	return out

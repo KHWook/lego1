@@ -32,6 +32,8 @@ const FOLK_SCALE := 2 # the inn's people are drawn at twice their size (a whole 
 ## Where each stands (feet), for that size: 주모 before the porch, 보부상 by the 평상, 노도사 under the persimmon (A5's
 ## spots, Sprites.INN_SPOTS, moved out so the bigger bodies do not crowd each other or the eaves).
 const FOLK_SPOTS := [Vector2(318.0, 268.0), Vector2(176.0, 338.0), Vector2(70.0, 262.0)]
+const FACES := { "jumo": "jumo", "bob": "bobusang", "old": "nodosa" } # the inn's people's portraits (art A20: portrait_<this>)
+const FACE_STAND_IN := Vector2(110.0, 132.0) # until art has drawn one
 const FOLK_HIT := Rect2(-44.0, -92.0, 88.0, 112.0) # a person's tap area round their feet (their name under them)
 const TOP_BUTTONS := ["codex", "bag", "settings"]
 const TOP_NAMES := { "codex": "도감", "bag": "가방", "settings": "설정" }
@@ -526,11 +528,21 @@ func _line(who: String) -> void:
 		if not open and profile.next_in_line(who) == ids[i]:
 			_button(unlock_button(i), "열기", profile.can_unlock(ids[i]), profile.can_unlock(ids[i]))
 	var talk = talk_of(profile, who)
+	var face := Hud.portrait(FACES.get(who, who))
+	var face_size: Vector2 = Vector2(_texture(face).get_size()) if face != "" else FACE_STAND_IN
+	var face_at := Vector2(TALK_BOX.position.x + 8.0, TALK_BOX.end.y - face_size.y) # the person stands at the talk's left, their shoulders on its bottom edge
 	if talk != null: # the talk this person has opened (the newest), under the line
 		draw_rect(TALK_BOX.grow(2.0), GOLD)
 		draw_rect(TALK_BOX, PANEL)
 		_label("
-".join(talk.lines), TALK_BOX.position + Vector2(16.0, 12.0), SMALL, PAPER, TALK_BOX.size.x - 32.0)
+".join(talk.lines), TALK_BOX.position + Vector2(face_size.x + 24.0, 12.0), SMALL, PAPER, TALK_BOX.size.x - face_size.x - 40.0)
+	else: # no talk yet: a plate behind the portrait alone
+		draw_rect(Rect2(face_at, face_size).grow(6.0), GOLD)
+		draw_rect(Rect2(face_at, face_size).grow(4.0), PANEL)
+	if face != "":
+		draw_texture(_texture(face), face_at.round())
+	else:
+		draw_rect(Rect2(face_at, face_size), INK)
 
 
 func _prep() -> void:
