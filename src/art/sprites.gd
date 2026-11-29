@@ -166,6 +166,23 @@ const SPRITES := {
 		".............kkkkk......................",
 		"..........____________________..........",
 	],
+	# art-14: the lifted foot at the top of its step, and the side legs between the stride and the passing.
+	"md_legs_step2": [
+		"..............TiIT....TIiT..............",
+		"..............TiIT....kVqk..............",
+		"..............kqVk....kkkkk.............",
+		".............kqVVk......................",
+		".............kkkkk......................",
+		"..........____________________..........",
+	],
+	"md_side_legs_mid": [
+		"................TiITTiiT................",
+		"...............TiIT.TiiT................",
+		"..............kqVk...kqVk...............",
+		"..............kkkkk..kqVVk..............",
+		".....................kkkkkk.............",
+		"............_______________.............",
+	],
 	"md_side_legs_stand": [
 		".................TiiIT..................",
 		".................TiiIT..................",
@@ -1515,6 +1532,28 @@ const SPRITES := {
 		"............kkkkkkk.....................",
 		"..........____________________..........",
 	],
+	"ar_legs_step2": [
+		".............kgGGGk..kGGGgk.............",
+		".............kgGGGk..kGGGgk.............",
+		".............kgGGGk..kIiIik.............",
+		".............kiIiIk..kIiIik.............",
+		".............knnnnk..kLLLLLk............",
+		".............kiIiIk..kkkkkkk............",
+		"............kLLLLLk.....................",
+		"............kkkkkkk.....................",
+		"..........____________________..........",
+	],
+	"ar_side_legs_mid": [
+		".............kgGGGGk....................",
+		".............kgGGGGk....................",
+		"............kgGkgGGk....................",
+		"...........kiIIkkiIIk...................",
+		"...........knnnkknnnk...................",
+		"...........kiIIk.kiIIk..................",
+		"..........kLLLLk.kLLLLLk................",
+		"..........kkkkkk.kkkkkkk................",
+		"..........______________................",
+	],
 	"ar_legs_crouch": [
 		"...........kgGGGk....kGGGgk.............",
 		"..........kgGGGk......kGGGgk............",
@@ -2164,6 +2203,10 @@ const SPRITES := {
 	],
 	"do_side_feet_stand": [
 		"................kVVVk...................",
+		"...........______________...............",
+	],
+	"do_side_feet_mid": [
+		".............kVVk.kVVVk.................",
 		"...........______________...............",
 	],
 	"do_side_feet_stride": [
@@ -28500,12 +28543,12 @@ const MD_ACT_SIZE := Vector2i(64, 60)
 const MD_ACT_AT := Vector2i(12, 8)
 ## How long each frame of a motion stays up, in ticks of 1/60 s, frame 0 first. Wind-ups hold, cuts flash, endings settle.
 const MD_TIMING := {
-	"idle": [18, 8, 18, 8],
+	"idle": [10, 8, 9, 9, 8, 8], # art-14: the long frames split, each motion's sum as it was
 	"walk": [5, 5, 5, 5, 5, 5, 5, 5],
-	"attack": [5, 9, 2, 3, 4, 6, 6, 8],
-	"dash": [8, 3, 6, 4, 8],
-	"roll": [3, 3, 5, 5, 4, 6],
-	"hit": [3, 6, 8],
+	"attack": [5, 9, 2, 3, 4, 6, 6, 4, 4],
+	"dash": [8, 3, 6, 4, 4, 4],
+	"roll": [3, 3, 5, 5, 4, 3, 3],
+	"hit": [3, 6, 4, 4],
 	"fall": [6, 12, 4, 0], # 0: hold the last frame
 }
 ## Afterimages trail opposite the way each view moves.
@@ -28666,15 +28709,16 @@ static func _swordsman(out: Dictionary) -> void:
 	var lunge := ["md_side_legs_lunge", false]
 	var side_crouch := ["md_side_legs_crouch", false]
 	var poses := {}
-	# Idle: breathing; the gat and the tassel settle a beat after the body.
-	var idle := [{ "y": 0, "gat": 0 }, { "y": 1, "gat": 0 }, { "y": 1, "gat": 1, "knot": 1 }, { "y": 0, "gat": 1, "knot": 1 }]
+	# Idle: breathing; the gat and the tassel settle a beat after the body, and the tassel swings back as he rises (art-14).
+	var idle := [{ "y": 0, "gat": 0 }, { "y": 1, "gat": 0 }, { "y": 1, "gat": 1, "knot": 1 }, { "y": 1, "gat": 1 }, { "y": 0, "gat": 1, "knot": -1 }, { "y": 0, "gat": 0, "knot": -1 }]
 	# Walk: contact, squash, pass, rise for each foot. The gat lags the bob, the hem and tassel swing late.
 	var walk_y := [0, 1, 0, -1, 0, 1, 0, -1]
 	var walk_gat := [-1, 0, 1, 0, -1, 0, 1, 0]
-	var walk_legs := [step, step, ["md_legs_stand", false], ["md_legs_stand", false], step_r, step_r, ["md_legs_stand", false], ["md_legs_stand", false]]
+	var walk_legs := [step, ["md_legs_step2", false], step, ["md_legs_stand", false], step_r, ["md_legs_step2", true], step_r, ["md_legs_stand", false]] # art-14: the foot rises and comes down
 	var walk_skirt := ["l1", "l1", "rest", "r1", "r1", "r1", "rest", "l1"]
 	var walk_knot := [-1, -1, 0, 1, 1, 1, 0, -1]
-	var side_legs := [stride, stride, ["md_side_legs_pass", false], ["md_side_legs_pass", false], stride, stride, ["md_side_legs_pass", false], ["md_side_legs_pass", false]]
+	var side_mid := ["md_side_legs_mid", false]
+	var side_legs := [stride, side_mid, ["md_side_legs_pass", false], side_mid, stride, side_mid, ["md_side_legs_pass", false], side_mid] # art-14: the legs close and open through a frame between
 	var side_skirt := ["l1", "l1", "l2", "l1", "l1", "l1", "l2", "l1"]
 	var side_swing := [1, 1, 0, -1, -1, -1, 0, 1]
 	for view in MD_VIEWS:
@@ -28693,7 +28737,8 @@ static func _swordsman(out: Dictionary) -> void:
 			list.append(p)
 		poses[view + "/walk"] = list
 
-	# Main attack: 0 lift, 1 wind-up held low (squash), 2 smear, 3 cut, 4 overshoot, 5 follow-through, 6 recover, 7 settle.
+	# Main attack: 0 lift, 1 wind-up held low (squash), 2 smear, 3 cut, 4 overshoot, 5 follow-through, 6 recover,
+	# 7 sheathed, still sunk, the hem and tassel swinging on (art-14), 8 settle.
 	var f_raise := ["md_arm_raise", 4, 11, false]
 	var f_center := ["md_arm_center", 9, 21, false]
 	var f_across := ["md_arm_across", 12, 21, false]
@@ -28705,7 +28750,8 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "sheath": false, "skirt": "r1", "knot": 1, "legs": step, "arms": [["md_arm_across", 13, 22, false], ["sw_diag_down", 28, 25, false]] },
 		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r2", "knot": 1, "arms": [f_across, ["sw_diag_down", 27, 24, false]] },
 		{ "y": 0, "gat": 1, "sheath": false, "skirt": "r1", "arms": [["sw_down_short", 15, 29, false], f_center] },
-		{ "y": 0, "gat": -1, "rest": true },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "r1", "knot": 1 },
+		{ "y": 0, "gat": -1, "rest": true, "knot": -1 },
 	]
 	# From behind, the wind-up sword is nearer the camera than the body and the cut points away (behind the body).
 	var back_attack := [
@@ -28716,6 +28762,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "sheath": false, "skirt": "l1", "legs": step, "arms": [_m(["md_arm_across", 13, 22, false]), _m(["sw_diag_down", 28, 25, false])] },
 		{ "y": 1, "gat": 1, "sheath": false, "skirt": "l2", "arms": [_m(f_across), _m(["sw_diag_down", 27, 24, false])] },
 		{ "y": 0, "gat": 1, "sheath": false, "skirt": "l1", "arms": [_m(f_center)], "back": [["sw_up_short", 20, 25, false]] },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "l1" },
 		{ "y": 0, "gat": -1, "rest": true },
 	]
 	var side_attack := [
@@ -28726,9 +28773,11 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "sheath": false, "skirt": "r1", "legs": stride, "arms": [["sw_diag_down", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
 		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r1", "arms": [["sw_diag_down", 26, 30, false], ["md_side_arm_low", 16, 22, false]] },
 		{ "y": 0, "gat": 1, "sheath": false, "arms": [["sw_down_short", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
-		{ "y": 0, "gat": -1, "rest": true },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "r1", "knot": 1 },
+		{ "y": 0, "gat": -1, "rest": true, "knot": -1 },
 	]
-	# Iai dash: 0 crouch with the hand on the hilt (held), 1 launch, 2 dash with afterimages, 3 brake (squash), 4 recover.
+	# Iai dash: 0 crouch with the hand on the hilt (held), 1 launch, 2 dash with afterimages, 3 brake (squash), 4 recover,
+	# 5 sheathed, the gat and hem still settling (art-14).
 	var f_out := [["sw_diag_down", -8, 23, true], ["md_arm_out", 1, 21, false]]
 	var front_dash := [
 		{ "y": 3, "gat": 2, "skirt": "flare", "knot": -1, "legs": crouch, "arms": [["md_arm_across", 12, 21, false]] },
@@ -28736,6 +28785,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 2, "gat": 2, "sheath": false, "knot": 1, "legs": step, "arms": f_out, "ghosts": [[10, 0.18], [5, 0.38]] },
 		{ "y": 3, "gat": 2, "sheath": false, "skirt": "flare", "knot": 1, "legs": crouch, "arms": f_out, "ghosts": [[4, 0.2]] },
 		{ "y": 1, "gat": 3, "sheath": false, "knot": -1, "arms": f_out },
+		{ "y": 0, "gat": 1, "rest": true, "skirt": "r1", "knot": 1 },
 	]
 	var b_out := f_out.map(func(l): return _m(l))
 	var back_dash := [
@@ -28744,6 +28794,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 2, "gat": 2, "sheath": false, "legs": step, "arms": b_out, "ghosts": [[10, 0.18], [5, 0.38]] },
 		{ "y": 3, "gat": 2, "sheath": false, "skirt": "flare", "legs": crouch, "arms": b_out, "ghosts": [[4, 0.2]] },
 		{ "y": 1, "gat": 3, "sheath": false, "arms": b_out },
+		{ "y": 0, "gat": 1, "rest": true, "skirt": "l1" },
 	]
 	var s_fwd := [["md_side_arm_fwd", 16, 21, false], ["sw_side", 30, 22, false]]
 	var side_dash := [
@@ -28752,6 +28803,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "x": 2, "y": 2, "gat": 2, "gx": -1, "sheath": false, "skirt": "l2", "legs": lunge, "arms": s_fwd, "ghosts": [[10, 0.18], [5, 0.38]] },
 		{ "x": 3, "y": 3, "gat": 2, "gx": 1, "sheath": false, "skirt": "r1", "legs": lunge, "arms": s_fwd, "ghosts": [[4, 0.2]] },
 		{ "x": 1, "y": 1, "gat": 2, "sheath": false, "skirt": "r1", "arms": [["sw_diag_down", 26, 29, false], ["md_side_arm_low", 16, 21, false]] },
+		{ "y": 0, "gat": 1, "rest": true, "skirt": "l1", "knot": -1 },
 	]
 	# Dodge: drop, slide low with afterimages, rise with the gat a beat late, settle. No ball: he stays readable.
 	var front_roll := [
@@ -28761,6 +28813,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 4, "gat": 4, "skirt": "flare", "legs": crouch, "rest": true, "ghosts": [[14, 0.12], [7, 0.3]] },
 		{ "y": 1, "gat": 3, "skirt": "flare", "rest": true, "knot": 1, "ghosts": [[6, 0.15]] },
 		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
+		{ "y": 0, "gat": 0, "rest": true, "knot": -1 },
 	]
 	var s_back := [["md_side_arm_back", 4, 21, false]]
 	var side_roll := [
@@ -28770,6 +28823,7 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "x": 3, "y": 4, "gat": 4, "skirt": "l2", "legs": side_crouch, "arms": s_back, "ghosts": [[14, 0.12], [7, 0.3]] },
 		{ "x": 1, "y": 1, "gat": 3, "skirt": "r1", "rest": true, "ghosts": [[6, 0.15]] },
 		{ "y": 0, "gat": 1, "skirt": "r1", "rest": true },
+		{ "y": 0, "gat": 0, "skirt": "l1", "rest": true, "knot": -1 },
 	]
 	# Hit: squashed back with the gat popping up, stretched up, then the gat lands.
 	var flung := [["md_arm_out", 1, 19, false], ["md_arm_out", 24, 19, true]]
@@ -28778,11 +28832,13 @@ static func _swordsman(out: Dictionary) -> void:
 		{ "y": 1, "gat": -1, "off": false, "skirt": "flare", "eyes": "hurt", "knot": 1, "arms": flung },
 		{ "y": -1, "gat": -1, "off": false, "skirt": "r1", "eyes": "hurt", "knot": 1, "arms": flung_low },
 		{ "y": 0, "gat": 1, "rest": true, "knot": -1 },
+		{ "y": 0, "gat": 0, "rest": true, "knot": 1 },
 	]
 	var side_hit := [
 		{ "y": 1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": s_back },
 		{ "y": -1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": [["md_side_arm_back", 4, 20, false]] },
 		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 0, "gat": 0, "skirt": "l1", "rest": true, "knot": 1 },
 	]
 	# Fall: stagger, knees with the head bowed (the gat sinks past the face), topple with a bounce, still.
 	var front_fall := [
@@ -28829,14 +28885,14 @@ static func _swordsman(out: Dictionary) -> void:
 ## Frame lengths for the archer and the dosa, in ticks of 1/60 s. idle, walk, roll, hit and fall match the swordsman.
 ## The archer holds the full draw and snaps the release; the dosa holds the incantation and the raised seal.
 const AR_TIMING := {
-	"idle": [18, 8, 18, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
-	"attack": [5, 6, 8, 8, 2, 5, 6, 8], "skill": [8, 10, 2, 5, 8],
-	"roll": [3, 3, 5, 5, 4, 6], "hit": [3, 6, 8], "fall": [6, 12, 4, 0],
+	"idle": [10, 8, 9, 9, 8, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
+	"attack": [5, 6, 8, 8, 2, 5, 3, 3, 8], "skill": [8, 10, 2, 5, 4, 4],
+	"roll": [3, 3, 5, 5, 4, 3, 3], "hit": [3, 6, 4, 4], "fall": [6, 12, 4, 0],
 }
 const DO_TIMING := {
-	"idle": [18, 8, 18, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
-	"attack": [5, 9, 2, 3, 4, 6, 6, 8], "skill": [8, 10, 2, 6, 8],
-	"roll": [3, 3, 5, 5, 4, 6], "hit": [3, 6, 8], "fall": [6, 12, 4, 0],
+	"idle": [10, 8, 9, 9, 8, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
+	"attack": [5, 9, 2, 3, 4, 6, 6, 4, 4], "skill": [8, 10, 2, 6, 4, 4],
+	"roll": [3, 3, 5, 5, 4, 3, 3], "hit": [3, 6, 4, 4], "fall": [6, 12, 4, 0],
 }
 
 
@@ -28856,13 +28912,15 @@ static func _common(k: Dictionary) -> Dictionary:
 	var s_crouch := [k.side_crouch, false]
 	var walk_y := [0, 1, 0, -1, 0, 1, 0, -1]
 	var walk_gat := [-1, 0, 1, 0, -1, 0, 1, 0]
-	var walk_legs := [step, step, stand, stand, [k.step, true], [k.step, true], stand, stand]
+	var step2: String = k.get("step2", k.step)
+	var walk_legs := [step, [step2, false], step, stand, [k.step, true], [step2, true], [k.step, true], stand]
 	var walk_skirt := ["l1", "l1", "rest", "r1", "r1", "r1", "rest", "l1"]
 	var walk_knot := [-1, -1, 0, 1, 1, 1, 0, -1]
-	var side_legs := [s_stride, s_stride, s_pass, s_pass, s_stride, s_stride, s_pass, s_pass]
+	var s_mid := [k.side_mid, false]
+	var side_legs := [s_stride, s_mid, s_pass, s_mid, s_stride, s_mid, s_pass, s_mid]
 	var side_skirt := ["l1", "l1", "l2", "l1", "l1", "l1", "l2", "l1"]
 	var side_swing := [1, 1, 0, -1, -1, -1, 0, 1]
-	var idle := [{ "y": 0, "gat": 0 }, { "y": 1, "gat": 0 }, { "y": 1, "gat": 1, "knot": 1 }, { "y": 0, "gat": 1, "knot": 1 }]
+	var idle := [{ "y": 0, "gat": 0 }, { "y": 1, "gat": 0 }, { "y": 1, "gat": 1, "knot": 1 }, { "y": 1, "gat": 1 }, { "y": 0, "gat": 1, "knot": -1 }, { "y": 0, "gat": 0, "knot": -1 }]
 	var front := { "idle": idle.map(func(p): return p.merged({ "rest": true })), "walk": [] }
 	var side := { "idle": front.idle, "walk": [] }
 	for i in 8:
@@ -28881,6 +28939,7 @@ static func _common(k: Dictionary) -> Dictionary:
 		{ "y": 4, "gat": 4, "skirt": "flare", "legs": crouch, "rest": true, "ghosts": [[14, 0.12], [7, 0.3]] },
 		{ "y": 1, "gat": 3, "skirt": "flare", "rest": true, "knot": 1, "ghosts": [[6, 0.15]] },
 		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
+		{ "y": 0, "gat": 0, "rest": true, "knot": -1 },
 	]
 	side.roll = [
 		{ "y": 3, "gat": 1, "skirt": "flare", "legs": s_crouch, "rest": true },
@@ -28889,16 +28948,19 @@ static func _common(k: Dictionary) -> Dictionary:
 		{ "x": 3, "y": 4, "gat": 4, "skirt": "l2", "legs": s_crouch, "arms": s_back, "ghosts": [[14, 0.12], [7, 0.3]] },
 		{ "x": 1, "y": 1, "gat": 3, "skirt": "r1", "rest": true, "ghosts": [[6, 0.15]] },
 		{ "y": 0, "gat": 1, "skirt": "r1", "rest": true },
+		{ "y": 0, "gat": 0, "skirt": "l1", "rest": true, "knot": -1 },
 	]
 	front.hit = [
 		{ "y": 1, "gat": -1, "off": false, "skirt": "flare", "eyes": "hurt", "knot": 1, "arms": flung.call(0) },
 		{ "y": -1, "gat": -1, "off": false, "skirt": "r1", "eyes": "hurt", "knot": 1, "arms": flung.call(1) },
 		{ "y": 0, "gat": 1, "rest": true, "knot": -1 },
+		{ "y": 0, "gat": 0, "rest": true, "knot": 1 },
 	]
 	side.hit = [
 		{ "y": 1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": s_back },
 		{ "y": -1, "gat": -1, "skirt": "r1", "eyes": "hurt", "arms": [[b[0], b[1], b[2] - 1, false]] },
 		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 0, "gat": 0, "skirt": "l1", "rest": true, "knot": 1 },
 	]
 	front.fall = [
 		{ "y": 2, "gat": 1, "off": false, "skirt": "l1", "eyes": "hurt", "legs": step, "arms": flung.call(3) },
@@ -28936,7 +28998,7 @@ static func _character(out: Dictionary, c: Dictionary, prefix: String, acts: Dic
 
 static func _archer(out: Dictionary) -> void:
 	var common := _common({ "stand": "ar_legs_stand", "step": "ar_legs_step", "crouch": "ar_legs_crouch",
-		"side_stride": "ar_side_legs_stride", "side_pass": "ar_side_legs_pass", "side_crouch": "ar_side_legs_crouch",
+		"step2": "ar_legs_step2", "side_mid": "ar_side_legs_mid", "side_stride": "ar_side_legs_stride", "side_pass": "ar_side_legs_pass", "side_crouch": "ar_side_legs_crouch",
 		"side_rest": ["ar_side_arm_rest", 16, 21], "out": ["ar_arm_release", 2, 19], "side_back": ["ar_side_arm_release", 7, 20] })
 	var step := ["ar_legs_step", false]
 	var crouch := ["ar_legs_crouch", false]
@@ -28944,7 +29006,7 @@ static func _archer(out: Dictionary) -> void:
 	var bow := [["ar_bow_edge", 21, 15, false], ["ar_arm_bow", 21, 21, false]]
 	var recoil := [["ar_bow_edge", 22, 14, false], ["ar_arm_bow", 22, 21, false]]
 	# Pyeonjeon: 0 reach for an arrow, 1 nock, 2 draw (squash), 3 full draw held, 4 release (snap), 5 follow-through,
-	# 6 lower, 7 settle.
+	# 6 the bow coming down (art-14), 7 lowered, 8 settle.
 	var f_attack := [
 		{ "y": 1, "gat": 0, "arms": [["ar_arm_reach", 7, 14, false]] },
 		{ "y": 1, "gat": 1, "sheath": false, "off": false, "arms": bow + [["ar_arm_draw", 8, 15, false]] },
@@ -28952,7 +29014,8 @@ static func _archer(out: Dictionary) -> void:
 		{ "y": 1, "gat": 2, "sheath": false, "off": false, "arms": bow + [["ar_arm_draw", 5, 13, false]] },
 		{ "y": 0, "gat": 2, "sheath": false, "off": false, "skirt": "l1", "legs": step, "arms": recoil + [["ar_arm_release", 2, 21, false]] },
 		{ "y": 1, "gat": 0, "sheath": false, "off": false, "skirt": "r1", "legs": step, "arms": recoil + [["ar_arm_release", 2, 22, false]] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "off": false, "skirt": "r1", "arms": [["ar_bow_edge", 22, 17, false], ["ar_arm_bow", 22, 23, false], ["ar_arm_release", 3, 23, false]] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 		{ "y": 0, "gat": -1, "rest": true },
 	]
 	# From behind the bow points away, hidden by the body but for its tips; the drawing elbow shows.
@@ -28964,7 +29027,8 @@ static func _archer(out: Dictionary) -> void:
 		{ "y": 1, "gat": 2, "sheath": false, "off": false, "back": b_bow, "arms": [_m(["ar_arm_draw", 5, 13, false])] },
 		{ "y": 0, "gat": 2, "sheath": false, "off": false, "skirt": "r1", "legs": step, "back": b_bow, "arms": [_m(["ar_arm_release", 2, 21, false])] },
 		{ "y": 1, "gat": 0, "sheath": false, "off": false, "skirt": "l1", "legs": step, "back": b_bow, "arms": [_m(["ar_arm_release", 2, 22, false])] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "off": false, "skirt": "l1", "back": _shift(b_bow, Vector2i(0, 2)), "arms": [_m(["ar_arm_release", 3, 23, false])] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 		{ "y": 0, "gat": -1, "rest": true },
 	]
 	# Side: the far arm holds the bow out at eye height, the arrow runs from the cheek past the grip.
@@ -28978,18 +29042,20 @@ static func _archer(out: Dictionary) -> void:
 		{ "y": 1, "gat": 2, "sheath": false, "legs": stride, "back": s_drawn, "arms": [["ar_arrow", 21, 18, false], ["ar_side_arm_draw", 11, 18, false]] },
 		{ "y": 0, "gat": 2, "sheath": false, "skirt": "l1", "legs": stride, "back": s_bow, "arms": [["ar_side_arm_release", 7, 20, false]] },
 		{ "y": 1, "gat": 0, "sheath": false, "skirt": "r1", "legs": stride, "back": s_bow, "arms": [["ar_side_arm_release", 7, 21, false]] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r1", "back": _shift(s_bow, Vector2i(-2, 3)), "arms": [["ar_side_arm_release", 8, 22, false]] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 		{ "y": 0, "gat": -1, "rest": true },
 	]
 	# Arrow rain: 0 crouch for an arrow, 1 bow raised to the sky and drawn (held), 2 release (stretch), 3 follow-through
-	# (squash), 4 recover.
+	# (squash), 4 the bow brought down level (art-14), 5 recover.
 	var f_up := [["ar_bow_edge", 24, 3, false], ["ar_arm_up", 24, 12, false]]
 	var f_skill := [
 		{ "y": 3, "gat": 2, "skirt": "flare", "legs": crouch, "arms": [["ar_arm_reach", 7, 14, false]] },
 		{ "y": -1, "gat": 0, "sheath": false, "off": false, "arms": f_up + [["ar_arm_draw", 5, 13, false]] },
 		{ "y": -1, "gat": -1, "sheath": false, "off": false, "skirt": "l1", "arms": f_up + [["ar_arm_release", 2, 20, false]] },
 		{ "y": 2, "gat": -1, "sheath": false, "off": false, "skirt": "flare", "legs": step, "arms": f_up + [["ar_arm_release", 2, 22, false]] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "off": false, "skirt": "r1", "arms": bow + [["ar_arm_release", 3, 23, false]] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 	]
 	var b_up := [_m(["ar_bow_edge", 24, 3, false]), _m(["ar_arm_up", 24, 12, false])]
 	var b_skill := [
@@ -28997,7 +29063,8 @@ static func _archer(out: Dictionary) -> void:
 		{ "y": -1, "gat": 0, "sheath": false, "off": false, "arms": b_up + [_m(["ar_arm_draw", 5, 13, false])] },
 		{ "y": -1, "gat": -1, "sheath": false, "off": false, "skirt": "r1", "arms": b_up + [_m(["ar_arm_release", 2, 20, false])] },
 		{ "y": 2, "gat": -1, "sheath": false, "off": false, "skirt": "flare", "legs": step, "arms": b_up + [_m(["ar_arm_release", 2, 22, false])] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "off": false, "skirt": "l1", "back": b_bow, "arms": [_m(["ar_arm_release", 3, 23, false])] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 	]
 	var s_up := [["ar_bow_up", 19, 3, false], ["ar_side_arm_up", 18, 12, false]]
 	var s_skill := [
@@ -29005,7 +29072,8 @@ static func _archer(out: Dictionary) -> void:
 		{ "y": -1, "gat": 0, "sheath": false, "skirt": "r1", "back": s_up, "arms": [["ar_arrow_up", 20, 12, false], ["ar_side_arm_draw", 11, 18, false]] },
 		{ "y": -1, "gat": -1, "sheath": false, "skirt": "l1", "back": s_up, "arms": [["ar_side_arm_release", 7, 19, false]] },
 		{ "y": 2, "gat": -1, "sheath": false, "skirt": "l2", "legs": stride, "back": s_up, "arms": [["ar_side_arm_release", 7, 21, false]] },
-		{ "y": 0, "gat": 1, "rest": true },
+		{ "y": 1, "gat": 1, "sheath": false, "skirt": "r1", "back": s_bow, "arms": [["ar_side_arm_release", 8, 22, false]] },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 	]
 	var acts := {
 		"idle": { "front": common.front.idle, "side": common.side.idle },
@@ -29021,7 +29089,7 @@ static func _archer(out: Dictionary) -> void:
 
 static func _dosa(out: Dictionary) -> void:
 	var common := _common({ "stand": "do_feet_stand", "step": "do_feet_step", "crouch": "do_feet_stand",
-		"side_stride": "do_side_feet_stride", "side_pass": "do_side_feet_stand", "side_crouch": "do_side_feet_stand",
+		"side_mid": "do_side_feet_mid", "side_stride": "do_side_feet_stride", "side_pass": "do_side_feet_stand", "side_crouch": "do_side_feet_stand",
 		"side_rest": ["do_side_arm_near", 10, 22], "out": ["do_arm_out", 1, 19], "side_back": ["do_side_arm_back", 4, 21] })
 	var feet := ["do_feet_step", false]
 	# Talisman throw on the swordsman's beats: 0 a talisman drawn from the sleeve, 1 raised to the face and held (the
@@ -29036,7 +29104,8 @@ static func _dosa(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "skirt": "r1", "knot": 1, "legs": feet, "arms": [["do_arm_across", 13, 22, false]] },
 		{ "y": 1, "gat": 1, "skirt": "r2", "knot": 1, "arms": [f_across] },
 		{ "y": 0, "gat": 1, "skirt": "r1", "arms": [f_center] },
-		{ "y": 0, "gat": -1, "rest": true },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "r1", "knot": 1 },
+		{ "y": 0, "gat": -1, "rest": true, "knot": -1 },
 	]
 	var b_attack := [
 		{ "y": 1, "gat": 0, "arms": [_m(["do_charm", 5, 8, false]), _m(["do_arm_raise", 5, 13, false])] },
@@ -29046,6 +29115,7 @@ static func _dosa(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "skirt": "l1", "legs": feet, "arms": [_m(["do_arm_across", 13, 22, false])] },
 		{ "y": 1, "gat": 1, "skirt": "l2", "arms": [_m(f_across)] },
 		{ "y": 0, "gat": 1, "skirt": "l1", "arms": [_m(f_center)] },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "l1" },
 		{ "y": 0, "gat": -1, "rest": true },
 	]
 	var stride := ["do_side_feet_stride", false]
@@ -29057,7 +29127,8 @@ static func _dosa(out: Dictionary) -> void:
 		{ "y": 1, "gat": 0, "skirt": "r1", "legs": stride, "arms": [["do_side_arm_low", 16, 21, false]] },
 		{ "y": 1, "gat": 1, "skirt": "r1", "arms": [["do_side_arm_low", 16, 22, false]] },
 		{ "y": 0, "gat": 1, "arms": [["do_side_arm_low", 16, 21, false]] },
-		{ "y": 0, "gat": -1, "rest": true },
+		{ "y": 1, "gat": 1, "rest": true, "skirt": "r1", "knot": 1 },
+		{ "y": 0, "gat": -1, "rest": true, "knot": -1 },
 	]
 	# Seal: 0 gather (squash), 1 both arms up with a fan of talismans (held: the warning), 2 slammed down (smear),
 	# 3 held low while the seal spreads, 4 rise.
@@ -29067,14 +29138,16 @@ static func _dosa(out: Dictionary) -> void:
 		{ "y": -1, "gat": 0, "off": false, "knot": -1, "arms": [["do_charms_fan", 14, -1, false]] + both.call(["do_arm_raise", 4, 11, false]) },
 		{ "y": 3, "gat": 0, "off": false, "skirt": "flare", "knot": 1, "arms": both.call(["do_arm_out", 1, 24, false]) + [["sm_down", 4, 28, false]] },
 		{ "y": 2, "gat": 3, "off": false, "skirt": "flare", "knot": 1, "arms": both.call(["do_arm_out", 1, 23, false]) },
-		{ "y": 1, "gat": 2, "rest": true },
+		{ "y": 1, "gat": 2, "rest": true, "skirt": "r1", "knot": -1 },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 	]
 	var s_skill := [
 		{ "y": 3, "gat": 2, "skirt": "flare", "arms": [["do_side_arm_low", 16, 21, false]] },
 		{ "y": -1, "gat": 0, "skirt": "r1", "arms": [["do_charms_fan", 6, 1, false], ["do_side_arm_raise", 10, 11, false]] },
 		{ "y": 3, "gat": 0, "skirt": "flare", "arms": [["do_side_arm_low", 16, 23, false], ["sm_side", 25, 14, false]] },
 		{ "y": 2, "gat": 3, "skirt": "flare", "arms": [["do_side_arm_low", 16, 22, false]] },
-		{ "y": 1, "gat": 2, "rest": true },
+		{ "y": 1, "gat": 2, "rest": true, "skirt": "r1", "knot": -1 },
+		{ "y": 0, "gat": 1, "rest": true, "knot": 1 },
 	]
 	var acts := {
 		"idle": { "front": common.front.idle, "side": common.side.idle },
@@ -29109,8 +29182,8 @@ const GAMA_TIMING := {
 	"slam": [12, 30, 2, 8, 5, 8, 10], "charge": [36, 3, 8, 5, 10],
 }
 const HWAMA_TIMING := {
-	"idle": [12, 8, 12, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
-	"charge": [30, 3, 8, 6, 12], "pillars": [36, 6, 12, 10], "summon": [40, 4, 12],
+	"idle": [6, 4, 6, 4, 6, 4, 6, 4], "walk": [5, 5, 5, 5, 5, 5, 5, 5],
+	"charge": [30, 3, 4, 4, 3, 3, 4, 4, 4], "pillars": [36, 2, 4, 6, 6, 5, 5], "summon": [40, 4, 4, 4, 4], # art-14: the same sums, the long frames after the blow split
 }
 const SUT_SIZE := Vector2i(32, 36) # the basket rises above its head, so the dokkaebi body sits 4 rows lower
 const GAMA_SIZE := Vector2i(56, 82) # the 48x48 body sits at GAMA_AT, under the kiln that towers over its head and the chimney fire (art-7)
@@ -29118,6 +29191,7 @@ const GAMA_AT := Vector2i(4, 34)
 const HWAMA_SIZE := Vector2i(136, 132) # art-11: the horse 1.6 times A7's; its poses stay in A7's coordinates and are grown (BOSS_GROW) onto this canvas at HWAMA_AT, its feet at (59, 119)
 const HWAMA_AT := Vector2i(8, 34)
 const BOSS_GROW := 1.6 # how much bigger the bosses of art-11 are drawn than the poses' coordinates say
+const PX := 1.0 / BOSS_GROW # one drawn pixel, in a grown pose's coordinates: an in-between moves by these (art-14)
 
 
 static func _sutgamagol(out: Dictionary) -> void:
@@ -29292,13 +29366,14 @@ static func _grow(layers: Array, k: float) -> Array:
 
 
 static func _hwama_pose(view: String, p: Dictionary) -> Array:
-	var y: int = p.get("y", 0)
-	var x: int = p.get("x", 0)
-	var ma: int = p.get("ma", y)
+	var y: float = p.get("y", 0)
+	var x: float = p.get("x", 0)
+	var ma: float = p.get("ma", y)
 	var mane := "big" if str(p.get("m", 0)) == "big" else str(int(p.get("m", 0)))
 	var tail: int = p.get("t", 0)
 	var head: String = p.get("head", "")
 	var legs: String = p.get("legs", "stand")
+	var lean: int = p.get("ms", 0) # the mane's flames leaned this many pixels (behind it as it runs, ahead as it stops)
 	var out := []
 	if view == "down":
 		var rear: int = -6 if legs == "rear" else 0
@@ -29315,7 +29390,7 @@ static func _hwama_pose(view: String, p: Dictionary) -> Array:
 		out += [["hw_down_leg_lift" if legs in ["walk1"] else "hw_down_leg", 23, 40, false],
 			["hw_down_leg_lift" if legs in ["walk3"] else "hw_down_leg", 33, 40, false]]
 	else:
-		var l: Array = HW_LEGS[legs]
+		var l: Array = p.get("mix", HW_LEGS[legs])
 		for i in [0, 2]:
 			out.append(["hw_leg_" + l[i][0], l[i][1] + x, l[i][2], false])
 		out.append(["hw_tail%d" % tail, x, 15 + y, false])
@@ -29325,7 +29400,8 @@ static func _hwama_pose(view: String, p: Dictionary) -> Array:
 		var hp: Array = { "": ["hw_side_head", 38, -4], "low": ["hw_side_head_low", 41, 11], "up": ["hw_side_head_up", 40, -8] }[head]
 		out.append([hp[0], hp[1] + x, hp[2] + y, false])
 		var mp: Array = { "": [24, -12], "low": [28, -8], "up": [22, -12] }[head]
-		out.append([("hw_mane_big" if mane == "big" else "hw_mane" + mane), mp[0] + x - (4 if mane == "big" else 0), mp[1] + ma - (5 if mane == "big" else 0), false])
+		var mane_part: String = ("hw_mane_big" if mane == "big" else "hw_mane" + mane) + ("~sh%d" % lean if lean != 0 else "")
+		out.append([mane_part, mp[0] + x - (4 if mane == "big" else 0) - lean_x(lean) * PX, mp[1] + ma - (5 if mane == "big" else 0), false])
 	var ghosts: Array = []
 	for g in p.get("ghosts", []):
 		var step: Vector2i = MD_TRAIL[view] * int(g[0])
@@ -29335,35 +29411,53 @@ static func _hwama_pose(view: String, p: Dictionary) -> Array:
 
 static func _hwama(out: Dictionary) -> void:
 	var poses := {}
-	poses["idle"] = [{ "y": 0, "ma": 0, "m": 0, "t": 0 }, { "y": 1, "ma": 0, "m": 1, "t": 1 }, { "y": 1, "ma": 1, "m": 2, "t": 2 }, { "y": 0, "ma": 1, "m": 1, "t": 1 }]
-	var walk_y := [0, 1, 0, -1, 0, 1, 0, -1]
-	var walk_m := [1, 0, 1, 2, 1, 0, 1, 2]
-	var walk_legs := ["walk0", "walk1", "walk2", "walk3", "walk0", "walk1", "walk2", "walk3"]
+	# Breathing (art-14): the body sinks and rises a pixel at a time; the mane follows a beat late and its tips flicker.
+	poses["idle"] = []
+	for i in 8:
+		poses["idle"].append({ "y": [0, 1, 2, 2, 2, 1, 0, 0][i] * PX, "ma": [0, 0, 1, 2, 2, 2, 1, 0][i] * PX,
+			"m": [0, 0, 1, 1, 2, 2, 1, 1][i], "ms": [0, -1, 0, 1, 0, -1, 0, 1][i], "t": [0, 0, 1, 1, 2, 2, 1, 1][i] })
+	# Walk (art-14): one stride over the 8 frames. The two diagonal pairs of legs change pose a frame apart, so half the
+	# legs move at a time; the mane bobs a frame after the body and trails behind.
+	var keys := ["walk0", "walk1", "walk2", "walk3"]
 	poses["walk"] = []
 	for i in 8:
-		poses["walk"].append({ "y": walk_y[i], "ma": walk_y[(i + 7) % 8], "m": walk_m[i], "t": i % 3, "legs": walk_legs[i] })
-	# Charge leaving fire: 0 rearing, head high, mane flaring (held, the warning), 1 launch, head down, 2 gallop with
-	# afterimages (the code lays fx_trail behind), 3 skid (squash), 4 recover.
+		var pair_a: Array = HW_LEGS[keys[((i + 1) / 2) % 4]] # far hind and near front
+		var pair_b: Array = HW_LEGS[keys[(i / 2) % 4]] # near hind and far front
+		var bob: Array = [0, 1, 2, 1, 0, 1, 2, 1]
+		poses["walk"].append({ "y": bob[i] * PX, "ma": bob[(i + 7) % 8] * PX, "m": [1, 0, 1, 2, 1, 0, 1, 2][i], "ms": [-1, -2, -2, -1, -1, -2, -2, -1][i],
+			"t": [0, 1, 2, 1, 0, 1, 2, 1][i], "legs": keys[(i / 2) % 4], "mix": [pair_a[0], pair_b[1], pair_b[2], pair_a[3]] })
+	# Charge leaving fire: 0 rearing, head high, mane flaring (held, the warning), 1 launch, head down, 2-3 gallop with
+	# afterimages, the legs gathering and stretching (the code lays fx_trail behind), 4-5 skid (squash): the mane, which
+	# streamed behind, swings on ahead of the body, 6-7 it swings back and the body rises, 8 settled.
 	poses["charge"] = [
 		{ "y": -2, "ma": -1, "m": "big", "t": 2, "head": "up", "legs": "rear" },
-		{ "y": 1, "ma": -1, "m": "big", "t": 0, "head": "low", "legs": "gallop", "ghosts": [[6, 0.35]] },
-		{ "x": 2, "y": 0, "ma": 1, "m": "big", "t": 1, "head": "low", "legs": "gather", "ghosts": [[14, 0.15], [7, 0.35]] },
-		{ "x": 3, "y": 2, "ma": 0, "m": 2, "t": 2, "legs": "gather", "ghosts": [[5, 0.2]] },
+		{ "y": 1, "ma": -1, "m": "big", "ms": -3, "t": 0, "head": "low", "legs": "gallop", "ghosts": [[6, 0.35]] },
+		{ "x": 2, "y": 0, "ma": 1, "m": "big", "ms": -5, "t": 1, "head": "low", "legs": "gather", "ghosts": [[14, 0.15], [7, 0.35]] },
+		{ "x": 2, "y": -1 * PX, "ma": 0, "m": "big", "ms": -4, "t": 2, "head": "low", "legs": "gallop", "ghosts": [[14, 0.15], [7, 0.35]] },
+		{ "x": 3, "y": 2, "ma": 0, "m": 2, "ms": 3, "t": 2, "legs": "gather", "ghosts": [[5, 0.2]] },
+		{ "x": 2, "y": 2, "ma": 1, "m": 1, "ms": 4, "t": 1, "legs": "gather" },
+		{ "x": 1, "y": 1, "ma": 1, "m": 2, "ms": -2, "t": 0, "legs": "walk3" },
+		{ "y": 1 * PX, "ma": 0, "m": 1, "ms": -1, "t": 1 },
 		{ "y": 0, "ma": 1, "m": 1, "t": 1 },
 	]
-	# Fire pillars: 0 reared and held with the mane up (the warning), 1 hooves stamped down (squash; the pillars rise
-	# from here), 2 held while they burn, 3 recover.
+	# Fire pillars: 0 reared and held with the mane up (the warning), 1 the hooves coming down, the mane still up,
+	# 2 stamped (squash; the pillars rise from here), 3-4 held while they burn, the mane flicking, 5-6 recover.
 	poses["pillars"] = [
 		{ "y": -2, "ma": -2, "m": "big", "t": 2, "head": "up", "legs": "rear" },
-		{ "y": 2, "ma": -1, "m": "big", "t": 0, "legs": "stand" },
+		{ "y": 0, "ma": -2, "m": "big", "ms": -2, "t": 1, "legs": "stand" },
+		{ "y": 2, "ma": -1, "m": "big", "ms": 2, "t": 0, "legs": "stand" },
 		{ "y": 1, "ma": 1, "m": 2, "t": 1, "legs": "stand" },
+		{ "y": 1, "ma": 1 - PX, "m": 1, "ms": 1, "t": 2, "legs": "stand" },
+		{ "y": 1 * PX, "ma": 1, "m": 2, "ms": -1, "t": 1 },
 		{ "y": 0, "ma": 1, "m": 1, "t": 2 },
 	]
 	# Summon dokkaebibul: 0 head thrown back, the mane flaring big (held long), 1 the cry (stretch: the flames leave),
-	# 2 settle.
+	# 2 the hoof comes down with the head still high, 3 the head drops and the mane sinks after it, 4 settle.
 	poses["summon"] = [
 		{ "y": -1, "ma": -2, "m": "big", "t": 2, "head": "up" },
 		{ "y": -2, "ma": -3, "m": "big", "t": 0, "head": "up", "legs": "walk1" },
+		{ "y": -1 * PX, "ma": -2, "m": "big", "ms": 1, "t": 1, "head": "up" },
+		{ "y": 1, "ma": -1, "m": 2, "ms": -1, "t": 2 },
 		{ "y": 1, "ma": 0, "m": 0, "t": 1 },
 	]
 	for view in MD_VIEWS:
@@ -29524,7 +29618,7 @@ const IMU_TIMING := { "dive": [10, 10, 10], "burst": [4, 4, 6], "jet": [24, 12] 
 const GSR_TIMING := { "idle": [16, 8, 16, 8], "walk": [7, 7, 7, 7, 7, 7, 7, 7], "roll": [12, 12, 3, 3, 3, 3, 8] }
 const SOE_TIMING := { "idle": [16, 8, 16, 8], "walk": [5, 5, 5, 5, 5, 5, 5, 5], "spin": [8, 16, 3, 3, 3, 8] }
 const PUL_TIMING := { "idle": [16, 8, 16, 8], "walk": [6, 6, 6, 6, 6, 6, 6, 6], "blow": [12, 24, 3, 10, 8], "harden": [12, 24, 6, 8] }
-const GB_TIMING := { "idle": [14, 8, 14, 8], "walk": [7, 7, 7, 7, 7, 7, 7, 7], "roll": [18, 18, 3, 3, 3, 3, 10], "eat": [8, 6, 6, 10] }
+const GB_TIMING := { "idle": [8, 6, 8, 8, 6, 8], "walk": [7, 7, 7, 7, 7, 7, 7, 7], "roll": [18, 18, 3, 3, 3, 3, 3, 3, 4], "eat": [4, 4, 6, 6, 5, 5] } # art-14: the same sums
 const SMALL_SIZE := Vector2i(32, 32)
 const SOE_SIZE := Vector2i(48, 32) # the 32x32 dokkaebi at SOE_AT; room for the club and the scrap ring of its spin
 const SOE_AT := Vector2i(8, 0)
@@ -29792,9 +29886,14 @@ static func _pulmu(out: Dictionary) -> void:
 
 
 ## Geodae bulgasari, 8 ways from three views (diagonals use the side), in four armour states: gb3 (all three layers)
-## down to gb0 (bare). Keys: y drop, step, head "eat" lowered, ball, fx.
+## down to gb0 (bare). Keys: y drop, step, head "eat" lowered, ball, fx; art-14: hy the head's own drop, ay each plate's
+## own drop [1, 2, 3] (they clatter a beat after the body), lg each leg's own [dx, dy] (far hind, near hind, far front,
+## near front) in place of step.
 static func _gb_pose(view: String, armour: int, p: Dictionary) -> Array:
-	var y: int = p.get("y", 0)
+	var y: float = p.get("y", 0)
+	var hy: float = p.get("hy", y)
+	var ay: Array = p.get("ay", [y, y, y])
+	var lg: Array = p.get("lg", [])
 	var out := [["gb_shadow", 10, 53, false]]
 	if p.has("ball"):
 		out.append(["gb_ball%d" % p.ball, 14, 12, false])
@@ -29804,33 +29903,53 @@ static func _gb_pose(view: String, armour: int, p: Dictionary) -> Array:
 	var s: int = p.get("step", -1)
 	# thick bear legs: the far pair under the body, the near pair over it (art-7)
 	var legs: Array = [[12, 37], [7, 37], [44, 37], [39, 37]] if view == "side" else [[22, 37], [10, 37], [37, 37], [49, 37]]
+	var side := view == "side"
 	for j in [0, 2]:
-		out.append(["gb_leg", legs[j][0], legs[j][1] - (1 if s == 0 else 0), false])
+		var d: Array = lg[j] if not lg.is_empty() else [0, -1 if s == 0 else 0]
+		out.append(["gb_leg", legs[j][0] + (d[0] if side else 0.0), legs[j][1] + d[1], false])
 	out.append(["gb_body_" + view, 4, 8 + y, false])
 	for j in [1, 3]:
-		out.append(["gb_leg", legs[j][0], legs[j][1] - (1 if s == 1 else 0), false])
+		var d: Array = lg[j] if not lg.is_empty() else [0, -1 if s == 1 else 0]
+		out.append(["gb_leg", legs[j][0] + (d[0] if side else 0.0), legs[j][1] + d[1], false])
 	for l in range(1, armour + 1):
-		out.append(["gb_armor%d_%s" % [l, view], 4, 8 + y, false])
+		out.append(["gb_armor%d_%s" % [l, view], 4, 8 + ay[l - 1], false])
 	var eat: bool = p.get("head", "") == "eat"
-	if view == "side":
-		out.append(["gb_head_eat" if eat else "gb_head_side", 46, 15 + y + (8 if eat else 0), false])
+	if side:
+		out.append(["gb_head_eat" if eat else "gb_head_side", 46, 15 + hy + (8 if eat else 0), false])
 	elif view == "down":
-		out.append(["gb_head_down_eat" if eat else "gb_head_down", 24, 20 + y + (8 if eat else 0), false])
+		out.append(["gb_head_down_eat" if eat else "gb_head_down", 24, 20 + hy + (8 if eat else 0), false])
 	else:
-		out.append(["gb_head_up", 24, 9 + y, false])
+		out.append(["gb_head_up", 24, 9 + hy, false])
 	return out + p.get("fx", [])
 
 
 static func _geodae(out: Dictionary) -> void:
 	var poses := {}
-	poses["idle"] = [{ "y": 0 }, { "y": 1 }, { "y": 1 }, { "y": 0 }]
+	# Breathing (art-14): a pixel at a time; the plates settle a beat after the body, the hip plate last.
+	poses["idle"] = []
+	for i in 6:
+		var by: Array = [0, 1, 2, 2, 1, 0]
+		poses["idle"].append({ "y": by[i] * PX, "hy": by[(i + 5) % 6] * PX, "ay": [by[(i + 5) % 6] * PX, by[(i + 5) % 6] * PX, by[(i + 4) % 6] * PX] })
+	# Walk (art-14): each pair of legs lifts, swings forward, lands and slides back; the body dips as a pair lands, the
+	# head a frame after it, and the plates clatter one after another down the back.
+	var swing := [[0, -2], [2, -1], [1, 0], [-1, 0]] # a leg's [dx, dy] in pixels over its four frames
 	poses["walk"] = []
 	for i in 8:
-		poses["walk"].append({ "y": [0, 1, 0, -1][i % 4], "step": (i / 2) % 2 })
-	# Roll charge: 0 reared up (the warning), 1 curled (held, 0.6 s with 0), 2-5 rolling, 6 uncurl.
-	poses["roll"] = [{ "y": -3, "fx": [["fx_harden2", 20, 14, false], ["fx_harden1", 30, 22, false]] }, { "ball": 0 }, { "ball": 0 }, { "ball": 1 }, { "ball": 2 }, { "ball": 3 }, { "y": 2 }]
-	# Eating scrap off the floor: 0 head down, 1 chomp, 2 chew, 3 the armour gleams back.
-	poses["eat"] = [{ "y": 1, "head": "eat" }, { "y": 2, "head": "eat" }, { "y": 1, "head": "eat" }, { "y": 0, "fx": [["fx_harden2", 24, 20, false], ["fx_harden0", 34, 30, false]] }]
+		var far: Array = swing[i % 4]
+		var near: Array = swing[(i + 2) % 4]
+		var by: Array = [1, 0, -1, 0]
+		var plates := []
+		for l in 3:
+			plates.append((by[(i + 3) % 4] + [0, -1, 1, 0][(i + l) % 4]) * PX)
+		poses["walk"].append({ "y": by[i % 4] * PX, "hy": by[(i + 3) % 4] * PX, "ay": plates,
+			"lg": [[far[0] * PX, far[1] * PX], [near[0] * PX, near[1] * PX], [far[0] * PX, far[1] * PX], [near[0] * PX, near[1] * PX]] })
+	# Roll charge: 0 reared up (the warning), 1 curled (held, 0.6 s with 0), 2-5 rolling, 6 uncurling low with the head
+	# still tucked, 7 on its feet, the plates slamming down after it, 8 rising.
+	poses["roll"] = [{ "y": -3, "fx": [["fx_harden2", 20, 14, false], ["fx_harden1", 30, 22, false]] }, { "ball": 0 }, { "ball": 0 }, { "ball": 1 }, { "ball": 2 }, { "ball": 3 },
+		{ "y": 3, "head": "eat", "ay": [3, 3, 3 - PX] }, { "y": 2, "ay": [2 + PX, 2 + 2 * PX, 2 + PX] }, { "y": 1 * PX, "ay": [2 * PX, PX, PX] }]
+	# Eating scrap off the floor: 0 the head going down, 1 down, 2 chomp, 3 chew, 4 the head coming up, 5 the armour gleams back.
+	poses["eat"] = [{ "y": 1 * PX, "hy": 4 }, { "y": 1, "head": "eat" }, { "y": 2, "head": "eat", "ay": [2 - PX, 2, 2] }, { "y": 1, "head": "eat" },
+		{ "y": 1 * PX, "hy": 3, "fx": [["fx_harden2", 24, 20, false]] }, { "y": 0, "fx": [["fx_harden2", 24, 20, false], ["fx_harden0", 34, 30, false]] }]
 	for armour in range(3, -1, -1):
 		for view in MD_VIEWS:
 			var drawn: String = view if view in ["down", "side", "up"] else "side"
@@ -29844,8 +29963,8 @@ static func _geodae(out: Dictionary) -> void:
 const HON_TIMING := { "float": [8, 8, 8, 8], "scatter": [3, 3, 5] }
 const EOD_TIMING := { "approach": [10, 10, 10, 10], "pounce": [16, 20, 4] }
 const CHASA_TIMING := {
-	"idle": [18, 10, 18, 10], "walk": [7, 7, 7, 7, 7, 7, 7, 7],
-	"chain": [12, 24, 3, 10, 8, 10], "write": [12, 24, 6, 10], "cast": [18, 24, 4, 10],
+	"idle": [10, 6, 6, 6, 10, 6, 6, 6], "walk": [7, 7, 7, 7, 7, 7, 7, 7],
+	"chain": [12, 24, 3, 5, 5, 4, 4, 5, 5], "write": [12, 8, 8, 8, 6, 5, 5], "cast": [18, 24, 4, 5, 5], # art-14: the same sums
 }
 const CHASA_MARK_TIMING := [8, 8, 8]
 const RIFT_TIMING := [10, 10, 10]
@@ -29874,10 +29993,12 @@ static func underworld(img: Image) -> Image:
 ## Jeoseungchasa, 8 ways from three views (diagonals use the side), on a 104x108 frame with his feet at (52, 105).
 ## Keys: y drop, g the gat's own drop (each step of them is 2 px at this size), arms (replace the resting pair), fx
 ## (laid over the gat: the raised arm, so the warning is not hidden behind the brim), s the robe's sway ("" hanging
-## straight, "_l1" "_l2" its hem swung left, "_r1" "_r2" right: chasa_body_<view><s>).
+## straight, "_l1" "_l2" its hem swung left, "_r1" "_r2" right: chasa_body_<view><s>). art-14: y and g take halves
+## (one pixel), st sways the gat's bead strings (pixels at their ends; the back view shows none).
+const CHASA_STRINGS := { "down": ["35,43,21,26,%d", "35,43,45,50,%d"], "side": ["37,43,31,37,%d"] }
 static func _chasa_pose(view: String, p: Dictionary) -> Array:
-	var y: int = p.get("y", 0) * 2
-	var g: int = p.get("g", p.get("y", 0)) * 2
+	var y: int = roundi(p.get("y", 0) * 2.0)
+	var g: int = roundi(p.get("g", p.get("y", 0)) * 2.0)
 	var rest: Array = {
 		"down": [["chasa_arm_book", 27, 40, false], ["chasa_book", 21, 46, false], ["chasa_arm", 63, 37, false], ["chasa_coil", 64, 59, false]],
 		"side": [["chasa_arm", 34, 37, false], ["chasa_coil", 35, 59, false], ["chasa_arm_book", 46, 40, false], ["chasa_book", 51, 44, false]],
@@ -29885,50 +30006,71 @@ static func _chasa_pose(view: String, p: Dictionary) -> Array:
 	}[view]
 	var out := [["chasa_body_" + view + p.get("s", ""), 19, 30 + y, false]]
 	out += _shift(p.get("arms", rest), Vector2i(0, y))
-	out.append(["chasa_head_" + view, 16, 2 + g, false])
+	var head: String = "chasa_head_" + view
+	var st: int = p.get("st", 0)
+	if st != 0:
+		for w in CHASA_STRINGS.get(view, []):
+			head += "~sw" + w % st
+	out.append([head, 16, 2 + g, false])
 	return out + p.get("fx", [])
 
 
 static func _chasa(out: Dictionary) -> void:
 	var poses := {}
-	poses["idle"] = [{ "y": 0, "g": 0 }, { "y": 1, "g": 0, "s": "_l1" }, { "y": 1, "g": 1 }, { "y": 0, "g": 1, "s": "_r1" }]
+	# Breathing (art-14): a pixel at a time, the gat a beat after the body; the hem drifts and the bead strings after it.
+	poses["idle"] = []
+	for i in 8:
+		poses["idle"].append({ "y": [0, 1, 2, 2, 2, 1, 0, 0][i] * 0.5, "g": [0, 0, 1, 2, 2, 2, 1, 0][i] * 0.5,
+			"s": ["", "_l1", "_l1", "", "", "_r1", "_r1", ""][i], "st": [0, 0, 1, 1, 0, 0, -1, -1][i] })
+	# Walk (art-14): the body bobs a pixel at a time; the gat follows a frame late, the hem a frame after the step and the
+	# bead strings a frame after the hem.
 	poses["walk"] = []
 	for i in 8:
-		poses["walk"].append({ "y": [0, 0, 1, 1, 0, 0, 1, 1][i], "g": [1, 0, 0, 1, 1, 0, 0, 1][i], "s": ["", "_l1", "_l2", "_l1", "", "_r1", "_r2", "_r1"][i] })
+		poses["walk"].append({ "y": [0, 1, 2, 1, 0, 1, 2, 1][i] * 0.5, "g": [1, 0, 1, 2, 1, 0, 1, 2][i] * 0.5,
+			"s": ["_r1", "", "_l1", "_l2", "_l1", "", "_r1", "_r2"][i], "st": [-2, -1, 0, 1, 2, 1, 0, -1][i] })
 	var acts := {}
 	for view in ["down", "side", "up"]:
 		var book: Array = { "down": [["chasa_arm_book", 27, 40, false], ["chasa_book", 21, 46, false]],
 			"side": [["chasa_arm_book", 46, 40, false], ["chasa_book", 51, 44, false]], "up": [["chasa_arm", 28, 37, true]] }[view]
 		var hx: int = { "down": 64, "side": 35, "up": 64 }[view]
-		# Chain: 0 the coil swung up, 1 held overhead (the warning), 2 thrown (smear), 3 the arm out while the chain flies
-		# (the code stretches chasa_chain to chasa_weight), 4 hauled back, 5 recover.
+		# Chain: 0 the coil swung up, 1 held overhead (the warning), 2 thrown (smear), 3-4 the arm out while the chain flies
+		# (the code stretches chasa_chain to chasa_weight), the robe and strings swinging through, 5 hauling back, 6 hauled,
+		# 7-8 recover, the gat settling last.
 		var throw_at := Vector2i(56, 42) if view != "up" else Vector2i(48, 36)
 		acts[view + "/chain"] = [
 			{ "y": 0, "g": 0, "arms": book, "fx": [["chasa_coil", hx + 1, 6, false], ["chasa_arm_raise", hx + 2, 21, false]] },
 			{ "y": -1, "g": 0, "s": "_l1", "arms": book, "fx": [["chasa_coil", hx + 1, 0, false], ["chasa_arm_raise", hx + 2, 15, false]] },
 			{ "y": 1, "g": -1, "s": "_l2", "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y, false], ["chasa_swing", 74, 12, false]] },
-			{ "y": 1, "g": 1, "s": "_r2", "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y, false], ["chasa_chain", throw_at.x + 26, throw_at.y, false]] },
-			{ "y": 0, "g": 1, "s": "_r1", "arms": book + [["chasa_arm", hx - 1, 37, false], ["chasa_coil", hx, 59, false]] },
+			{ "y": 1, "g": 1, "s": "_r2", "st": 2, "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y, false], ["chasa_chain", throw_at.x + 26, throw_at.y, false]] },
+			{ "y": 1, "g": 0.5, "s": "_r1", "st": 1, "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y + 1, false], ["chasa_chain", throw_at.x + 26, throw_at.y + 1, false]] },
+			{ "y": 0.5, "g": 1, "s": "_l1", "st": -1, "arms": book + [["chasa_arm_throw", throw_at.x - 3, throw_at.y + 2, false], ["chasa_chain", throw_at.x + 23, throw_at.y + 2, false]] },
+			{ "y": 0, "g": 1, "s": "_r1", "st": -2, "arms": book + [["chasa_arm", hx - 1, 37, false], ["chasa_coil", hx, 59, false]] },
+			{ "y": 0, "g": 0.5, "st": -1 },
 			{ "y": 0, "g": 0 },
 		]
-		# Writing a name: 0 the register opened, 1 the brush writing (held: the mark rises over the player here), 2 a
-		# last stroke, 3 closed.
+		# Writing a name: 0 the register opened, 1-3 the brush writing down the column (the mark rises over the player
+		# here), 4 a last stroke, 5 the brush away and the register sinking, 6 closed.
 		var open_at: Vector2i = { "down": Vector2i(22, 47), "side": Vector2i(50, 46), "up": Vector2i(34, 44) }[view]
 		var coil: Array = { "down": [["chasa_arm", 63, 37, false], ["chasa_coil", 64, 59, false]], "side": [["chasa_arm", 34, 37, false], ["chasa_coil", 35, 59, false]],
 			"up": [["chasa_arm", 63, 37, false]] }[view]
 		acts[view + "/write"] = [
 			{ "y": 0, "g": 0, "arms": coil + [["chasa_arm_book", open_at.x + 4, 40, false], ["chasa_book_open", open_at.x, open_at.y, false]] },
 			{ "y": 1, "g": 0, "arms": coil + [["chasa_arm_book", open_at.x + 4, 40, false], ["chasa_book_open", open_at.x, open_at.y, false], ["chasa_arm_write", open_at.x + 10, 36, false]] },
+			{ "y": 1, "g": 0.5, "arms": coil + [["chasa_arm_book", open_at.x + 4, 40, false], ["chasa_book_open", open_at.x, open_at.y, false], ["chasa_arm_write", open_at.x + 13, 38, false]] },
+			{ "y": 1, "g": 1, "arms": coil + [["chasa_arm_book", open_at.x + 4, 40, false], ["chasa_book_open", open_at.x, open_at.y, false], ["chasa_arm_write", open_at.x + 9, 37, false]] },
 			{ "y": 0, "g": 1, "arms": coil + [["chasa_arm_book", open_at.x + 4, 40, false], ["chasa_book_open", open_at.x, open_at.y, false], ["chasa_arm_write", open_at.x + 12, 31, false]] },
+			{ "y": 0.5, "g": 0.5, "st": 1, "arms": coil + [["chasa_arm_book", open_at.x + 4, 41, false], ["chasa_book_open", open_at.x, open_at.y + 1, false]] },
 			{ "y": 0, "g": 0 },
 		]
 		# The place's element: 0 a hand raised, 1 held while the element gathers (the warning), 2 released forward,
-		# 3 recover. Lay fx_chasa_<fire|water|metal><n> (88x96) over frames 1-2 at (8, 4).
+		# 3 the arm coming back while the robe swings through, 4 recover. Lay fx_chasa_<fire|water|metal><n> (88x96) over
+		# frames 1-2 at (8, 4).
 		acts[view + "/cast"] = [
 			{ "y": 0, "g": 0, "arms": book, "fx": [["chasa_arm_raise", hx + 2, 14, false]] },
 			{ "y": -1, "g": -1, "s": "_l1", "arms": book, "fx": [["chasa_arm_raise", hx + 2, 7, false]] },
-			{ "y": 1, "g": 0, "s": "_r2", "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y, false]] },
-			{ "y": 0, "g": 1 },
+			{ "y": 1, "g": 0, "s": "_r2", "st": 2, "arms": book + [["chasa_arm_throw", throw_at.x, throw_at.y, false]] },
+			{ "y": 0.5, "g": 1, "s": "_r1", "st": 1, "arms": book + [["chasa_arm_throw", throw_at.x - 3, throw_at.y + 2, false]] },
+			{ "y": 0, "g": 1, "st": -1 },
 		]
 	for view in MD_VIEWS:
 		var drawn: String = view if view in ["down", "side", "up"] else "side"
@@ -30029,9 +30171,63 @@ static func names() -> Array:
 	return all
 
 
+static var _leaned := {}
+
+
+## A part leaned for an in-between (art-14.md), named <part>~<how>:
+## "~sh<k>" shears the whole part, its top row k pixels to the right of its bottom row (flames trailing behind a
+## body that moves): the grid grows |k| wider, and a part leaned left starts |k| further left (lean_x).
+## "~sw<y0>,<y1>,<x0>,<x1>,<k>" sways what hangs in columns x0..x1 of rows y0..y1, the lowest row by k pixels and the
+## rows above it by less (a bead string under a hat); the window must hold nothing else.
+static func _lean(sprite: String) -> Array:
+	if _leaned.has(sprite):
+		return _leaned[sprite]
+	var base := rows(sprite.get_slice("~", 0))
+	var how := sprite.get_slice("~", 1)
+	var out := []
+	if how.begins_with("sh"):
+		var k := int(how.substr(2))
+		var n: int = base.size()
+		for y in n:
+			var dx := roundi(k * float(n - 1 - y) / maxi(1, n - 1)) + maxi(0, -k)
+			out.append(".".repeat(dx) + base[y] + ".".repeat(absi(k) - dx))
+	else:
+		var a := how.substr(2).split(",")
+		var y0 := int(a[0])
+		var y1 := int(a[1])
+		var x0 := int(a[2])
+		var x1 := int(a[3])
+		var k := int(a[4])
+		for y in base.size():
+			var row: String = base[y]
+			if y >= y0 and y <= y1:
+				var dx := roundi(k * float(y - y0 + 1) / (y1 - y0 + 1))
+				var win := row.substr(x0, x1 - x0 + 1)
+				var moved := ""
+				for x in win.length():
+					var from := x - dx
+					moved += win[from] if from >= 0 and from < win.length() else "."
+				row = row.substr(0, x0) + moved + row.substr(x1 + 1)
+			out.append(row)
+	_leaned[sprite] = out
+	return out
+
+
+## How far left of its part's place a sheared part starts.
+static func lean_x(k: int) -> int:
+	return maxi(0, -k)
+
+
+static func _has_part(part: String) -> bool:
+	var base := part.get_slice("~", 0)
+	return SPRITES.has(base) or HALVES.has(base)
+
+
 static func rows(sprite: String) -> Array:
 	if SPRITES.has(sprite):
 		return SPRITES[sprite]
+	if sprite.contains("~"):
+		return _lean(sprite)
 	var full := []
 	for row in HALVES[sprite]:
 		var whole: String = row + _mirrored(row)
@@ -30121,7 +30317,7 @@ static func _layer_problems(name: String, size: Vector2i, layers: Array) -> Arra
 		if layer[0] is Array:
 			out += _layer_problems(name + " afterimage", size, layer[0])
 			continue
-		if not (SPRITES.has(layer[0]) or HALVES.has(layer[0])):
+		if not _has_part(layer[0]):
 			out.append("%s uses %s, which is not drawn" % [name, layer[0]])
 			continue
 		var grid := rows(layer[0])
