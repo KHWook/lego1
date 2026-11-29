@@ -88,6 +88,21 @@ const IMU_TAIL_TICK := 8
 const IMU_RIPPLE := 3.0
 const IMU_RIPPLE_SPEED := 0.06
 const IMU_RIPPLE_STEP := 0.7
+## 시점 규칙 (docs/CONCEPT.md, view-rule.md): on the ground 이무기's head is the one seen from above (imu_head_top,
+## its snout along +x), turned the way it goes; the side, front and back heads show only while it rears: rising from
+## the water and for its jet. It rears and settles over IMU_REAR steps, the two heads crossing, the reared one lifted
+## IMU_LIFT px. Its coil's ring is water (fx_imu_coil0..2 along the ring), not scales. Art A15 draws these; until
+## Sprites has them the painter draws plain shapes of the same size in their place (VIEW_ART: not yet held by A2).
+const VIEW_ART := ["imu_head_top", "imu_head_top_open", "fx_imu_coil0", "fx_imu_coil1", "fx_imu_coil2"]
+const IMU_REAR := 8
+const IMU_LIFT := 8.0
+const IMU_TOP_SHAPE := [Vector2(-34, -12), Vector2(-22, -19), Vector2(-4, -20), Vector2(12, -14), Vector2(30, -8), Vector2(37, 0),
+	Vector2(30, 8), Vector2(12, 14), Vector2(-4, 20), Vector2(-22, 19), Vector2(-34, 12)]
+const IMU_TOP_INKS := [Color("#33508f"), Color("#1c2a55"), Color("#f2c84b"), Color("#c8343a"), Color("#e9e2c4")] # skin, line, eyes, mouth, horns
+const COIL_TICK := 8 # steps a frame of the ring's water shows
+const COIL_PIECE := 40.0 # px of the ring a piece covers where art has not drawn one
+const COIL_INKS := [Color(0.45, 0.65, 0.9, 0.3), Color(0.82, 0.93, 1.0, 0.85)] # the band, and the ripples on it
+const COIL_TURN := 0.012 # radians the ring's water goes round a step
 const ALLY_RING := Color(0.75, 0.95, 1.0, 0.7)
 const FOG_BANDS := [[140.0, 0, 0.15], [330.0, 1, -0.1], [470.0, 0, 0.08]] # 물안개 나루's mist: [y, strip, px a step]
 const BODY := "%s_%s_%s%d" # art, view, motion, frame
@@ -806,14 +821,8 @@ func _mark(canvas: CanvasItem, feet: Vector2, m: Dictionary, steps: int) -> void
 ## patch shows the pillar (fx_pillar) as it rises and dies.
 func _hazard(canvas: CanvasItem, h: Dictionary, steps: int) -> void:
 	var flicker: int = (steps / 6 + int(h.pos.x)) % 3
-	if h.what == "coil": # 이무기's body round him: segments along the ring
-		var seg := texture("imu_seg%d" % (steps / 10 % 2))
-		var n := 18
-		for i in n:
-			var at: Vector2 = h.pos + Vector2.from_angle(TAU * i / n + steps * 0.01) * h.radius * (1.0 + h.inner) / 2.0
-			canvas.draw_set_transform(at.round(), TAU * i / n + steps * 0.01 + PI / 2.0) # along the ring
-			canvas.draw_texture(seg, -seg.get_size() / 2.0)
-			canvas.draw_set_transform(Vector2.ZERO)
+	if h.what == "coil":
+		_coil(canvas, h, steps)
 		return
 	if h.what == "molten":
 		var pool := texture("fx_molten%d" % flicker)
@@ -965,19 +974,100 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		var ring := texture("fx_dive0")
 		canvas.draw_texture(ring, (at[mini(from, total - 1)] - ring.get_size() / 2.0).round(), Color(1, 1, 1, 0.7))
 		return
+	var h := imugi_head(e, at[0] - at[1] if total > 1 else Vector2.ZERO, _face(e, 4))
+	if h.rear < 1.0: # on the ground: seen from above, turned the way it goes
+		canvas.draw_set_transform(at[0].round(), h.turn)
+		if _has(h.top):
+			var top := texture(h.top, false, e.stagger > 0)
+			canvas.draw_texture(top, -top.get_size() / 2.0, Color(1, 1, 1, 1.0 - h.rear))
+		else:
+			_top_shape(canvas, h.top.ends_with("_open"), 1.0 - h.rear)
+		canvas.draw_set_transform(Vector2.ZERO)
+	if h.rear > 0.0: # reared: the side, front or back head, lifted as it comes up
+		var tex := texture(h.raised, h.flipped, e.stagger > 0)
+		canvas.draw_texture(tex, (at[0] - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0 + IMU_LIFT * h.rear)).round(), Color(1, 1, 1, h.rear))
+
+
+## How far 이무기 has reared, 0 (on the ground) to 1: for its jet, up over the first IMU_REAR steps of the attack (the
+## lift is part of the warning) and down over the last; out of the water it bursts up at once and settles over the
+## last steps of its dive. Never for its coil, nor while it crawls.
+static func imugi_rear(e) -> float:
+	if e.state != "attack" or e.hidden:
+		return 0.0
+	var a: Dictionary = e.attack
+	var down: float = float(a.steps - e.t) / IMU_REAR
+	if a.do == "jet":
+		return clampf(minf(float(e.t) / IMU_REAR, down), 0.0, 1.0)
+	if a.do == "dive" and e.t >= a.telegraph:
+		return clampf(down, 0.0, 1.0)
+	return 0.0
+
+
+## 이무기's head now: { top: the head seen from above, turn: the angle it is turned to (along, from its first segment
+## to its head; its facing where they are on one spot), rear: imugi_rear, raised and flipped: the head it rears with,
+## by its facing (side, front or back) }. Its mouth is open through its jet.
+static func imugi_head(e, along: Vector2, facing: Vector2) -> Dictionary:
 	var open: bool = e.state == "attack" and e.attack.do == "jet" and e.t < e.attack.telegraph + FLY_OPEN
-	var head: String
-	var flip := false
-	var facing := _face(e, 4)
+	var raised := "imu_head_up"
+	var flipped := false
 	if absf(facing.x) >= absf(facing.y):
-		head = "imu_head_side_open" if open else "imu_head_side"
-		flip = facing.x < 0.0
+		raised = "imu_head_side_open" if open else "imu_head_side"
+		flipped = facing.x < 0.0
 	elif facing.y > 0.0:
-		head = "imu_head_down_open" if open else "imu_head_down"
-	else:
-		head = "imu_head_up"
-	var tex := texture(head, flip, e.stagger > 0)
-	canvas.draw_texture(tex, (at[0] - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0)).round())
+		raised = "imu_head_down_open" if open else "imu_head_down"
+	return { "top": "imu_head_top_open" if open else "imu_head_top", "turn": (along if along.length() > 0.5 else e.face).angle(),
+		"rear": imugi_rear(e), "raised": raised, "flipped": flipped }
+
+
+## Whether Sprites draws a picture by this name (VIEW_ART, while art A15 is not merged).
+static func _has(name: String) -> bool:
+	return Sprites.SPRITES.has(name) or Sprites.HALVES.has(name) or _drawn(name)
+
+
+## The head from above as a plain shape, in the place of imu_head_top until it is drawn: snout along +x, two eyes,
+## two horns swept back; its mouth a red wedge when open.
+func _top_shape(canvas: CanvasItem, open: bool, alpha: float) -> void:
+	var inks := []
+	for c in IMU_TOP_INKS:
+		inks.append(Color(c, alpha))
+	var shape := PackedVector2Array(IMU_TOP_SHAPE)
+	canvas.draw_colored_polygon(shape, inks[0])
+	shape.append(shape[0])
+	canvas.draw_polyline(shape, inks[1], 2.0)
+	canvas.draw_line(Vector2(-30, 0), Vector2(20, 0), inks[1], 2.0) # the ridge of its back
+	for side in [-1.0, 1.0]:
+		canvas.draw_rect(Rect2(Vector2(4.0, side * 10.0 - 2.0), Vector2(5.0, 4.0)), inks[2])
+		canvas.draw_line(Vector2(-6.0, side * 13.0), Vector2(-24.0, side * 22.0), inks[4], 2.0)
+	if open:
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(37, 0), Vector2(16, -6), Vector2(16, 6)]), inks[3])
+
+
+## The frame of the coil ring's water a piece shows now (fx_imu_coil0..2, each piece a frame on from the last).
+static func coil_frame(steps: int, piece: int) -> String:
+	return "fx_imu_coil%d" % posmod(steps / COIL_TICK + piece, 3)
+
+
+## 이무기's coil round him, on the ground: water it has stirred up along the ring where the blow is (between the
+## ring's inner and outer radius), going slowly round. Not its body: that lies where it is, the one body it has.
+func _coil(canvas: CanvasItem, h: Dictionary, steps: int) -> void:
+	var mid: float = h.radius * (1.0 + h.inner) / 2.0
+	var band: float = h.radius * (1.0 - h.inner)
+	var drawn := _has("fx_imu_coil0")
+	var wide: float = texture("fx_imu_coil0").get_width() if drawn else COIL_PIECE
+	var n: int = maxi(6, roundi(TAU * mid / wide))
+	if not drawn:
+		canvas.draw_arc(h.pos.round(), mid, 0.0, TAU, 96, COIL_INKS[0], band)
+	for i in n:
+		var turn: float = TAU * i / n + steps * COIL_TURN
+		canvas.draw_set_transform((h.pos + Vector2.from_angle(turn) * mid).round(), turn + PI / 2.0) # along the ring
+		if drawn:
+			var piece := texture(coil_frame(steps, i))
+			canvas.draw_texture(piece, -piece.get_size() / 2.0)
+		else: # a ripple and a fleck of foam, shifting with the frame
+			var f := posmod(steps / COIL_TICK + i, 3)
+			canvas.draw_line(Vector2(-wide * 0.3, (f - 1) * band * 0.25), Vector2(wide * 0.3, (f - 1) * band * 0.25), COIL_INKS[1], 2.0)
+			canvas.draw_rect(Rect2(Vector2(wide * 0.4, (1 - f) * band * 0.3), Vector2(2.0, 2.0)), COIL_INKS[1])
+		canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## Where 이무기's head and segments are drawn: on its path (Enemy.parts' places, the whole body), each segment swayed

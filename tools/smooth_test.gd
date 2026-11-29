@@ -19,7 +19,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_between, _jump, _held, _shot, _facing, _view, _imugi, _bend, _squash, _bob, _sparks, _unseen]
+	return [_between, _jump, _held, _shot, _facing, _view, _imugi, _bend, _squash, _bob, _sparks, _view_rule, _unseen]
 
 
 static func run() -> Array:
@@ -363,6 +363,75 @@ static func _sparks() -> Array:
 	fx.step(w)
 	if fx.moved or fx.particles[0].pos.x != 102.0:
 		out.append("sparks: hit-stop did not hold the spark (%s, moved %s)" % [fx.particles[0].pos, fx.moved])
+	return out
+
+
+## 시점 규칙 (docs/CONCEPT.md): crawling, 이무기's head is the one seen from above, turned the way it goes (whatever
+## way that is: no side view on the ground); it rears into the side, front or back head only for its jet and as it
+## bursts from the water, coming up and settling over a few steps and not in one; its coil does not rear it, and the
+## coil's ring is drawn from water, not from its body's segments.
+static func _view_rule() -> Array:
+	var out := []
+	var w := _scene("imugi", Vector2(380, 40), "mulangae")
+	var e = w.enemies[0]
+	e.cool = 9999
+	for i in 90:
+		w.step(_frame())
+		var body: Array = Painter.imugi_body(e, w.steps)
+		var h := Painter.imugi_head(e, body[0] - body[1], e.face)
+		if h.rear != 0.0 or h.top != "imu_head_top":
+			out.append("view: crawling, its head is %s reared %.1f" % [h.top, h.rear])
+			break
+		if i > 30 and absf(angle_difference(h.turn, (body[0] - body[1]).angle())) > 0.01:
+			out.append("view: its head is turned %.2f, its neck runs %.2f" % [h.turn, (body[0] - body[1]).angle()])
+			break
+	var turns := {}
+	for k in 16:
+		turns[snappedf(Painter.imugi_head(e, Vector2.from_angle(TAU * k / 16.0), e.face).turn, 0.01)] = true
+	if turns.size() != 16:
+		out.append("view: going 16 ways its head from above turned only %d ways" % turns.size())
+	for id in ["jet", "dive"]:
+		var s := _scene("imugi", Vector2(200, 0), "mulangae")
+		var b = s.enemies[0]
+		var a: Dictionary = b.T.attacks.filter(func(r): return r.id == id)[0]
+		var dir: Vector2 = (s.player.pos - b.pos).normalized()
+		b.begin(a, dir, s.warns_for(b, a, dir))
+		var rears := {} # the attack's step -> how far it is reared (hit-stop holds a step for several of the world's)
+		var last := 0
+		for i in 300:
+			s.step(_frame())
+			if b.state != "attack":
+				break
+			rears[b.t] = Painter.imugi_rear(b)
+			last = b.t
+		var from: int = a.telegraph if id == "dive" else Painter.IMU_REAR
+		if rears.get(from, 0.0) != 1.0 or rears.get(a.steps - Painter.IMU_REAR - 1, 0.0) != 1.0:
+			out.append("view: in its %s it is reared %.2f at step %d" % [id, rears.get(from, 0.0), from])
+		var jump := 0.0
+		for t in rears:
+			if id == "dive" and t < a.telegraph and rears[t] != 0.0:
+				out.append("view: it reared before it came out of the water (step %d)" % t)
+				break
+			if rears.has(t - 1) and not (id == "dive" and t == a.telegraph): # out of the water it bursts up at once
+				jump = maxf(jump, absf(rears[t] - rears[t - 1]))
+		if jump > 1.0 / Painter.IMU_REAR + EPS or rears[last] > 1.0 / Painter.IMU_REAR + EPS:
+			out.append("view: in its %s its head changed by %.2f in one step, ending reared %.2f" % [id, jump, rears[last]])
+		var up := Painter.imugi_head(b, Vector2.RIGHT, Vector2.RIGHT)
+		if not up.raised.begins_with("imu_head_side") or Painter.imugi_head(b, Vector2.RIGHT, Vector2.DOWN).raised.begins_with("imu_head_side"):
+			out.append("view: reared facing right it shows %s" % up.raised)
+	var c := _scene("imugi", Vector2(120, 0), "mulangae")
+	var ce = c.enemies[0]
+	var coil: Dictionary = ce.T.attacks.filter(func(r): return r.id == "coil")[0]
+	ce.begin(coil, Vector2.LEFT, c.warns_for(ce, coil, Vector2.LEFT))
+	for i in coil.steps - 1:
+		c.step(_frame())
+		if Painter.imugi_rear(ce) != 0.0:
+			out.append("view: its coil reared it")
+			break
+	for i in 30:
+		if not Painter.VIEW_ART.has(Painter.coil_frame(i * 5, i)) or Painter.coil_frame(i * 5, i).begins_with("imu_seg"):
+			out.append("view: the coil's ring is drawn with %s" % Painter.coil_frame(i * 5, i))
+			break
 	return out
 
 

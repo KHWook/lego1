@@ -378,6 +378,11 @@ func _shot_now() -> bool:
 		if ev == "crash": # a boss's rush run into the ground (not an elite's)
 			return world.events.any(func(e): return e.kind == ev) and world.enemies.any(func(e): return e.boss and e.stunned > 0)
 		return world.events.any(func(e): return e.kind == ev)
+	if shot_at.begins_with("view:"): # 이무기 by the view rule: crawl (on the ground), rear (halfway up for its jet), jet (reared, firing)
+		var v := shot_at.substr(5)
+		return world.enemies.any(func(e): return e.kind == "imugi" and not e.hidden and (
+			(v == "crawl" and e.state == "walk" and e.vel != Vector2.ZERO and world.seg_time > 6.0 and e.pos.distance_to(world.player.pos) < 300.0)
+			or (e.state == "attack" and e.attack.do == "jet" and ((v == "rear" and e.t == Painter.IMU_REAR / 2) or (v == "jet" and e.t == e.attack.telegraph + 2)))))
 	if shot_at == "choice":
 		return world.phase == "choice"
 	if shot_at.begins_with("deep:"): # some way into 저승 어귀's Nth segment
