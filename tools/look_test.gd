@@ -12,13 +12,14 @@ const Light := preload("res://src/art/light.gd")
 const Painter := preload("res://src/art/painter.gd")
 const Effects := preload("res://src/art/effects.gd")
 const Enemy := preload("res://src/sim/enemy.gd")
+const Weather := preload("res://src/art/weather.gd")
 
 const NEVER := { "at": INF, "pos": Vector2.ZERO }
 const DARKEST := 0.4 # no place's colour is darker than this on any channel: the ground still reads
 
 
 static func scenes() -> Array:
-	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _unseen]
+	return [_ambient, _table, _props, _yokai, _fire, _hero, _crowd, _air, _clouds, _unseen]
 
 
 static func run() -> Array:
@@ -228,6 +229,84 @@ static func _crowd() -> Array:
 	return out
 
 
+## Every place has its own air, as many drops and flecks as its table says, all on the screen (and its margin); the
+## same step shows the same air; rain falls and ends in a ripple where it lands; ash sinks and sparks rise; between
+## two steps nothing jumps (but the few that have just begun again somewhere else).
+static func _air() -> Array:
+	var out := []
+	var seen := {}
+	for place in Config.PLACES:
+		var rows: Array = Weather.AIR.get(place, [])
+		if rows.is_empty():
+			out.append("air: %s has nothing in its air" % place)
+			continue
+		seen[rows.map(func(r): return [r.kind, r.colour])] = true
+		var want := 0
+		for r in rows:
+			want += r.n
+		var now := Weather.air(place, 1000.0)
+		if now.size() != want:
+			out.append("air: %s shows %d things, its table says %d" % [place, now.size(), want])
+		if Weather.air(place, 1000.0).map(func(f): return f.pos) != now.map(func(f): return f.pos):
+			out.append("air: %s is not the same air at the same step" % place)
+		var reach: float = Weather.MARGIN + 220.0 # a drop begins above the screen by its fall
+		for f in now:
+			if not Rect2(Vector2.ZERO, Config.VIEW).grow(reach).has_point(f.pos):
+				out.append("air: %s has something at %s, far off the screen" % [place, f.pos])
+				break
+		var next := Weather.air(place, 1001.0)
+		var jumped := 0
+		for i in now.size():
+			if now[i].pos.distance_to(next[i].pos) > 12.0:
+				jumped += 1
+		if jumped > now.size() / 8:
+			out.append("air: %d of %s's %d things jumped in one step" % [jumped, place, now.size()])
+	if seen.size() != Config.PLACES.size():
+		out.append("air: two places share their air")
+	var rain: Dictionary = Weather.AIR.mulangae[0]
+	var falling := 0
+	var ripples := 0
+	var a := Weather.air("mulangae", 500.0)
+	var b := Weather.air("mulangae", 501.0)
+	for i in a.size():
+		if a[i].ripple > 0.0:
+			ripples += 1
+			if b[i].ripple > 0.0 and b[i].pos != a[i].pos:
+				out.append("air: a ripple moved")
+		elif b[i].ripple == 0.0 and b[i].pos.distance_to(a[i].pos) < 20.0:
+			falling += 1
+			if (b[i].pos - a[i].pos).distance_to(rain.vel) > 0.01:
+				out.append("air: a raindrop fell %s in a step, not %s" % [b[i].pos - a[i].pos, rain.vel])
+				break
+	if falling == 0 or ripples == 0:
+		out.append("air: 물안개 나루's rain shows %d falling and %d ripples" % [falling, ripples])
+	for pair in [["sutgamagol", 0, 1.0], ["sutgamagol", 1, -1.0], ["soebu", 0, -1.0]]: # ash sinks; sparks rise
+		if signf(Weather.AIR[pair[0]][pair[1]].vel.y) != pair[2]:
+			out.append("air: %s's row %d goes the wrong way" % [pair[0], pair[1]])
+	return out
+
+
+## Cloud shadows pass over the open places and none under 저승 어귀's sky or 물안개 나루's mist; they drift slowly,
+## stay faint, and one that has left comes in again from the other side, not across the middle of the screen.
+static func _clouds() -> Array:
+	var out := []
+	if not Weather.clouds("jeo", 100.0).is_empty() or not Weather.clouds("mulangae", 100.0).is_empty():
+		out.append("clouds: there are cloud shadows where there is no open sky")
+	for place in Weather.CLOUDS:
+		var row: Dictionary = Weather.CLOUDS[place]
+		if row.dark > 0.3:
+			out.append("clouds: %s's shadows are darker than 0.3" % place)
+		for t in range(0, 40000, 157):
+			var a := Weather.clouds(place, float(t))
+			var b := Weather.clouds(place, float(t + 1))
+			for i in a.size():
+				var jump: float = a[i].pos.distance_to(b[i].pos)
+				var on_screen: bool = Rect2(Vector2.ZERO, Config.VIEW).grow(a[i].size * 0.4).has_point(a[i].pos) and Rect2(Vector2.ZERO, Config.VIEW).grow(a[i].size * 0.4).has_point(b[i].pos)
+				if jump > 1.0 and on_screen:
+					return out + ["clouds: %s's shadow %d jumped %.0f px on the screen at step %d" % [place, i, jump, t]]
+	return out
+
+
 ## The world does not know it is lit (D4): the same seed and the same bot end the same with the light read every step.
 static func _unseen() -> Array:
 	var ends := []
@@ -241,6 +320,8 @@ static func _unseen() -> Array:
 				fx.step(w)
 				Light.heaviest(Light.sources(w, null, fx))
 				Light.ambient_of(w.ground_place(), w.segs()[w.segment].depth)
+				Weather.air(w.ground_place(), w.steps)
+				Weather.clouds(w.ground_place(), w.steps)
 		ends.append([w.steps, w.ticks, w.phase, w.segment, w.player.pos, w.player.hp, w.enemies.size(), w.rng.state(),
 			w.enemies.map(func(e): return [e.kind, e.pos, e.hp])])
 	return [] if ends[0] == ends[1] else ["unseen: the lit world ended %s, the other %s" % [ends[1].slice(0, 7), ends[0].slice(0, 7)]]

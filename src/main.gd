@@ -23,6 +23,7 @@ const Menu := preload("res://src/menu.gd")
 const Sound := preload("res://src/audio/sound.gd")
 const Motion := preload("res://src/art/motion.gd")
 const Light := preload("res://src/art/light.gd")
+const Weather := preload("res://src/art/weather.gd")
 
 ## docs/CONCEPT.md, 조작. Esc pauses outside the world, so it is not here.
 const KEYS := {
@@ -63,6 +64,7 @@ var auto := false # --auto, or a touch screen: attack without holding the key
 var effects
 var warns: Node2D # the warnings: over the ground, under the bodies, and out of the field's light (src/art/light.gd)
 var over: Node2D # the bodies and what flies, and the screen's effects
+var air: Node2D # the place's air (src/art/weather.gd): rain, ash, sparks, over the bodies and out of the light
 var light # src/art/light.gd: the place's colour, the lights and the glow
 var hud
 var ended := 0 # steps since the segment ended
@@ -149,6 +151,10 @@ func _ready() -> void:
 	over = Node2D.new()
 	over.draw.connect(_draw_over)
 	add_child(over)
+	air = Node2D.new()
+	air.material = unlit
+	air.draw.connect(func(): if not in_menu: Weather.draw(air, world.ground_place(), world.steps - motion.lag()))
+	add_child(air)
 	light = Light.new()
 	add_child(light)
 	var layer := CanvasLayer.new() # the controls stay over the field
@@ -361,6 +367,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	warns.queue_redraw()
 	over.queue_redraw()
+	air.queue_redraw()
 	light.visible = not in_menu
 	if not in_menu:
 		light.show_world(world, motion, effects)
@@ -438,6 +445,7 @@ func _draw() -> void:
 	if in_menu:
 		return
 	painter.draw(self, world, motion, Painter.GROUND)
+	Weather.draw_clouds(self, world.ground_place(), world.steps - motion.lag())
 
 
 ## The bodies and the screen's effects, on their own node over the warnings.

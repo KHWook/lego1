@@ -177,7 +177,9 @@ func _initialize() -> void:
 	for line in look:
 		printerr("look: " + line)
 	if look.is_empty():
-		print("look: each place's colour, the lights of what burns and glows, the heaviest of a crowd hold, and the world does not know (%d scenes)" % LookTest.scenes().size())
+		print("look: each place's colour, the lights of what burns and glows, the heaviest of a crowd, each place's air and the cloud shadows hold, and the world does not know (%d scenes)" % LookTest.scenes().size())
+	else:
+		failed = true
 	var smooth: Array = SmoothTest.run()
 	for line in smooth:
 		printerr("smooth: " + line)

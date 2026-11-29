@@ -17,7 +17,7 @@ const AMBIENT := {
 	"soebu": Color(0.82, 0.66, 0.52), # the orange of hot iron
 	"jeo": Color(0.56, 0.52, 0.84), # violet and indigo
 }
-const DEPTH := [1.0, 0.93, 0.86] # by the segment's depth: how much of that colour's brightness is left
+const DEPTH := [1.0, 0.95, 0.9] # by the segment's depth: how much of that colour's brightness is left
 const FIRE := Color(1.0, 0.62, 0.28)
 const EMBER := Color(1.0, 0.48, 0.2)
 const IRON := Color(1.0, 0.7, 0.3)
@@ -40,6 +40,9 @@ const GLOWS := {
 	"gama": { "radius": 110.0, "colour": FIRE, "energy": 0.7, "lift": 30.0, "flicker": 0.1 },
 	"hwama": { "radius": 230.0, "colour": FIRE, "energy": 1.1, "lift": 60.0, "flicker": 0.08 },
 	"pul": { "radius": 84.0, "colour": IRON, "energy": 0.5, "lift": 24.0, "flicker": 0.1 },
+	"gb": { "radius": 150.0, "colour": IRON, "energy": 0.5, "lift": 40.0, "flicker": 0.0 }, # a boss is never lost in the dark either
+	"imu": { "radius": 130.0, "colour": PALE, "energy": 0.45, "lift": 0.0, "flicker": 0.0 },
+	"chasa": { "radius": 130.0, "colour": PALE, "energy": 0.5, "lift": 60.0, "flicker": 0.0 },
 	"hon": { "radius": 56.0, "colour": PALE, "energy": 0.5, "lift": 12.0, "flicker": 0.1 },
 	"burning": { "radius": 60.0, "colour": FIRE, "energy": 0.5, "lift": 6.0, "flicker": 0.2 }, # any yokai on fire
 	"coal": { "radius": 56.0, "colour": EMBER, "energy": 0.7, "lift": 0.0, "flicker": 0.1 }, # a thrown coal in the air
