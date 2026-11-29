@@ -77,5 +77,6 @@
 | A12b | main에 합침: 이무기, 저승차사의 선과 디테일 (브랜치 `claude/art-12b`) |
 | A13 | main에 합침: 이무기 마디를 위에서 본 모습으로 (브랜치 `claude/art-13`, `sessions/imugi-motion.md`) |
 | 이무기 움직임 코드 | main에 합침: 굽이치기, 마디 간격, 물결 (브랜치 `claude/imugi-motion`) |
-| A14 (사이 프레임과 디테일) | 진행 중 (브랜치 `claude/art-14`, `docs/sessions/art-14.md`) |
-| 부드러운 움직임 코드 | 진행 중 (브랜치 `claude/smooth-motion`, `docs/sessions/smooth-motion.md`) |
+| A14 (사이 프레임과 디테일) | main에 합침: 치기 뒤와 숨쉬기·걷기의 사이 프레임, 2차 동작, 이무기 머리 75% (브랜치 `claude/art-14`) |
+| 부드러운 움직임 코드 | main에 합침: 걸음 사이 그리기, 방향 유지, 화면 기울기, 이무기 마디 미끄러짐, 눌림과 출렁임 (브랜치 `claude/smooth-motion`) |
+| 이무기 몸 길이 | 진행 중: 마디 20개, 간격 12칸 (A14의 권고, 세션 smooth-motion) |
