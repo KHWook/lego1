@@ -33,6 +33,7 @@ static func run() -> Array:
 	out.append_array(_wrap())
 	out.append_array(_hud_label())
 	out.append_array(_bodies())
+	out.append_array(_feet())
 	out.append_array(_detail())
 	return out
 
@@ -266,6 +267,27 @@ static func _bodies() -> Array:
 		var have: float = Enemy.size_radius(en)
 		if absf(have - want) > Config.BODY.slack:
 			out.append("%s's radius is %.1f but its drawn body asks for %.1f (%.0f%% of half its width, front and side). Fix: set its radius in Config.ENEMIES, then ./verify --update-golden." % [k, have, want, Config.BODY.share * 100.0])
+	return out
+
+
+## A body stands where the world has it: the feet the painter draws it by are at the foot of its drawing (the lowest
+## drawn row of its front view at rest, within FEET_SLACK px). So art that makes a body taller or moves it on its
+## canvas (art-18.md) fails here until the painter's feet follow, not on the screen with its hooves under its ring.
+const FEET_SLACK := 4.0
+
+static func _feet() -> Array:
+	var out := []
+	var rows := {}
+	for id in Config.CHARACTERS:
+		rows[Config.CHARACTERS[id].art] = Painter.FEET
+	for art in Painter.ENEMY_ART:
+		var row: Dictionary = Painter.ENEMY_ART[art]
+		if row.feet != null and not row.get("float", false):
+			rows[row.get("prefixes", [art]).back()] = row.feet
+	for prefix in rows:
+		var foot: float = Sprites.image(Painter.BODY % [prefix, "down", "idle", 0]).get_used_rect().end.y - 1.0
+		if absf(foot - rows[prefix].y) > FEET_SLACK:
+			out.append("feet: %s is drawn down to row %.0f but the painter stands it at %.0f. Fix: set its feet in src/art/painter.gd (FEET for a character, ENEMY_ART for a yokai) to where its drawing stands." % [prefix, foot, rows[prefix].y])
 	return out
 
 
