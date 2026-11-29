@@ -92,5 +92,5 @@
 | A19 (맵 장식) | main에 합침: 장소마다 지나갈 수 있는 장식 (브랜치 `claude/art-19`, `sessions/look-pass.md`) |
 | A20 (큰 초상화) | main에 합침: AI 초상화 10장을 글자 격자로 (브랜치 `claude/art-20-ai`; 손그림 `claude/art-20`은 합치지 않음) |
 | 궁수 AI 프레임 | main에 합침: 모든 동작 5방향, 다듬기 (브랜치 `claude/archer-ai`, `claude/archer-ai-2`) |
-| 도사 AI 프레임 (여자) | main에 합침: 무녀풍 여자 도사, 모든 동작 5방향, 새 초상화 (브랜치 `claude/dosa-ai`); 위쪽 쓰러짐은 아래쪽으로 대신 |
+| 도사 AI 프레임 (여자) | main에 합침: 무녀풍 여자 도사, 모든 동작 5방향, 새 초상화, 얼굴 다듬기 (브랜치 `claude/dosa-ai`, `claude/dosa-ai-2`); 위쪽 쓰러짐은 한도가 풀린 뒤 |
 | 조명과 대기 코드 | main에 합침: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
