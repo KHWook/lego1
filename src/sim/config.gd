@@ -628,13 +628,13 @@ const ARENA_FIELD := { "inset": 150.0, "clear": 140.0, "apart": 120.0 }
 ## must wait, "crack": a wall shows its cracks). By who rushes and what it hits (parts); "*" for anything else.
 const CRASH := {
 	"hwama": { "kiln": { "stun": 90, "prop": "cool" }, "*": { "stun": 45 } },
-	"gb": { "wall": { "stun": 75, "layer": 1, "prop": "crack" }, "*": { "stun": 40 } },
+	"gb": { "wall": { "stun": 90, "layer": 1, "prop": "crack" }, "*": { "stun": 40 } },
 	"*": { "*": { "stun": 20 } },
 }
 ## The bosses' other uses of the ground: 이무기 dives and comes up only in a pool not frozen (when there are pools);
-## its coil caught round a 말뚝 (within coil_catch px of the ring) binds it coil_stun steps; 저승차사's chain wound round
+## its coil caught round a 말뚝 (within coil_catch px of the ring; one 말뚝 a coil at most) binds it coil_stun steps; 저승차사's chain wound round
 ## a solid thing between it and him ends there; standing in a lit 돌장승's light wipes its name out.
-const ARENA := { "coil_catch": 14.0, "coil_stun": 150 }
+const ARENA := { "coil_catch": 8.0, "coil_stun": 150 }
 ## The 성황당 돌탑's blessings (for the expedition): speed (his speed, like 짚신), cooldown (his skill's, a share
 ## less), hp (his most hp, and that much healed).
 const BLESSINGS := {

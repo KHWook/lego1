@@ -909,8 +909,14 @@ func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 		"pounce": # 어둑시니 lunges ahead of itself, wider as it grows
 			var st: Dictionary = e.T.stages[e.stage - 1]
 			return [{ "shape": "circle", "pos": e.pos + dir * (row.ahead + st.radius), "radius": st.blow }]
-		"chain":
-			return [{ "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }]
+		"chain": # it ends at the first solid thing on its way (a 돌장승): the warning shows where to hide
+			var line := { "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }
+			for o in props:
+				var along: float = (o.pos - e.pos).dot(dir)
+				if o.solid and along > 0.0 and along < line.length and absf((o.pos - e.pos).dot(dir.orthogonal())) < o.radius + row.width / 2.0:
+					line.length = along
+					line["blocked"] = o.pos
+			return [line]
 		"write": # its warning is the mark over his head (World.marks), not a shape on the ground
 			return []
 		"smash":
@@ -959,7 +965,12 @@ func attack_step(e) -> void:
 				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "chain" })
 				tell("chasa_chain", { "pos": e.pos })
 				var post = solid_hit(e.pos, player.pos, 2.0)
-				if in_shape(e.warns[0], player.pos, player.P.radius) and post != null: # a solid thing between: the chain winds round it
+				var wl: Dictionary = e.warns[0]
+				var behind: bool = wl.has("blocked") and (player.pos - wl.pos).dot(wl.dir) > wl.length and absf((player.pos - wl.pos).dot(wl.dir.orthogonal())) < wl.width / 2.0 + player.P.radius + 12.0
+				if behind and not in_shape(wl, player.pos, player.P.radius): # behind the 장승 its line ends at: the chain winds round it
+					used.wrap = used.get("wrap", 0) + 1
+					tell("wrap", { "pos": e.warns[0].blocked })
+				elif in_shape(e.warns[0], player.pos, player.P.radius) and post != null: # a solid thing between: the chain winds round it
 					used.wrap = used.get("wrap", 0) + 1
 					tell("wrap", { "pos": post.pos })
 				elif in_shape(e.warns[0], player.pos, player.P.radius) and player.open():

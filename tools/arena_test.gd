@@ -17,7 +17,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_layout, _solid, _crash, _douse, _pools, _coil, _wall, _scraps, _wrap, _light, _bot_hide]
+	return [_layout, _solid, _crash, _douse, _pools, _coil, _coil_once, _wall, _scraps, _wrap, _chain_line, _light, _bot_hide]
 
 
 static func run() -> Array:
@@ -217,14 +217,14 @@ static func _coil() -> Array:
 	return []
 
 
-## 거대 불가사리's roll rammed into the wall: a layer falls off, it reels, the wall cracks.
+## 거대 불가사리's roll rammed into the wall: a layer falls off, it stops (1.5 s, Config.CRASH), the wall cracks.
 static func _wall() -> Array:
 	var w := _scene("gb", Vector2(220, 0), [["wall", Vector2(110, 0), true]], "soebu")
 	var e = w.enemies[0]
 	var layers: int = e.layers
 	var a := _start(w, e, "roll")
 	_run(w, a.telegraph + a.move)
-	if e.layers != layers - Config.CRASH.gb.wall.layer or e.stunned <= 0 or w.props[0].cracks != 1:
+	if e.layers != layers - Config.CRASH.gb.wall.layer or e.stunned < Config.CRASH.gb.wall.stun - a.move or w.props[0].cracks != 1: # it stops the wall's 1.5 s (less the steps run since)
 		return ["wall: the roll into the wall left %d layers of %d, reeling %d, cracks %d" % [e.layers, layers, e.stunned, w.props[0].cracks]]
 	if w.scraps.is_empty():
 		return ["wall: the fallen layer dropped no scraps"]
@@ -278,3 +278,42 @@ static func _bot_hide() -> Array:
 	if (spot - kiln.pos).dot(kiln.pos - e.pos) <= 0.0:
 		return ["bot: its place is not behind the 숯가마 from 화마"]
 	return []
+
+
+## The coil catches a 말뚝 only within coil_catch px of its ring, and one 말뚝 a coil at most.
+static func _coil_once() -> Array:
+	var out := []
+	var w := _scene("imugi", Vector2(150, 0), [["post", Vector2(0, 0), true], ["post", Vector2(0, 0), true]], "mulangae")
+	var e = w.enemies[0]
+	var a := _start(w, e, "coil")
+	var ring: Dictionary = e.warns[0]
+	var mid: float = ring.radius * (1.0 + ring.inner) / 2.0
+	w.props[0].pos = ring.pos + Vector2(0, mid)
+	w.props[1].pos = ring.pos + Vector2(0, -mid)
+	_run(w, a.telegraph)
+	if w.props.filter(func(o): return o.coiled > 0).size() != 1:
+		out.append("coil: two 말뚝 on the ring were both wound round (one a coil)")
+	var off := _scene("imugi", Vector2(150, 0), [["post", Vector2(0, 0), true]], "mulangae")
+	var b := _start(off, off.enemies[0], "coil")
+	var r2: Dictionary = off.enemies[0].warns[0]
+	off.props[0].pos = r2.pos + Vector2(0, r2.radius * (1.0 + r2.inner) / 2.0 + off.props[0].radius + Config.ARENA.coil_catch + 3.0)
+	_run(off, b.telegraph)
+	if off.enemies[0].stunned > 0:
+		out.append("coil: a 말뚝 just past coil_catch from the ring caught it")
+	return out
+
+
+## 저승차사's chain warning ends at a 돌장승 on its line (where to hide); with none on it, it runs its whole length.
+static func _chain_line() -> Array:
+	var out := []
+	var w := _scene("chasa", Vector2(200, 0), [["lamp", Vector2(80, 0), true]], "soebu")
+	var e = w.enemies[0]
+	var row: Dictionary = e.T.attacks.filter(func(x): return x.id == "chain")[0]
+	var warn: Dictionary = w.warns_for(e, row, Vector2.LEFT)[0]
+	if not warn.has("blocked") or absf(warn.length - 120.0) > 1.0:
+		out.append("chain line: with a 장승 on it, the warning is %.0f px, not ending at the 장승 (120)" % warn.length)
+	var open := _scene("chasa", Vector2(200, 0), [["lamp", Vector2(80, 90), true]], "soebu")
+	var w2: Dictionary = open.warns_for(open.enemies[0], row, Vector2.LEFT)[0]
+	if w2.has("blocked") or w2.length != row.length:
+		out.append("chain line: with no 장승 on it, the warning was cut short")
+	return out
