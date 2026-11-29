@@ -10,6 +10,9 @@ const Config := preload("res://src/sim/config.gd")
 const Build := preload("res://src/sim/build.gd")
 
 const SEEDS := 20
+## What the boss terrain was used for (World.used, 보스전의 지형): rushes run into something solid, coils caught round a
+## 말뚝, chains wound round something, names wiped in the light, pools frozen, scraps blown away.
+const USES := { "crash": "돌진 박기", "coil": "말뚝 감기", "wrap": "사슬 감김", "erase_mark": "명부 지움", "ice": "웅덩이 얼림", "blown": "쇳조각 날림" }
 const MOST := 60 * 60 * 20 # steps before a run that has not ended is called (it should never come to this)
 
 
@@ -22,7 +25,7 @@ static func play(seed_value: int, build: Dictionary = {}, cards_on := true, opti
 		if w.phase == "won" or w.phase == "dead":
 			break
 	return { "seed": seed_value, "phase": w.phase, "segment": w.segment + 1, "time": w.time, "hp": w.player.hp,
-		"kills": w.kills, "cards": w.cards.size(), "boss": w.bosses >= 1, "deep": w.deep, "chasa": w.bosses >= 2, "used": w.used.duplicate(), "shards": w.shards }
+		"kills": w.kills, "cards": w.cards.size(), "boss": w.bosses >= 1, "deep": w.deep, "chasa": w.bosses >= 2, "used": w.used.duplicate(), "shards": w.shards, "boss_times": w.boss_times.duplicate() }
 
 
 static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -> String:
@@ -34,10 +37,13 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 		var row := []
 		var deeper := 0
 		var used := {} # object kind -> times it answered over these seeds (맵 상호작용)
+		var times := {} # boss kind -> its kill times over these seeds
 		var chasa := 0
 		for s in range(1, seeds + 1):
 			var r := play(s, b, cards_on, { "place": place })
 			deeper += int(r.deep)
+			for k in r.boss_times:
+				times[k] = times.get(k, []) + [r.boss_times[k]]
 			for k in r.used:
 				used[k] = used.get(k, 0) + r.used[k]
 			chasa += int(r.chasa)
@@ -55,5 +61,8 @@ static func run(build: Dictionary = {}, seeds := SEEDS, place := "sutgamagol") -
 			roundi(100.0 * won / seeds), ", ".join(where) if not where.is_empty() else "none", " ".join(row)])
 		lines.append("              저승 어귀: went in after %d of %d boss kills, downed 저승차사 in %d (%d%% of those that went in)  [W home, D fell deep, C 저승차사 down]" % [
 			deeper, won, chasa, roundi(100.0 * chasa / maxi(1, deeper))])
-		lines.append("              objects used: %s" % (", ".join(used.keys().map(func(k): return "%s %d" % [Config.OBJECTS[k].name, used[k]])) if not used.is_empty() else "none"))
+		for k in times:
+			var sum: float = times[k].reduce(func(a, b): return a + b, 0.0)
+			lines.append("              %s: fell %d times, mean %.0f s from its coming (%.0f-%.0f)" % [Config.ENEMIES[k].name, times[k].size(), sum / times[k].size(), times[k].min(), times[k].max()])
+		lines.append("              objects and terrain used: %s" % (", ".join(used.keys().map(func(k): return "%s %d" % [Config.OBJECTS[k].name if Config.OBJECTS.has(k) else USES.get(k, k), used[k]])) if not used.is_empty() else "none"))
 	return "\n".join(lines)

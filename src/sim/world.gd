@@ -66,6 +66,10 @@ var props: Array = [] # the segment's objects (맵 상호작용: Config.OBJECTS,
 var used := {} # object kind -> how often it answered a blow (or was stood on), for --balance
 var shards := 0 # 혼불 조각 from 장독, for 인연 (Config.SHARD)
 var shrine_used := false # the 성황당 돌탑 has given its blessing this expedition
+var puddles: Array = [] # the 물독's water on the ground: { pos, radius, left, douse }
+var boss_at := -1.0 # time the boss came, and fell (for --balance's kill times)
+var boss_down := -1.0
+var boss_times := {} # boss kind -> seconds from its coming to its fall
 var met := {} # the kinds downed this expedition (the codex's yokai)
 var ally = null # the support character (a Player driven by src/sim/ally.gd), or null
 var ally_down := 0 # steps until it gets up again
@@ -215,6 +219,14 @@ func begin_segment(i: int) -> void:
 		var o := Enemy.new(placed[k].pos, 1000 + k, placed[k].kind)
 		o.state = "ready"
 		props.append(o)
+	if seg.boss != "": # 보스전의 지형: the boss's ground in the middle (Field.arena)
+		var arena: Array = Field.arena(ground_place(), seed_value + (100 if deep else 0))
+		for k in arena.size():
+			var a := Enemy.new(arena[k].pos, 1100 + k, arena[k].kind)
+			a.state = "ready"
+			a.solid = arena[k].solid
+			props.append(a)
+	puddles = []
 	boss_due = seg.boss != ""
 	phase = "fight"
 	tell("segment", { "index": i })
@@ -350,6 +362,7 @@ func _spawn() -> void:
 		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0), tier().hp, false)
 		b.boss = true
 		tell("boss", { "pos": b.pos })
+		boss_at = time
 
 
 func _come(kind: String, at: Vector2, hp_mult: float, elite := false):
@@ -486,6 +499,8 @@ func _shots() -> void:
 		sh.pos += sh.dir * go
 		sh.left -= go
 		var ground: Vector2 = sh.pos + Vector2(0.0, 12.0) # where on the ground it flies over
+		if props.any(func(o): return o.solid and o.near(ground, sh.radius)): # 보스전의 지형: it ends on what is solid (striking it)
+			sh.done = true
 		var boost: float = 1.5 if card("charm_stack") > 0 and zones.any(func(z): return z.what == "seal" and in_zone(z, ground, 0.0)) else 1.0
 		for e in targets():
 			if e.dead or sh.hit.has(e) or not e.near(ground, sh.radius):
@@ -830,6 +845,8 @@ func _killed(e, dir: Vector2, s: Dictionary) -> void:
 		h.revive_hp = e.max_hp * Config.ENEMIES.hon.revive_hp
 	if e.boss:
 		bosses += 1
+		boss_down = time
+		boss_times[e.kind] = time - boss_at
 		if deep:
 			deep_passed += 1
 		else:
@@ -876,7 +893,7 @@ func thaw(e) -> void:
 func pick_attack(e) -> bool:
 	var to: Vector2 = player.pos - e.pos
 	var d := to.length()
-	var fit: Array = e.T.attacks.filter(func(a): return (not a.has("place") or a.place == options.place) and (a.do != "eat" or (e.layers < e.T.layers and _scrap_near(e) != null)) and d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
+	var fit: Array = e.T.attacks.filter(func(a): return (a.do != "dive" or _dive_ok(e)) and (not a.has("place") or a.place == options.place) and (a.do != "eat" or (e.layers < e.T.layers and _scrap_near(e) != null)) and d <= a.within and d >= a.get("beyond", 0.0) and e.cools.get(a.id, 0) == 0 and (a.get("below", 0.0) == 0.0 or e.hp <= e.max_hp * a.below))
 	if fit.is_empty():
 		return false
 	var row: Dictionary = fit[rng.index(fit.size())] if fit.size() > 1 else fit[0]
@@ -901,8 +918,9 @@ func warns_for(e, row: Dictionary, dir: Vector2) -> Array:
 			return [{ "shape": "circle", "pos": e.pos + dir * row.ahead, "radius": r }]
 		"pull", "spit", "jet":
 			return [{ "shape": "line", "pos": e.pos, "dir": dir, "length": row.length, "width": row.width }]
-		"dive":
-			return [{ "shape": "circle", "pos": player.pos, "radius": row.radius }]
+		"dive": # it comes up under him, or (where there are pools) in the open pool nearest him
+			var pool = _open_pool(player.pos)
+			return [{ "shape": "circle", "pos": pool.pos if pool != null else player.pos, "radius": row.radius }]
 		"coil":
 			return [{ "shape": "ring", "pos": player.pos, "radius": row.radius, "inner": row.inner }]
 		"blow":
@@ -940,7 +958,11 @@ func attack_step(e) -> void:
 			if e.t == a.telegraph:
 				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "chain" })
 				tell("chasa_chain", { "pos": e.pos })
-				if in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
+				var post = solid_hit(e.pos, player.pos, 2.0)
+				if in_shape(e.warns[0], player.pos, player.P.radius) and post != null: # a solid thing between: the chain winds round it
+					used.wrap = used.get("wrap", 0) + 1
+					tell("wrap", { "pos": post.pos })
+				elif in_shape(e.warns[0], player.pos, player.P.radius) and player.open():
 					_hurt_him(e.pos, a.damage)
 					player.grab(e, a)
 					tell("grab", { "pos": player.pos, "from": e.pos })
@@ -981,6 +1003,7 @@ func attack_step(e) -> void:
 				h["left"] = a.trap
 				h["what"] = "coil"
 				hazards.append(h)
+				_coil_catch(e, h)
 				_lands(e, e.warns, a)
 		"spin":
 			if e.t == a.telegraph:
@@ -1020,7 +1043,7 @@ func attack_step(e) -> void:
 			if e.t == a.telegraph:
 				_lands(e, e.warns, a)
 				for w in e.warns:
-					_burning(w, a.burn)
+					_burning(w, a.burn if e.doused == 0 else 0) # doused, its pillars leave no fire
 		"throw":
 			if e.t == a.throw_at and not e.thrown:
 				e.thrown = true
@@ -1032,6 +1055,14 @@ func attack_step(e) -> void:
 				var line: Dictionary = e.warns[0]
 				var from: Vector2 = e.pos
 				e.pos = (e.pos + line.dir * line.length / a.move).clamp(Config.FIELD.position, Config.FIELD.end)
+				var wall = solid_hit(from, e.pos, e.radius)
+				if wall != null: # it ran into something solid: the rush ends there (World._crash)
+					e.pos = solid_out(e.pos, e.radius)
+					_crash(e, wall)
+					if a.trail > 0 and e.doused == 0:
+						hazards.append({ "shape": "line", "pos": line.pos, "dir": line.dir, "length": line.pos.distance_to(e.pos),
+							"width": line.width * 0.4, "left": a.trail, "what": a.get("trail_what", "trail") })
+					return
 				if not e.get_meta("charged", false) and _segment_hits(from, e.pos, line.width / 2.0 + player.P.radius):
 					e.set_meta("charged", true)
 					_hurt_him(e.pos)
@@ -1039,7 +1070,7 @@ func attack_step(e) -> void:
 					_hurt_ally(e.pos)
 				if e.t == a.telegraph + a.move:
 					e.remove_meta("charged")
-					if a.trail > 0:
+					if a.trail > 0 and e.doused == 0: # in the 물독's water it leaves no fire
 						hazards.append({ "shape": "line", "pos": line.pos, "dir": line.dir, "length": line.pos.distance_to(e.pos),
 							"width": line.width * 0.4, "left": a.trail, "what": a.get("trail_what", "trail") })
 						tell("fire", { "pos": e.pos })
@@ -1441,6 +1472,10 @@ static func _blow(e, a: Dictionary = {}) -> int:
 
 ## 저승차사's names count down over his head; one lands where he is when it runs out, unless he is unhurtable then.
 func _marks() -> void:
+	if not marks.is_empty() and lit_near(player.pos): # in a lit 돌장승's light his name is wiped from the book
+		marks = []
+		used.erase_mark = used.get("erase_mark", 0) + 1
+		tell("erased", { "pos": player.pos })
 	for m in marks:
 		m.left -= 1
 		if m.left == 0:
@@ -1485,7 +1520,7 @@ static func reaction(kind: String, element: String) -> Dictionary:
 
 ## A blow lands on an object: if it is ready (and the blow is not an object's own), it answers by its reaction.
 func _struck(o, s: Dictionary, stops: bool) -> void:
-	if o.state != "ready" or s.get("from_object", false) or o.T.react == "shrine":
+	if o.state != "ready" or s.get("from_object", false) or o.T.react == "shrine" or o.T.react == "none": # 말뚝 and walls answer no blow
 		return
 	var spirit: String = s.get("spirit", "")
 	var r := reaction(o.kind, Config.SPIRITS[spirit].element if spirit != "" else "")
@@ -1510,6 +1545,9 @@ func _struck(o, s: Dictionary, stops: bool) -> void:
 			o.t = r.warn
 		"pool": # struck with water it freezes what stands in it (elites and bosses only slow, as ice does)
 			if r.freeze > 0:
+				o.state = "frozen" # and itself: no 이무기 dives in it a while
+				o.t = r.ice
+				used.ice = used.get("ice", 0) + 1
 				for e in enemies:
 					if not e.dead and e.pos.distance_to(o.pos) <= r.reach + e.radius:
 						if e.armored():
@@ -1524,11 +1562,21 @@ func _struck(o, s: Dictionary, stops: bool) -> void:
 			for e in enemies:
 				if not e.dead and in_arc(o.pos, dir, r.reach, r.half_arc, e.pos, e.radius):
 					e.hurt(0.0, o.pos, r.push)
+			var was: int = scraps.size()
+			scraps = scraps.filter(func(at): return not in_arc(o.pos, dir, r.reach, r.half_arc, at, 4.0)) # the floor's scraps blown away: none to eat
+			if scraps.size() < was:
+				used.blown = used.get("blown", 0) + was - scraps.size()
 			tell("blown", { "pos": o.pos })
 		"spill": # tipped over: a pool of molten iron that hurts only them
 			zones.append({ "pos": o.pos, "shape": "circle", "radius": r.reach, "length": 0.0, "width": 0.0, "dir": Vector2.RIGHT,
 				"left": r.left, "tick": r.tick, "next": 1, "damage": r.damage, "spec": OBJECT_BLOW, "what": "spill" })
 			tell("fire", { "pos": o.pos })
+		"douse": # the 물독 breaks: its water spreads; 화마 in it leaves no fire for a while
+			o.state = "broken"
+			puddles.append({ "pos": o.pos, "radius": r.splash, "left": r.puddle, "douse": r.douse })
+			tell("douse", { "pos": o.pos, "radius": r.splash })
+		"none":
+			o.state = "ready"
 		"lamp": # lit: while it burns no 혼 near it gets up and 어둑시니 shrinks
 			o.state = "lit"
 			o.t = r.lit
@@ -1541,6 +1589,12 @@ const OBJECT_BLOW := { "spirit": "", "trait": "", "pierce": false, "push": 0.0, 
 ## The objects' clocks: a warning that bursts, a lamp that burns out, a wait before one is ready again; the pool slows
 ## what stands in it; the 돌탑 counts the steps he stands on it.
 func _props() -> void:
+	for pd in puddles: # the 물독's water: what stands in it is doused
+		pd.left -= 1
+		for e in enemies:
+			if not e.dead and e.pos.distance_to(pd.pos) <= pd.radius + e.radius:
+				e.doused = maxi(e.doused, pd.douse)
+	puddles = puddles.filter(func(pd): return pd.left > 0)
 	for o in props:
 		var r: Dictionary = o.get_meta("r", o.T)
 		match o.state:
@@ -1565,11 +1619,17 @@ func _props() -> void:
 				if o.t <= 0:
 					o.state = "cool"
 					o.t = r.cool
+			"frozen":
+				o.t -= 1
+				if o.t <= 0:
+					o.state = "cool"
+					o.t = o.T.cool
 			"cool":
 				o.t -= 1
 				if o.t <= 0:
 					o.state = "ready"
-		if o.T.react == "pool":
+		o.coiled = maxi(0, o.coiled - 1)
+		if o.T.react == "pool" and o.state != "frozen":
 			for e in enemies:
 				if not e.dead and e.pos.distance_to(o.pos) <= o.T.reach + e.radius:
 					e.slow = maxf(e.slow, o.T.slow)
@@ -1589,3 +1649,88 @@ func _props() -> void:
 ## Whether a lit 돌장승 is near enough to at that a 혼 there cannot get up.
 func lit_near(at: Vector2) -> bool:
 	return props.any(func(o): return o.state == "lit" and o.pos.distance_to(at) <= o.get_meta("r", o.T).reach)
+
+
+# --- 보스전의 지형 (Config.ARENAS, CRASH, ARENA) ------------------------------------------------------------------
+
+## at pushed out of everything solid (radius r of its own), or at as it is.
+func solid_out(at: Vector2, r: float) -> Vector2:
+	for o in props:
+		if not o.solid:
+			continue
+		var d: Vector2 = at - o.pos
+		var most: float = o.radius + r
+		if d.length() < most:
+			at = o.pos + (d.normalized() if d != Vector2.ZERO else Vector2.RIGHT) * most
+	return at
+
+
+## The solid thing a body of radius r moving from a to b runs into, or null.
+func solid_hit(a: Vector2, b: Vector2, r: float):
+	for o in props:
+		if o.solid and Geometry2D.get_closest_point_to_segment(o.pos, a, b).distance_to(o.pos) < o.radius + r:
+			return o
+	return null
+
+
+## A rush ran into something solid (Config.CRASH, by who rushed and what it hit): it reels, loses its armour layers,
+## and the thing does its part.
+func _crash(e, o) -> void:
+	var row: Dictionary = Config.CRASH.get(e.kind, Config.CRASH["*"])
+	var r: Dictionary = row.get(o.kind, row.get("*", Config.CRASH["*"]["*"]))
+	e.state = "walk"
+	e.t = 0
+	e.warns = []
+	e.cool = e.T.cooldown
+	e.remove_meta("charged")
+	e.stunned = r.stun
+	for i in r.get("layer", 0):
+		if e.layers > 0: # 거대 불가사리 rammed a wall: a layer falls off, its scraps round it
+			_armour(e, e.layer_hp, o.pos, "crash", true, "")
+	match r.get("prop", ""):
+		"cool":
+			o.state = "cool"
+			o.t = maxi(o.T.cool, 1)
+		"crack":
+			o.cracks += 1
+	used.crash = used.get("crash", 0) + 1
+	tell("crash", { "pos": e.pos, "kind": o.kind })
+	tell("smash", { "pos": e.pos, "radius": e.radius })
+
+
+## 이무기's coil round him: caught round a 말뚝 on its ring, its body is wound there and it is bound a while.
+func _coil_catch(e, ring: Dictionary) -> void:
+	var mid: float = ring.radius * (1.0 + ring.inner) / 2.0
+	for o in props:
+		if o.kind == "post" and absf(o.pos.distance_to(ring.pos) - mid) <= Config.ARENA.coil_catch + o.radius:
+			e.stunned = Config.ARENA.coil_stun
+			o.coiled = Config.ARENA.coil_stun
+			used.coil = used.get("coil", 0) + 1
+			tell("coiled", { "pos": o.pos })
+			return
+
+
+## Pools not frozen, the one nearest at, or null (none where there are no pools at all: then it dives anywhere).
+func _open_pool(at: Vector2):
+	var best = null
+	for o in props:
+		if o.kind == "pool" and o.state != "frozen" and (best == null or o.pos.distance_to(at) < best.pos.distance_to(at)):
+			best = o
+	return best
+
+
+## Whether 이무기 may dive now: anywhere where there are no pools; where there are, only from inside an open one.
+func _dive_ok(e) -> bool:
+	if not props.any(func(o): return o.kind == "pool"):
+		return true
+	var pool = _open_pool(e.pos)
+	return pool != null and e.pos.distance_to(pool.pos) <= pool.T.reach + e.radius
+
+
+## Where an enemy walks to: him, or (이무기 with its dive ready, where there are pools) the open pool nearest it.
+func goal(e) -> Vector2:
+	if e.T.attacks.any(func(a): return a.do == "dive") and e.cools.get("dive", 0) == 0 and props.any(func(o): return o.kind == "pool"):
+		var pool = _open_pool(e.pos)
+		if pool != null and e.pos.distance_to(pool.pos) > pool.T.reach * 0.5:
+			return pool.pos
+	return player.pos

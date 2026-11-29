@@ -166,7 +166,7 @@ static func names() -> Array:
 	out.append_array(PLACE_FX)
 	out.append_array(UNDERWORLD_FX)
 	out.append_array(DETAIL_FX)
-	out.append_array(["sut_kiln", "jeo_jangseung"]) # the objects that use drawings there are (맵 상호작용)
+	out.append_array(OBJ_ART) # the objects (art-9.md)
 	for shape in WARN_SHAPES:
 		out.append_array(["warn_%s_fill" % shape, "warn_%s_rim" % shape])
 	for place in Config.PLACES:
@@ -430,6 +430,8 @@ func draw(canvas: CanvasItem, world) -> void:
 		_zone(canvas, z, world.steps)
 	for h in world.hazards:
 		_hazard(canvas, h, world.steps)
+	for pd in world.puddles:
+		_puddle(canvas, pd)
 	for o in world.props:
 		_prop(canvas, o, world.steps)
 	for e in world.enemies:
@@ -961,64 +963,93 @@ func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	var weight := texture("chasa_weight")
 	canvas.draw_texture(weight, (b - weight.get_size() / 2.0).round())
 
-
 ## An object (맵 상호작용): plain shapes until art draws them (docs/shots/map-objects.md names the sprites wanted), the
-## 숯가마 and 돌장승 in the drawings that are there. Its state shows: ready (a faint ring under the ones that answer a
-## blow), warning (the burst's circle filling), lit, cooling (dimmed), broken.
+## An object (맵 상호작용, 보스전의 지형) in art A9's drawings (art-9.md), its state showing: ready (a faint ring under
+## the ones that answer a blow), warning, lit, frozen, cooling, broken; 이무기's body wound round a 말뚝, a wall's cracks.
+## Each stands with its feet on its place (OBJ_FEET where they are not at the bottom middle); a pool lies centred on it.
 const OBJ_READY := Color(1.0, 0.95, 0.8, 0.35)
-const OBJ_DIM := Color(0.55, 0.55, 0.6, 1.0)
+const OBJ_TICK := { "jar": 60, "shrine": 8, "pool": 10, "lamp": 6, "cauldron": 12, "waterjar": 20 }
+const OBJ_FEET := { "kiln": Vector2(24, 33) } # art-9.md: the 숯가마's mouth in front of where it stands
+const PUDDLE := Color(0.45, 0.65, 0.9, 0.35)
+const OBJ_ART := ["obj_jar_ready0", "obj_jar_ready1", "obj_jar_broken", "obj_shrine_ready0", "obj_shrine_ready1", "obj_shrine_ready2",
+	"obj_shrine_ready3", "obj_shrine_pray0", "obj_shrine_pray1", "obj_shrine_used", "obj_kiln_ready", "obj_kiln_warn0", "obj_kiln_warn1",
+	"obj_kiln_warn2", "obj_kiln_cool", "obj_pool_ready0", "obj_pool_ready1", "obj_pool_ready2", "obj_pool_ready3", "obj_pool_frozen",
+	"obj_pool_cool", "obj_bellows_ready", "obj_bellows_blow0", "obj_bellows_blow1", "obj_bellows_blow2", "obj_bellows_cool",
+	"obj_cauldron_ready0", "obj_cauldron_ready1", "obj_cauldron_cool", "obj_lamp_ready", "obj_lamp_lit0", "obj_lamp_lit1", "obj_lamp_lit2",
+	"obj_lamp_lit3", "obj_lamp_cool", "obj_waterjar_ready0", "obj_waterjar_ready1", "obj_waterjar_broken", "obj_post_ready",
+	"obj_post_coiled", "obj_wall_ready", "obj_wall_hit0", "obj_wall_cracked"]
+
+
+## The drawing an object shows now.
+static func prop_frame(o, steps: int) -> String:
+	var tick: int = (steps + o.id * 7) / OBJ_TICK.get(o.kind, 10)
+	match o.kind:
+		"jar":
+			return "obj_jar_broken" if o.state == "broken" else "obj_jar_ready%d" % (1 if tick % 8 == 0 else 0)
+		"shrine":
+			if o.state == "broken":
+				return "obj_shrine_used"
+			return "obj_shrine_pray%d" % (tick % 2) if o.t > 0 else "obj_shrine_ready%d" % (tick % 4)
+		"kiln":
+			if o.state == "warn":
+				var r: Dictionary = o.get_meta("r", o.T)
+				return "obj_kiln_warn%d" % mini(2, int(3.0 * (1.0 - float(o.t) / r.warn)))
+			return "obj_kiln_cool" if o.state == "cool" else "obj_kiln_ready"
+		"pool":
+			match o.state:
+				"frozen":
+					return "obj_pool_frozen"
+				"cool":
+					return "obj_pool_cool"
+			return "obj_pool_ready%d" % (tick % 4)
+		"bellows":
+			if o.state == "cool":
+				var since: int = o.T.cool - o.t
+				return "obj_bellows_blow%d" % mini(2, since / 4) if since < 12 else "obj_bellows_cool"
+			return "obj_bellows_ready"
+		"cauldron":
+			return "obj_cauldron_cool" if o.state == "cool" else "obj_cauldron_ready%d" % (tick % 2)
+		"lamp":
+			match o.state:
+				"lit":
+					return "obj_lamp_lit%d" % (tick % 4)
+				"cool":
+					return "obj_lamp_cool"
+			return "obj_lamp_ready"
+		"waterjar":
+			return "obj_waterjar_broken" if o.state == "broken" else "obj_waterjar_ready%d" % (tick % 2)
+		"post":
+			return "obj_post_coiled" if o.coiled > 0 else "obj_post_ready"
+		"wall":
+			return ["obj_wall_ready", "obj_wall_hit0", "obj_wall_cracked"][mini(o.cracks, 2)]
+	return "obj_jar_ready0"
 
 
 func _prop(canvas: CanvasItem, o, steps: int) -> void:
 	var r: Dictionary = o.get_meta("r", o.T)
-	var dim: Color = OBJ_DIM if o.state == "cool" or o.state == "broken" else Color.WHITE
-	if o.state == "ready" and o.T.react != "shrine":
+	if o.state == "ready" and not ["shrine", "post", "wall"].has(o.kind):
 		canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, o.radius + 5.0, 0.0, TAU, 32, OBJ_READY, 1.5)
 		canvas.draw_set_transform(Vector2.ZERO)
-	match o.kind:
-		"jar":
-			if o.state == "broken":
-				for k in 3:
-					canvas.draw_circle(o.pos + Vector2.from_angle(k * 2.1) * 6.0, 2.5, Color("#5a3a26"))
-			else:
-				canvas.draw_circle(o.pos + Vector2(0, -6), 9.0, Color("#3b2618"))
-				canvas.draw_circle(o.pos + Vector2(0, -7), 7.5, Color("#6e4529"))
-				canvas.draw_rect(Rect2(o.pos + Vector2(-4, -16), Vector2(8, 3)), Color("#2a1a10"))
-		"shrine":
-			var c := Color("#8d8a86") * dim
-			for k in 3:
-				canvas.draw_circle(o.pos + Vector2(0, -4 - k * 7), 9.0 - k * 2.0, c.darkened(0.15 * k))
-			if o.state == "ready" and o.t > 0: # how long he has stood on it
-				canvas.draw_arc(o.pos + Vector2(0, -12), 18.0, -PI / 2.0, -PI / 2.0 + TAU * float(o.t) / o.T.stand, 32, Color("#ffd96b"), 2.0)
-		"kiln":
-			var kiln := texture("sut_kiln")
-			canvas.draw_texture(kiln, (o.pos - Vector2(kiln.get_width() / 2.0, kiln.get_height() - 6.0)).round(), dim)
-			if o.state == "warn":
-				_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": r.reach }, 1.0 - float(o.t) / r.warn)
-		"pool":
-			var water := Color(0.35, 0.6, 0.85, 0.45) if o.state != "cool" else Color(0.75, 0.85, 0.95, 0.4)
-			canvas.draw_set_transform(o.pos.round(), 0.0, Vector2(1.0, 0.55))
-			canvas.draw_circle(Vector2.ZERO, o.T.reach, water)
-			canvas.draw_arc(Vector2.ZERO, o.T.reach, 0.0, TAU, 40, Color(0.8, 0.9, 1.0, 0.5), 1.5)
-			canvas.draw_set_transform(Vector2.ZERO)
-		"bellows":
-			canvas.draw_rect(Rect2(o.pos + Vector2(-12, -14), Vector2(18, 12)), Color("#6b4a2e") * dim)
-			canvas.draw_rect(Rect2(o.pos + Vector2(6, -10), Vector2(10, 4)), Color("#8e9097") * dim)
-		"cauldron":
-			if o.state == "cool":
-				canvas.draw_circle(o.pos + Vector2(4, -4), 9.0, Color("#3c3c42"))
-			else:
-				canvas.draw_circle(o.pos + Vector2(0, -8), 11.0, Color("#2c2c32"))
-				canvas.draw_circle(o.pos + Vector2(0, -10), 7.0, Color("#ff8a3a"))
-		"lamp":
-			var post := texture("jeo_jangseung")
-			if o.state == "lit": # its fire: no 혼 gets up within reach
-				canvas.draw_circle(o.pos + Vector2(0, -20), 10.0, Color(1.0, 0.85, 0.45, 0.45))
-				canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
-				canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)
-				canvas.draw_set_transform(Vector2.ZERO)
-			canvas.draw_texture(post, (o.pos - Vector2(post.get_width() / 2.0, post.get_height())).round(), dim)
+	var tex := texture(prop_frame(o, steps))
+	var size := tex.get_size()
+	var feet: Vector2 = size / 2.0 if o.kind == "pool" else OBJ_FEET.get(o.kind, Vector2(size.x / 2.0, size.y - 1.0))
+	if o.kind == "shrine" and o.state == "ready" and o.t > 0: # how long he has stood on it
+		canvas.draw_arc(o.pos + Vector2(0, -18), 22.0, -PI / 2.0, -PI / 2.0 + TAU * float(o.t) / o.T.stand, 32, Color("#ffd96b"), 2.0)
+	canvas.draw_texture(tex, (o.pos - feet).round())
+	if o.kind == "kiln" and o.state == "warn":
+		_warning(canvas, { "shape": "circle", "pos": o.pos, "radius": r.reach }, 1.0 - float(o.t) / r.warn)
+	if o.kind == "lamp" and o.state == "lit": # its light: no 혼 gets up in it, and 저승차사's name is wiped
+		canvas.draw_set_transform(o.pos.round(), 0.0, ELITE_RING)
+		canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)
+		canvas.draw_set_transform(Vector2.ZERO)
+
+
+## The 물독's water on the ground while it lasts (화마 in it leaves no fire).
+func _puddle(canvas: CanvasItem, pd: Dictionary) -> void:
+	canvas.draw_set_transform(pd.pos.round(), 0.0, Vector2(1.0, 0.55))
+	canvas.draw_circle(Vector2.ZERO, pd.radius, Color(PUDDLE, PUDDLE.a * clampf(pd.left / 60.0, 0.0, 1.0)))
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## What a spirit leaves under an enemy (art-detail.md): the slow's ring at its feet, the gust behind it while it reels.

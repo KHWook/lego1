@@ -358,6 +358,11 @@ func _shot_now() -> bool:
 		if k == "cauldron":
 			return world.zones.any(func(z): return z.what == "spill" and z.left < z.get("total", 9999) and world.props.any(func(o): return o.kind == "cauldron" and o.state == "cool" and o.t < o.T.cool - 40))
 		return (k == "jar" or k == "pool" or k == "bellows") and world.events.any(func(e): return e.kind == "object" and e.get("what", "") == "" and e.pos != null and world.props.any(func(o): return o.kind == k and o.pos == e.pos))
+	if shot_at.begins_with("arena:"): # a boss using its ground (보스전의 지형): crash, coiled, wrap, erased, douse
+		var ev := shot_at.substr(6)
+		if ev == "crash": # a boss's rush run into the ground (not an elite's)
+			return world.events.any(func(e): return e.kind == ev) and world.enemies.any(func(e): return e.boss and e.stunned > 0)
+		return world.events.any(func(e): return e.kind == ev)
 	if shot_at == "choice":
 		return world.phase == "choice"
 	if shot_at.begins_with("deep:"): # some way into 저승 어귀's Nth segment

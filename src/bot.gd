@@ -45,6 +45,12 @@ const OBJECT_CROWD := 2 # a place object is worth striking when this many enemie
 const JAR_CALM := 120.0 # it breaks a 장독 or stands on the 돌탑 only with no enemy this near
 const JAR_ON_WAY := 80.0 # at full hp it breaks a 장독 only this near
 const OBJECT_SHOT := 140.0 # a shooter strikes an object from no further than this
+## 보스전의 지형: the rushes and chains it hides from behind something solid, by boss (the attack, and how many steps
+## before it may come again it goes to hide); how near the spot counts as there.
+const LURE := { "hwama": "charge", "gb": "roll", "chasa": "chain" }
+const LURE_SOON := 60
+const HIDE_NEAR := 10.0
+const AROUND := 36.0 # px ahead it looks for something solid in its way
 
 
 func frame(w) -> InputFrame:
@@ -59,6 +65,11 @@ func frame(w) -> InputFrame:
 	if w.phase != "fight":
 		return f
 	var p = w.player
+	if not w.marks.is_empty(): # 보스전의 지형: in a lit 돌장승's light the name is wiped; strike one to light it
+		var lamp = _light(w, p)
+		if lamp != null and lamp.state == "lit" and lamp.pos.distance_to(p.pos) > lamp.get_meta("r", lamp.T).reach * 0.6:
+			_steer(f, _around(w, p, lamp.pos - p.pos))
+			return f
 	var saving := false # a name is written over him: the roll is kept for it
 	for m in w.marks:
 		if m.left <= MARK_ROLL and m.left > 2 and p.roll_cool == 0:
@@ -98,7 +109,12 @@ func frame(w) -> InputFrame:
 			else:
 				f.held["attack"] = true
 		elif p.action != "attack" or p.act_t > main.lock:
-			_steer(f, at)
+			_steer(f, _around(w, p, at))
+		return f
+	var hide = _hide_spot(w, p) # 보스전의 지형: behind something solid when the boss's rush or chain is about to come
+	if hide != null:
+		if p.pos.distance_to(hide) > HIDE_NEAR:
+			_steer(f, _around(w, p, hide - p.pos))
 		return f
 	var foe = _nearest(p.pos, w.enemies)
 	if foe != null and foe.boss and foe.hardened > 0: # a 풀무 귀신 keeps the boss hard: the others first
@@ -131,7 +147,7 @@ func frame(w) -> InputFrame:
 	if p.action != "attack" or p.act_t > main.lock:
 		var turns: Array = [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0] if main.kind == "melee" else [0.0] # a melee one goes round the danger in the way; a shooter waits
 		for turn in turns:
-			var dir: Vector2 = to.normalized().rotated(turn)
+			var dir: Vector2 = _around(w, p, to).normalized().rotated(turn)
 			if not _unsafe(w, p, p.pos + dir * PROBE) and Config.FIELD.grow(-4.0).has_point(p.pos + dir * PROBE):
 				_steer(f, dir)
 				break
@@ -336,8 +352,10 @@ static func _object_to_use(w, p):
 				worth = calm
 			"break": # a 장독 when hurt, or on the way
 				worth = calm and (p.hp < p.max_hp or d <= JAR_ON_WAY)
+			"pool": # against 이무기 with water in his main attack: freeze its pools
+				worth = p.skills[0].spirit == "water" and w.enemies.any(func(e): return e.kind == "imugi" and not e.dead)
 			"lamp":
-				worth = w.enemies.any(func(e): return (e.kind == "hon" or e.kind == "eod") and e.pos.distance_to(o.pos) <= o.T.reach)
+				worth = not w.marks.is_empty() or w.enemies.any(func(e): return (e.kind == "hon" or e.kind == "eod") and e.pos.distance_to(o.pos) <= o.T.reach)
 			_:
 				var reach: float = o.T.get("reach", 60.0)
 				worth = w.enemies.filter(func(e): return not e.dead and e.pos.distance_to(o.pos) <= reach).size() >= OBJECT_CROWD
@@ -345,3 +363,44 @@ static func _object_to_use(w, p):
 			best = o
 			best_d = d
 	return best
+
+
+## Where to stand behind something solid from the boss when its rush or chain is about to come (LURE), or null: the
+## nearest solid thing within reach, on its far side from the boss. Not while the boss is in that attack already (the
+## escape answers that) nor when it is near.
+static func _hide_spot(w, p):
+	for b in w.enemies:
+		if not b.boss or b.dead or not LURE.has(b.kind) or b.state == "attack" or b.cools.get(LURE[b.kind], 0) > LURE_SOON or b.pos.distance_to(p.pos) < 100.0:
+			continue
+		var best = null
+		for o in w.props:
+			if o.solid and o.pos.distance_to(p.pos) < 220.0 and (best == null or o.pos.distance_to(p.pos) < best.pos.distance_to(p.pos)):
+				best = o
+		if best == null:
+			return null
+		var spot: Vector2 = best.pos + (best.pos - b.pos).normalized() * (best.radius + p.P.radius + 8.0)
+		return spot if Config.FIELD.grow(-8.0).has_point(spot) else null
+	return null
+
+
+## The lit 돌장승 to step into, else one ready to strike (melee only), or null.
+static func _light(w, p):
+	var best = null
+	for o in w.props:
+		if o.kind == "lamp" and (o.state == "lit" or (o.state == "ready" and p.skills[0].kind == "melee")) and (best == null or o.pos.distance_to(p.pos) < best.pos.distance_to(p.pos)):
+			best = o
+	return best if best != null and best.state == "lit" else null
+
+
+## The way toward dir, turned round anything solid within AROUND px ahead (the side nearer the way it wants).
+static func _around(w, p, dir: Vector2) -> Vector2:
+	if dir == Vector2.ZERO:
+		return dir
+	var ahead: Vector2 = dir.normalized() * AROUND
+	var o = w.solid_hit(p.pos, p.pos + ahead, p.P.radius)
+	if o == null:
+		return dir
+	var side: Vector2 = dir.normalized().orthogonal()
+	if side.dot(p.pos - o.pos) < 0.0:
+		side = -side
+	return (dir.normalized() + side * 1.5).normalized() * dir.length()
