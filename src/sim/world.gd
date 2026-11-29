@@ -384,7 +384,7 @@ func _segment_over() -> void:
 
 # --- His skills -----------------------------------------------------------------------------------------------
 
-## Where a skill from from facing face goes (docs/CONCEPT.md, 조작): toward the nearest enemy within range_px and
+## Where a skill from from facing face goes (docs/CONCEPT.md, 조작): toward the nearest enemy (else object) within range_px and
 ## Config.AIM.cone of the facing, turned at most Config.AIM.bend from it; the facing itself when there is none.
 func aim(from: Vector2, face: Vector2, range_px: float) -> Vector2:
 	var best = null
@@ -395,6 +395,13 @@ func aim(from: Vector2, face: Vector2, range_px: float) -> Vector2:
 		if d < best_d and d <= range_px and d > 0.0 and absf(face.angle_to(to)) <= Config.AIM.cone:
 			best = e
 			best_d = d
+	if best == null: # no enemy in reach: the nearest object that answers a blow (맵 상호작용; enemies always first)
+		for o in props:
+			var to: Vector2 = o.pos - from
+			var d := to.length()
+			if o.state == "ready" and o.T.react != "shrine" and d < best_d and d <= range_px and d > 0.0 and absf(face.angle_to(to)) <= Config.AIM.cone:
+				best = o
+				best_d = d
 	if best == null:
 		return face
 	var turn := clampf(face.angle_to(best.pos - from), -Config.AIM.bend, Config.AIM.bend)
@@ -685,7 +692,7 @@ func strike(e, amount: float, s: Dictionary, from_pos: Vector2, push: float, wha
 		if stops:
 			freeze = maxi(freeze, Config.FREEZE.kill)
 	else:
-		tell("hit", { "pos": e.pos, "dir": dir, "what": what, "element": spirit })
+		tell("hit", { "pos": e.pos, "dir": dir, "what": what, "element": spirit, "form": s.get("form", "") })
 		if stops:
 			freeze = maxi(freeze, Config.FREEZE.hit)
 

@@ -318,9 +318,9 @@ static func equip(p) -> void:
 ## when no enemy is near; a place object that answers a blow (Config.OBJECTS) when enough enemies stand within its
 ## reach (for a 돌장승, any 혼 or 어둑시니). Only ones within OBJECT_NEAR.
 static func _object_to_use(w, p):
-	if p.skills[0].kind != "melee": # a shot, a rain or a seal goes where the aim turns it (to an enemy): it uses only the 돌탑
+	if p.skills[0].kind != "melee": # a shooter: the aim turns to an object only with no enemy in reach, so the 돌탑 and 장독 when calm
 		for o in w.props:
-			if o.T.react == "shrine" and o.state == "ready" and o.pos.distance_to(p.pos) <= OBJECT_NEAR and not w.enemies.any(func(e): return not e.dead and e.kind != "hon" and e.pos.distance_to(p.pos) <= JAR_CALM):
+			if (o.T.react == "shrine" or o.T.react == "break") and o.state == "ready" and o.pos.distance_to(p.pos) <= OBJECT_NEAR and not w.enemies.any(func(e): return not e.dead and e.kind != "hon" and e.pos.distance_to(p.pos) <= JAR_CALM):
 				return o
 		return null
 	var calm: bool = not w.enemies.any(func(e): return not e.dead and e.kind != "hon" and e.pos.distance_to(p.pos) <= JAR_CALM)

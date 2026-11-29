@@ -452,7 +452,7 @@ const ARMOR_ICE_SLOW := 0.6
 const PLACES := {
 	"sutgamagol": { "name": "숯가마골", "strong": "fire", "weak": "water", "resist": 0.75, "suffer": 1.25,
 		"colour": Color("#ff8a3a"), "tier": 1, "ground": "sut", "decals": ["sut_ash", "sut_coal", "sut_grass", "sut_ember", "sut_scorch"],
-		"props": ["sut_kiln", "sut_woodpile", "sut_tree"], "fog": "" },
+		"props": ["sut_woodpile", "sut_tree"], "fog": "" }, # no 숯가마 among them: only the one that answers a blow looks like one (맵 상호작용)
 	"mulangae": { "name": "물안개 나루", "strong": "water", "weak": "", "resist": 0.75, "suffer": 1.25,
 		"colour": Color("#6ac4ff"), "tier": 2, "ground": "naru", "decals": ["naru_reeds", "naru_plank", "naru_post", "naru_pebbles"],
 		"props": [], "fog": "naru_fog" },
@@ -466,8 +466,8 @@ const PLACES := {
 }
 ## What each tier does to a place's waves: the enemies' hp, the gaps between them (shorter is more), how many more
 ## can be up at once.
-const TIERS := { 1: { "hp": 1.0, "gap": 1.0, "alive": 0 }, 2: { "hp": 1.4, "gap": 0.9, "alive": 1 }, 3: { "hp": 1.4, "gap": 0.88, "alive": 1 },
-	4: { "hp": 1.8, "gap": 0.72, "alive": 3 } }
+const TIERS := { 1: { "hp": 1.0, "gap": 0.8, "alive": 2 }, 2: { "hp": 1.4, "gap": 0.81, "alive": 2 }, 3: { "hp": 1.4, "gap": 0.79, "alive": 2 },
+	4: { "hp": 1.8, "gap": 0.65, "alive": 4 } }
 
 ## One expedition (docs/CONCEPT.md, 원정의 구조): 5 segments, the last with the boss. Each segment's wave: enemies
 ## come from the field's edges at times drawn from the seed, the first at WAVE.first s, then gaps from gap[0] s
@@ -589,7 +589,7 @@ const FILLERS := {
 ## "lamp" (lit for lit steps: within reach no 혼 gets up and 어둑시니 shrinks), "shrine" (stood on stand steps: three
 ## blessings to choose from, once an expedition). The kinds are drawn plainly until art draws them (docs/shots/map-objects.md).
 const OBJECTS := {
-	"jar": { "name": "장독", "react": "break", "radius": 10.0, "cool": 0, "heal": 1, "heal_chance": 0.4, "spirit": {} },
+	"jar": { "name": "장독", "react": "break", "radius": 10.0, "cool": 0, "heal": 1, "heal_chance": 0.2, "spirit": {} },
 	"shrine": { "name": "성황당 돌탑", "react": "shrine", "radius": 22.0, "cool": 0, "stand": 120, "spirit": {} },
 	"kiln": { "name": "숯가마", "react": "burst", "radius": 16.0, "cool": 600, "warn": 36, "reach": 70.0, "damage": 2.0,
 		"burn": 180, "burn_dps": 0.5, "spirit": { "fire": { "reach": 1.5, "damage": 1.5 } } },
@@ -606,7 +606,7 @@ const OBJECTS := {
 ## the boss's), and where they go: in from the field's edge by band px (clear of where the waves come in), not within
 ## clear of where he starts nor apart of one another, spots of them (the ground's props take the ones left).
 const FIELD_OBJECTS := { "own": { "sutgamagol": ["kiln"], "mulangae": ["pool"], "soebu": ["bellows", "cauldron"], "jeo": ["lamp"] },
-	"jars": [2, 1], "shrine": 2, "band": [44.0, 130.0], "clear": 150.0, "apart": 110.0, "spots": 9 }
+	"jars": [1, 1], "shrine": 2, "band": [44.0, 130.0], "clear": 150.0, "apart": 110.0, "spots": 9 }
 ## The 성황당 돌탑's blessings (for the expedition): speed (his speed, like 짚신), cooldown (his skill's, a share
 ## less), hp (his most hp, and that much healed).
 const BLESSINGS := {
