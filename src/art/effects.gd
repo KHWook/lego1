@@ -6,6 +6,7 @@
 extends RefCounted
 
 const Config := preload("res://src/sim/config.gd")
+const Sprites := preload("res://src/art/sprites.gd")
 
 const SPARK := Color("#fff4c8")
 const SPARK_HOT := Color("#ffd34d")
@@ -15,7 +16,9 @@ const HURT := Color("#ffffff")
 const FROST := Color("#bfe8ff")
 const HEAL := Color("#9cf08a")
 const RING_LIFE := 0.22 # s a burst's ring shows, growing to its radius
-const LINE_LIFE := 0.12 # s a metal chain's line shows
+const LINE_LIFE := 8.0 / 60.0 # s a metal chain shows (art-detail.md: fx_el_bolt, about 8 ticks; fx_el_spark where it lands)
+const FAST_LIFE := 6.0 / 60.0 # s a 빠르게 blow's marks show where it landed (fx_form_fast)
+const BOLT := 16.0 # px a bolt link covers
 const RING := Color(1.0, 0.96, 0.85)
 ## kind -> [how many, speed px/s from, to, life s from, to, size px, drag a step, colours, spread radians either side]
 const KINDS := {
@@ -34,6 +37,8 @@ const STEP := 1.0 / 60.0
 var particles: Array = [] # { pos, vel, life, left, size, drag, color }
 var rings: Array = [] # { pos, radius, left, color }: where something burst
 var lines: Array = [] # { from, to, left }: metal chains
+var marks: Array = [] # { pos, dir, left, color }: where a 빠르게 blow landed
+var textures := {}
 var shake := 0.0
 var _seed := 12345
 
@@ -51,6 +56,8 @@ func step(world) -> void:
 		match ev.kind:
 			"hit":
 				_burst("spark", ev.pos, ev.dir, _colour(ev.element))
+				if ev.get("form", "") == "fast":
+					marks.append({ "pos": ev.pos, "dir": ev.dir, "left": FAST_LIFE, "color": _colour(ev.element) })
 			"kill":
 				_burst("burst", ev.pos, ev.dir)
 				_burst("spark", ev.pos, ev.dir)
@@ -83,6 +90,9 @@ func step(world) -> void:
 		r.left -= STEP
 	for l in lines:
 		l.left -= STEP
+	for m in marks:
+		m.left -= STEP
+	marks = marks.filter(func(m): return m.left > 0.0)
 	rings = rings.filter(func(r): return r.left > 0.0)
 	lines = lines.filter(func(l): return l.left > 0.0)
 
@@ -117,5 +127,24 @@ func draw(canvas: CanvasItem) -> void:
 		canvas.draw_set_transform(r.pos.round(), 0.0, Vector2(1.0, 0.6))
 		canvas.draw_arc(Vector2.ZERO, r.radius * (0.4 + 0.6 * done), 0.0, TAU, 32, Color(c, 1.0 - done), 2.0)
 		canvas.draw_set_transform(Vector2.ZERO)
-	for l in lines:
-		canvas.draw_line(l.from + Vector2(0.0, -10.0), l.to + Vector2(0.0, -10.0), Color(Config.SPIRITS.metal.color, l.left / LINE_LIFE), 2.0)
+	for l in lines: # the metal chain: bolt links from one to the next, a spark on the one it reached
+		var a: Vector2 = l.from + Vector2(0.0, -10.0)
+		var b: Vector2 = l.to + Vector2(0.0, -10.0)
+		var frame: int = int((1.0 - l.left / LINE_LIFE) * 2.0) % 2
+		var bolt := _texture("fx_el_bolt%d" % frame)
+		canvas.draw_set_transform(a.round(), (b - a).angle())
+		for i in maxi(1, int(a.distance_to(b) / BOLT)):
+			canvas.draw_texture(bolt, Vector2(i * BOLT, -bolt.get_height() / 2.0))
+		canvas.draw_set_transform(Vector2.ZERO)
+		canvas.draw_texture(_texture("fx_el_spark%d" % frame), (b - Vector2(5.0, 5.0)).round())
+	for m in marks: # 빠르게: two short lines where the blow landed, the spirit's colour on the white
+		canvas.draw_set_transform((m.pos + Vector2(0.0, -10.0)).round(), m.dir.angle())
+		var fast := _texture("fx_form_fast")
+		canvas.draw_texture(fast, -fast.get_size() / 2.0, Color.WHITE.lerp(m.color, 0.5) if m.color != null else Color.WHITE)
+		canvas.draw_set_transform(Vector2.ZERO)
+
+
+func _texture(name: String) -> ImageTexture:
+	if not textures.has(name):
+		textures[name] = ImageTexture.create_from_image(Sprites.image(name))
+	return textures[name]

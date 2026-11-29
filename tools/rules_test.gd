@@ -361,8 +361,8 @@ static func _wave() -> Array:
 	for i in roundi(seg.length / Config.STEP):
 		a.step(f)
 		most = maxi(most, a.enemies.filter(func(e): return not e.elite).size())
-	if most != seg.alive:
-		out.append("wave: at most %d enemies were on the field, not %d" % [most, seg.alive])
+	if most != seg.alive + a.tier().alive: # the segment's number, and its place's tier's more
+		out.append("wave: at most %d enemies were on the field, not %d" % [most, seg.alive + a.tier().alive])
 	return out
 
 

@@ -89,6 +89,15 @@ const UNDERWORLD_FX := ["hon_float0", "hon_float1", "hon_float2", "hon_float3", 
 const CHASA_FX := { "sutgamagol": "fire", "mulangae": "water", "soebu": "metal" } # its cast's look, by the place it came through
 const CHASA_FX_AT := Vector2(8.0, 4.0) # where on its 64 px frame the cast's look goes
 const RIM := Color(0.72, 0.85, 1.0, 0.55) # 저승차사's faint rim (자는 동안 정한 것, A6): pale blue, one pixel
+## art-detail.md: what a spirit leaves on an enemy (its own colours, about 6 ticks a frame), the forms' trails (white,
+## tinted by the spirit: Painter.tint) and the spirits' flecks scattered on them.
+const DETAIL_FX := ["fx_el_burn0", "fx_el_burn1", "fx_el_burn2", "fx_el_slow0", "fx_el_slow1", "fx_el_freeze0", "fx_el_freeze1",
+	"fx_el_gust0", "fx_el_gust1", "fx_el_gust2", "fx_el_bolt0", "fx_el_bolt1", "fx_el_spark0", "fx_el_spark1", "fx_form_wide",
+	"fx_form_pierce", "fx_form_multi", "fx_form_fast", "fx_fleck_fire0", "fx_fleck_fire1", "fx_fleck_water0", "fx_fleck_water1",
+	"fx_fleck_wood0", "fx_fleck_wood1", "fx_fleck_metal0", "fx_fleck_metal1"]
+const EL_TICK := 6 # steps an element effect's frame shows
+const GUST_KNOCK := 30.0 # a push this hard (px/s, still) shows the gust behind it
+const MULTI_SHOWN := 24.0 # px a 여러 갈래 shot has flown while its fork shows at the hand
 const UNDER_RIM := Color(0.5, 0.74, 1.0, 0.7) # a 저승 물든 one's: colder and plainer, so it reads as of that side
 const AROUND := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 const WARN_RIM := 2.0 # a warning's rim, in pixels, whatever its size
@@ -156,6 +165,8 @@ static func names() -> Array:
 	out.append_array(IMUGI_PARTS)
 	out.append_array(PLACE_FX)
 	out.append_array(UNDERWORLD_FX)
+	out.append_array(DETAIL_FX)
+	out.append_array(["sut_kiln", "jeo_jangseung"]) # the objects that use drawings there are (맵 상호작용)
 	for shape in WARN_SHAPES:
 		out.append_array(["warn_%s_fill" % shape, "warn_%s_rim" % shape])
 	for place in Config.PLACES:
@@ -475,6 +486,7 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		var hon := texture("hon_float%d" % frame_at(Sprites.HON_TIMING.float, steps + e.id * 5, true))
 		canvas.draw_texture(hon, (e.pos - Vector2(hon.get_width() / 2.0, hon.get_height())).round())
 		return
+	_under(canvas, e, steps)
 	if e.hardened > 0: # a 풀무 귀신 hardened it: a ring under its feet
 		var ring := texture("fx_harden%d" % ((steps / 8) % 3))
 		canvas.draw_texture(ring, (e.pos - Vector2(ring.get_width() / 2.0, ring.get_height() * 0.6)).round())
@@ -494,6 +506,7 @@ func _enemy(canvas: CanvasItem, e, steps: int) -> void:
 		for off in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			canvas.draw_texture(glow, at + off, c)
 	canvas.draw_texture(texture(f.name, f.flipped, white, e.underworld and not white), at, Color.WHITE if white else look(e))
+	_over(canvas, e, f, at, steps)
 	if e.kind == "chasa" and e.state == "attack" and e.attack.motion == "cast" and f.index >= 1 and f.index <= 2:
 		var fx := texture("fx_chasa_%s%d" % [CHASA_FX.get(e.attack.place, "fire"), mini(2, (steps / 6) % 3)], f.flipped)
 		canvas.draw_texture(fx, at + CHASA_FX_AT)
@@ -550,6 +563,11 @@ func _slash_trails(canvas: CanvasItem, p, s: Dictionary) -> void:
 		for turn in turns:
 			canvas.draw_set_transform(p.pos.round() + WAIST, dir.angle() + turn, size)
 			canvas.draw_texture(texture("fx_slash%d" % n), -SLASH_PIVOT, tint(s))
+		if s.form == "wide" and n <= 1: # 넓게: one more crescent on the sweep's outer edge, and the spirit's flecks on it
+			canvas.draw_set_transform(p.pos.round() + WAIST + dir * sw.reach * 0.8, dir.angle(), Vector2(1.0, flip * narrow))
+			var crescent := texture("fx_form_wide")
+			canvas.draw_texture(crescent, -Vector2(0.0, crescent.get_height() / 2.0), tint(s))
+			_fleck(canvas, s, Vector2(4.0, -4.0), p.act_t)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
@@ -568,6 +586,14 @@ func _shot(canvas: CanvasItem, sh: Dictionary, steps: int) -> void:
 		name = "fx_slash1"
 	var tex := texture(name)
 	canvas.draw_set_transform(sh.pos.round(), sh.dir.angle())
+	var form: String = sh.spec.get("form", "")
+	if form == "pierce": # 꿰뚫기: a long blade trailing it
+		var blade := texture("fx_form_pierce")
+		canvas.draw_texture(blade, Vector2(-blade.get_width() - tex.get_width() / 2.0, -2.0), tint(sh.spec))
+		_fleck(canvas, sh.spec, Vector2(-blade.get_width() * 0.6, -4.0), steps)
+	elif form == "multi" and sh.spec.get("range", 0.0) - sh.left < MULTI_SHOWN: # 여러 갈래: the fork at the hand as it flies
+		var fork := texture("fx_form_multi")
+		canvas.draw_texture(fork, Vector2(-sh.spec.range + sh.left - 1.0, -13.0), tint(sh.spec))
 	canvas.draw_texture(tex, -tex.get_size() / 2.0, tint(sh.spec))
 	canvas.draw_set_transform(Vector2.ZERO)
 
@@ -993,3 +1019,46 @@ func _prop(canvas: CanvasItem, o, steps: int) -> void:
 				canvas.draw_arc(Vector2.ZERO, r.reach, 0.0, TAU, 48, Color(1.0, 0.85, 0.45, 0.35), 1.5)
 				canvas.draw_set_transform(Vector2.ZERO)
 			canvas.draw_texture(post, (o.pos - Vector2(post.get_width() / 2.0, post.get_height())).round(), dim)
+
+
+## What a spirit leaves under an enemy (art-detail.md): the slow's ring at its feet, the gust behind it while it reels.
+func _under(canvas: CanvasItem, e, steps: int) -> void:
+	var k: float = maxf(1.0, e.radius * 2.0 / 16.0)
+	if e.slow_left > 0 and e.frozen == 0:
+		var slow := texture("fx_el_slow%d" % ((steps / EL_TICK) % 2))
+		canvas.draw_set_transform(e.pos.round(), 0.0, Vector2(k, k))
+		canvas.draw_texture(slow, -slow.get_size() / 2.0)
+		canvas.draw_set_transform(Vector2.ZERO)
+	if e.stagger > 0 and e.knock.length() > GUST_KNOCK:
+		var gust := texture("fx_el_gust%d" % mini(2, (e.T.stagger - e.stagger) / 4))
+		var dir: Vector2 = e.knock.normalized()
+		canvas.draw_set_transform((e.pos - dir * (e.radius + 4.0) + Vector2(0.0, -8.0)).round(), dir.angle())
+		canvas.draw_texture(gust, -Vector2(gust.get_width(), gust.get_height() / 2.0))
+		canvas.draw_set_transform(Vector2.ZERO)
+
+
+## What a spirit leaves on an enemy, over its body: burning flames at its feet (thicker with more stacks), ice round it
+## while it is frozen. Both grow with a big body.
+func _over(canvas: CanvasItem, e, f: Dictionary, at: Vector2, steps: int) -> void:
+	var size: Vector2 = _sizes.get(f.name, Vector2(Sprites.image(f.name).get_size()))
+	_sizes[f.name] = size
+	var k: float = maxf(1.0, size.x * 0.6 / 16.0)
+	if e.burning():
+		var burn := texture("fx_el_burn%d" % ((steps / EL_TICK + e.id) % 3))
+		canvas.draw_set_transform((e.pos + Vector2(0.0, -2.0)).round(), 0.0, Vector2(k, k))
+		canvas.draw_texture(burn, -Vector2(burn.get_width() / 2.0, burn.get_height()), Color(1, 1, 1, clampf(0.55 + 0.15 * e.burn_stacks, 0.55, 1.0)))
+		canvas.draw_set_transform(Vector2.ZERO)
+	if e.frozen > 0:
+		var ice := texture("fx_el_freeze%d" % ((steps / EL_TICK) % 2))
+		canvas.draw_set_transform((at + size / 2.0).round(), 0.0, Vector2(k, k))
+		canvas.draw_texture(ice, -ice.get_size() / 2.0)
+		canvas.draw_set_transform(Vector2.ZERO)
+
+
+## The spirit's flecks on a form's trail (art-detail.md: embers, drops, leaves, metal glints), in the trail's own
+## frame; none without a spirit.
+func _fleck(canvas: CanvasItem, s: Dictionary, at: Vector2, t: int) -> void:
+	var sp: String = s.get("spirit", "")
+	if sp == "":
+		return
+	canvas.draw_texture(texture("fx_fleck_%s%d" % [sp, (t / EL_TICK) % 2]), at)

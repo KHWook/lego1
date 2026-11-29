@@ -17,7 +17,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_layout, _jar, _kiln, _pool, _bellows, _cauldron, _lamp, _shrine, _no_enemy]
+	return [_layout, _jar, _kiln, _pool, _bellows, _cauldron, _lamp, _shrine, _no_enemy, _aim, _decor]
 
 
 static func run() -> Array:
@@ -66,7 +66,7 @@ static func _blow(spirit := "") -> Dictionary:
 
 
 ## They stand in the band round the field, clear of where he starts, the same for the same seed and segment: the
-## place's own, the 돌탑 in its segment only, 2-3 장독; the ground's props take the spots left.
+## place's own, the 돌탑 in its segment only, 1-2 장독 (Config.FIELD_OBJECTS); the ground's props take the spots left.
 static func _layout() -> Array:
 	var out := []
 	for place in ["sutgamagol", "mulangae", "soebu", "jeo"]:
@@ -79,7 +79,7 @@ static func _layout() -> Array:
 				if not kinds.has(own):
 					out.append("layout: %s segment %d has no %s" % [place, seg, own])
 			var jars: int = kinds.count("jar")
-			if jars < 2 or jars > 3:
+			if jars < Config.FIELD_OBJECTS.jars[0] or jars > Config.FIELD_OBJECTS.jars[0] + Config.FIELD_OBJECTS.jars[1]:
 				out.append("layout: %d 장독 in %s segment %d" % [jars, place, seg])
 			if kinds.has("shrine") != (place != "jeo" and seg == Field.shrine_segment(11)):
 				out.append("layout: the 돌탑 in %s segment %d" % [place, seg])
@@ -105,7 +105,7 @@ static func _jar() -> Array:
 		if w.props[0].state != "broken" or (w.player.hp == Config.PLAYER.hp - 1) == (w.shards == 1):
 			return ["jar: struck while hurt, it did not break and give one of a heal or a 혼불 조각"]
 		heals += int(w.player.hp == Config.PLAYER.hp - 1)
-	if heals < 6 or heals > 26:
+	if heals < roundi(40 * Config.OBJECTS.jar.heal_chance * 0.3) or heals > roundi(40 * Config.OBJECTS.jar.heal_chance * 2.0):
 		out.append("jar: hurt, 40 of them healed %d times (about %d%%)" % [heals, roundi(100 * Config.OBJECTS.jar.heal_chance)])
 	var full := _scene("jar", Vector2(30, 0))
 	full.strike(full.props[0], 1.0, _blow(), full.player.pos, 0.0, "slash")
@@ -256,19 +256,43 @@ static func _shrine() -> Array:
 	return out
 
 
-## An object is no enemy: striking it is no kill, the aim passes it by, and the segment ends without it.
+## An object is no enemy: striking it is no kill, and the segment ends without it.
 static func _no_enemy() -> Array:
 	var out := []
 	var w := _scene("jar", Vector2(30, 0))
 	w.strike(w.props[0], 1.0, _blow(), w.player.pos, 0.0, "slash")
 	if w.kills != 0:
 		out.append("objects: a 장독 broken was counted a kill")
-	var a := _scene("kiln", Vector2(60, 0))
-	if a.aim(a.player.pos, Vector2.RIGHT, 300.0) != Vector2.RIGHT:
-		out.append("objects: the aim turned to an object")
 	var s := _scene("kiln", Vector2(60, 0))
 	s.plan = []
 	_run(s, 2)
 	if s.phase == "fight" and s.segment == 0:
 		out.append("objects: the segment did not end with only an object standing")
 	return out
+
+
+## The aim (자는 동안 정한 것): with no enemy in reach it turns to the nearest object that answers a blow; an enemy in
+## reach always comes first; the 돌탑 (stood on, not struck) is never aimed at.
+static func _aim() -> Array:
+	var out := []
+	var w := _scene("jar", Vector2(100, 40))
+	var to_jar: Vector2 = (w.props[0].pos - w.player.pos).normalized()
+	var a: Vector2 = w.aim(w.player.pos, Vector2.RIGHT, 300.0)
+	if a.angle_to(to_jar) > Vector2.RIGHT.angle_to(to_jar) - 0.01:
+		out.append("aim: with no enemy in reach it did not turn toward the 장독")
+	var e := Enemy.new(w.player.pos + Vector2(150, -40), 1, "dokkaebi")
+	w.enemies.append(e)
+	var b: Vector2 = w.aim(w.player.pos, Vector2.RIGHT, 300.0)
+	if b.y > 0.0:
+		out.append("aim: with an enemy in reach it turned to the 장독, not the enemy")
+	var s := _scene("shrine", Vector2(100, 40))
+	if s.aim(s.player.pos, Vector2.RIGHT, 300.0) != Vector2.RIGHT:
+		out.append("aim: it turned to the 돌탑")
+	return out
+
+
+## 숯가마골's ground has no 숯가마 among its props: only the one that answers a blow looks like one.
+static func _decor() -> Array:
+	if Config.PLACES.sutgamagol.props.has("sut_kiln"):
+		return ["decor: the 숯가마 is still among 숯가마골's props"]
+	return []

@@ -13,6 +13,7 @@ const Painter := preload("res://src/art/painter.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Hud := preload("res://src/hud.gd")
 const Enemy := preload("res://src/sim/enemy.gd")
+const Effects := preload("res://src/art/effects.gd")
 
 const EPS := 0.001
 
@@ -32,6 +33,7 @@ static func run() -> Array:
 	out.append_array(_wrap())
 	out.append_array(_hud_label())
 	out.append_array(_bodies())
+	out.append_array(_detail())
 	return out
 
 
@@ -264,4 +266,27 @@ static func _bodies() -> Array:
 		var have: float = Enemy.size_radius(en)
 		if absf(have - want) > Config.BODY.slack:
 			out.append("%s's radius is %.1f but its drawn body asks for %.1f (%.0f%% of half its width, front and side). Fix: set its radius in Config.ENEMIES, then ./verify --update-golden." % [k, have, want, Config.BODY.share * 100.0])
+	return out
+
+
+## art-detail.md's parts are in use: every one is among the painter's names (A2: drawn), a metal chain shows as bolt
+## links (with its spark) for about 8 ticks, and a 빠르게 blow leaves its marks where it landed.
+static func _detail() -> Array:
+	var out := []
+	var names := Painter.names()
+	for n in Painter.DETAIL_FX:
+		if not names.has(n):
+			out.append("detail: %s is not among the painter's names" % n)
+	var w := World.new(1)
+	var fx := Effects.new()
+	w.events = [{ "kind": "chain", "from": Vector2(100, 100), "to": Vector2(160, 100) },
+		{ "kind": "hit", "pos": Vector2(200, 200), "dir": Vector2.RIGHT, "what": "slash", "element": "fire", "form": "fast" }]
+	fx.step(w)
+	if fx.lines.size() != 1 or fx.marks.size() != 1:
+		out.append("detail: a chain and a 빠르게 hit left %d bolts and %d marks" % [fx.lines.size(), fx.marks.size()])
+	w.events = []
+	for i in 9:
+		fx.step(w)
+	if not fx.lines.is_empty() or not fx.marks.is_empty():
+		out.append("detail: the bolt or the marks outlasted their ticks")
 	return out
