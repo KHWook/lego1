@@ -95,4 +95,4 @@
 | 도사 AI 프레임 (여자) | main에 합침: 무녀풍 여자 도사, 모든 동작 5방향, 새 초상화, 얼굴 다듬기 (브랜치 `claude/dosa-ai`, `claude/dosa-ai-2`); 위쪽 쓰러짐은 한도가 풀린 뒤 |
 | 조명과 대기 코드 | main에 합침: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
 | 스타일 샘플 (횃불지기 문법, 2등신) | 멈춤(브랜치 `claude/style-sample-fd5e05`에 중간까지): 그림만 새로, 시뮬레이션 그대로, 2배 그리기, 화마 A/B 비교, 이무기는 나중에 새 디자인 (`sessions/style-sample.md`, 브랜치 `claude/style-sample`) |
-| 궁수 다시 굽기 | 진행 중: 같은 AI 원본을 고정 팔레트 16색, 외곽선 하나, 명암 3단계, 자동 검사, 얼굴·활 손질로 다시 (`sessions/archer-rebake.md`, 브랜치 `claude/archer-rebake`) |
+| 궁수 다시 굽기 | main에 합침 (`f83295e`), 2차(저고리 얼룩, 상투, 옆모습 활, 나머지 동작) 진행 중 `claude/archer-rebake-2`: 같은 AI 원본을 고정 팔레트 16색, 외곽선 하나, 명암 3단계, 자동 검사, 얼굴·활 손질로 다시 (`sessions/archer-rebake.md`, 브랜치 `claude/archer-rebake`) |
