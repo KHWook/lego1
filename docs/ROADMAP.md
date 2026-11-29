@@ -94,3 +94,4 @@
 | 궁수 AI 프레임 | main에 합침: 모든 동작 5방향, 다듬기 (브랜치 `claude/archer-ai`, `claude/archer-ai-2`) |
 | 도사 AI 프레임 (여자) | main에 합침: 무녀풍 여자 도사, 모든 동작 5방향, 새 초상화, 얼굴 다듬기 (브랜치 `claude/dosa-ai`, `claude/dosa-ai-2`); 위쪽 쓰러짐은 한도가 풀린 뒤 |
 | 조명과 대기 코드 | main에 합침: 장소 색, 빛나는 것의 점광원, 날씨, 장식 놓기, 초상화 (브랜치 `claude/look-pass`) |
+| 스타일 샘플 (횃불지기 문법, 2등신) | 지시문 준비: 그림만 새로, 시뮬레이션 그대로, 2배 그리기, 화마 A/B 비교, 이무기는 나중에 새 디자인 (`sessions/style-sample.md`, 브랜치 `claude/style-sample`) |
