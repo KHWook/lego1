@@ -51,14 +51,19 @@ Godot 내장 물리(`CharacterBody2D`, `move_and_slide`)는 게임 규칙에 쓰
 | A2 | 화면이 이름으로 찾는 그림(검객 다섯 방향의 모든 동작, 도깨비 세 방향, 칼 궤적과 돌진 줄)은 전부 그려져 있다. 그림 세션이 이름을 바꾸면 여기서 잡힌다 | `Painter.problems()` (`./verify`의 art 줄) |
 | A3 | 그림에 묶인 전투 시간(세 캐릭터의 기본 주 공격과 보조 기술이 나가는 스텝과 길이, 구르기, 피격, 모든 적 공격의 길이와 예고: 일반 0.4초, 정예는 더 길게, 보스는 앞에 멈춤(`pre`)을 더해 0.8초 이상)은 그 그림의 프레임 길이(`Sprites.MD_TIMING`, `DOK_TIMING`)와 같다. 칼이 닿는 스텝과 칼이 보이는 프레임이 어긋나지 않게 | `Painter.timing_problems()` (`./verify`의 art 줄, 자체 bad/good은 `walk_test`의 `_a3`) |
 | A4 | 화면에 쓰는 글자(`src/`의 문자열에서 ASCII가 아닌 것, 그림 격자인 `sprites.gd`와 `# fonts-ok` 줄은 빼고)는 전부 픽셀 폰트에 있다 | `Hud.font_problems()` (`./verify`의 fonts 줄, 자체 bad/good 포함) |
+| A5 | 외톨이 픽셀 없음: 화면에 나오는 그림(합친 프레임, 프레임에 쓰이지 않는 격자)에서 8이웃 어디에도 같은 색이 없는 불투명 1px는 0개. 일부러 둔 1px(눈의 빛)는 `ArtChecks.KEEP`에 그 그림 이름, 자리, 이유로 | `tools/art_checks.gd`(`./verify`의 art checks 줄, 자체 bad/good 포함). 래칫: 기준선 `tools/art_baseline.json`에 있는 그림은 그 값보다 나빠지면 실패, 없는 그림은 0 |
+| A6 | 한 프레임의 불투명 색은 16개 이하, 그중 Lab ΔE(CIE76) < 3인 두 색은 없음. `PALETTE` 전체의 ΔE < 3 짝은 보고만 한다 | 같은 곳, 같은 래칫 |
+| A7 | 배우 그림(`Painter.actor_art()`: 캐릭터, 요괴, 정예, 보스, 주막 사람)의 실루엣 바깥 테두리(투명이나 캔버스 밖과 4방향으로 닿는 불투명 픽셀)는 한 색 | 같은 곳, 같은 래칫 |
+| A8 | 걷는 땅은 낮게, 배우는 높게: 장소마다 `draw_test`의 싸움에서 걷는 가운데(전장에서 `Decor.MIDDLE_IN`만큼 안쪽) 맨땅과 장식의 L* 표준편차, 배우와 그 둘레 2px 땅의 L* 차. 목표값은 아직 없다(방향 논의) | `tools/screen_art.gd`(`./verify`의 screen 줄, 창에서 돈다: headless는 그린 것을 읽을 수 없다). 기준선보다 0.2 넘게 나빠지면 실패, 두 번 재서 같아야 한다. 자체 bad/good은 `ArtChecks.screen_selftest` |
 | R1 | 전투 규칙을 더하면 그 규칙을 보여 주는 장면을 `tools/rules_test.gd`(원정·카드·숯가마골 요괴는 `tools/expedition_test.gd`, 5단계의 장소·요괴·보조 캐릭터·공명은 `tools/content_test.gd`, 6단계의 저승 어귀·이야기는 `tools/underworld_test.gd`)에, 스킬 부품(형태 칸, 정령, 개성, 옵션)을 더하면 그 부품의 테스트를 `tools/parts_test.gd`에 더한다 | 장면 테스트(`./verify`의 rules 줄) + 글 |
 | V1 | `project.godot`의 뷰포트가 `Config.VIEW`(960×540)와 같다 | check V1(`Checks.project`, 자체 bad/good 포함) |
 | B1 | `src/`와 `tools/`의 스크립트는 전부 컴파일된다. 리플레이가 부르지 않는 화면 쪽 스크립트도 포함 | check B1 |
 
 예외는 그 줄 끝에 `# check-ok: <이유>`. 이유 없는 예외는 받지 않는다.
+A5~A8의 기준선은 골든처럼 손으로 고치지 않는다(`.claude/settings.json`의 deny). 그림이 좋아지면 `./verify --update-art-baseline`이 그 그림의 줄을 지금 값으로 낮춘다(올리지는 않는다). 이름을 바꾼 그림은 새 그림이라 기준을 지켜야 한다.
 
 ## 4. 완료의 정의 (G)
-- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 저승 어귀와 이야기 장면(`tools/underworld_test.gd`) + 소리 장면(`tools/sound_test.gd`) + 부드러운 움직임 장면(`tools/smooth_test.gd`) + 글자와 폰트 + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
+- G1. `./verify`가 통과해야 끝난 것이다(규칙 + 검사 자체 테스트 + 스프라이트 격자와 화면이 찾는 그림 + 걷기와 그려지는 모습(`tools/walk_test.gd`) + 조작과 배율(`tools/touch_test.gd`) + 규칙 장면(`tools/rules_test.gd`) + 스킬 부품(`tools/parts_test.gd`) + 원정 장면(`tools/expedition_test.gd`) + 반복 구조 장면(`tools/loop_test.gd`: 저장 파일의 왕복과 옛 버전 포함) + 새 장소와 공명 장면(`tools/content_test.gd`) + 저승 어귀와 이야기 장면(`tools/underworld_test.gd`) + 소리 장면(`tools/sound_test.gd`) + 부드러운 움직임 장면(`tools/smooth_test.gd`) + 글자와 폰트 + 그림 검사 A5~A8(기준선 래칫) + 사건 대조(빌드 넷이 세 장소에서 원정을 끝까지 하는 리플레이) + 리플레이 2회 비교 + 골든 비교).
 - G2. 게임플레이가 바뀌면 `./verify --update-golden`으로 일부러 다시 기록하고 DECISIONS에 남긴다. 골든 직접 편집은 막혀 있다(`.claude/settings.json`의 deny).
 - G3. 말이 아니라 증거. 검사 출력, 렌더한 프레임, 리플레이 결과를 보여준다.
 - G4. 검사도 검사한다. 규칙마다 `bad`/`good` 줄이 있고 `./verify`가 매번 자체 테스트를 돌린다. B1만 예외다(깨진 스크립트를 부르면 통과하는 실행에도 오류 줄이 찍힌다). B1은 심어 본 오류로 확인했다(`docs/DECISIONS.md`).

@@ -22,4 +22,6 @@ era2-game(`C:\workspace\era2-game`)의 궁수 그림 3차 마무리를 맡아 �
 - 바꾸지 않는 것: 캔버스, 발 위치, 프레임 이름·수, `AR_TIMING`, `FIRES`. 그래야 골든이 그대로다. archer-ai 블록 밖은 고치지 않는다.
 - 자동 검사(색 ≤ 16, 외톨이 0, 외곽선 끊김 0, 머리 고정, 작은 조각 0)는 계속 통과시킨다.
 
-**끝의 기준**: `./verify` 통과(골든 그대로, 출력을 보인다). `docs/shots/archer_polish_*.png`에 2차/3차 비교(4배 다섯 방향, 걷기·쓰러짐 gif, 게임 크기 크롭). `docs/shots/archer-rebake.md`에 3차 절을 추가한다. 고친 것, 몇 판 돌았는지, 게임 크기 판정, 아직 남은 것을 적는다. 브랜치 `claude/archer-polish`(main에서 새로)에 커밋하고 푸시한다. PR은 열지 않고 `docs/ROADMAP.md`는 고치지 않는다.
+**기준 그림**(사용자, 2026-11-29: "기준은 AI 그림으로"): `docs/shots/ref_ai/archer/raw.png`와 `ref_ai/README.md`의 궁수 체크리스트, 걷기는 `ref_ai/archer_walk/`. 판정은 이 크기에서 원본의 인상을 얼마나 살렸는지로 한다. 시점 규칙은 지킨다.
+
+**끝의 기준**: `./verify` 통과(골든 그대로, 출력을 보인다). `docs/shots/archer_polish_*.png`에 원본/2차/3차 비교(4배 다섯 방향, 걷기·쓰러짐 gif, 게임 크기 크롭). `docs/shots/archer-rebake.md`에 3차 절을 추가한다. 고친 것, 몇 판 돌았는지, 게임 크기 판정, 아직 남은 것을 적는다. 브랜치 `claude/archer-polish`(main에서 새로)에 커밋하고 푸시한다. PR은 열지 않고 `docs/ROADMAP.md`는 고치지 않는다.

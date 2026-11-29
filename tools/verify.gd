@@ -1,5 +1,6 @@
 ## Done = this passes (G1): rule checks, the checks' own selftest, the sprite grids (A1) and the names the painter
-## needs (A2), the fight's timing against the frames (A3), the walking, the rules scenes and the controls, and the
+## needs (A2), the fight's timing against the frames (A3), the art's measured rules against their baseline (A5-A7;
+## A8, the screen's, runs windowed from ./verify: tools/screen_art.gd), the walking, the rules scenes and the controls, and the
 ## deterministic replay against the golden. ./verify --balance shows how the bot fares over many seeds instead.
 ## Run through ./verify (or ./verify --check for everything but the replay, ./verify --update-golden to re-record on purpose).
 extends SceneTree
@@ -28,6 +29,7 @@ const Variety := preload("res://tools/variety.gd")
 const Progress := preload("res://tools/progress.gd")
 const Sprites := preload("res://src/art/sprites.gd")
 const Painter := preload("res://src/art/painter.gd")
+const ArtChecks := preload("res://tools/art_checks.gd")
 
 
 ## Hears every script error while verify runs (G5). A GDScript function that hits a runtime error stops and hands
@@ -96,6 +98,16 @@ func _initialize() -> void:
 		printerr("art: " + line)
 	if art.is_empty():
 		print("art: %d sprites are well formed; the painter's %d frames are drawn; the fight keeps time with them" % [Sprites.names().size(), Painter.names().size()])
+	else:
+		failed = true
+	var checked := ArtChecks.run(args.has("--update-art-baseline"))
+	for line in checked.fails:
+		printerr("art: " + line)
+	var art_self := ArtChecks.selftest()
+	for line in art_self:
+		printerr("art selftest: " + line)
+	if checked.fails.is_empty() and art_self.is_empty():
+		print(checked.summary + " (selftest ok)")
 	else:
 		failed = true
 	var walk: Array = WalkTest.run()
