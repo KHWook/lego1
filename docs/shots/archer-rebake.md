@@ -267,7 +267,7 @@ layer and the script is in the sessions' shared notes folder under `archer-polis
 
 Each view has these parts: the body without arms (head, torso, hem), the standing arms, the hip, and the legs.
 `common.txt` holds what the views share: the standing bow and one leg in four poses. `fall.txt` holds the figure lying
-on the ground. That is 4601 hand-placed pixels in all. A frame is put together from parts:
+on the ground. That is 4604 hand-placed pixels in all. A frame is put together from parts:
 
 | motion | how a frame is made |
 |---|---|
@@ -285,7 +285,7 @@ eyes' light, with the ivory `I` as its shadow.
 ### What changed, by the brief's list
 
 1. **The chest.** There is no leather on the chest except the quiver strap (one 2 px line from the left shoulder to
-   the right waist, with a gold buckle pixel) and the belt with its buckle. The jacket is one green with its shadow
+   the right waist) and the belt with its buckle. The jacket is one green with its shadow
    on the right side, under the strap and at the hem. The white collar makes a V at the neck, and the front panel's
    edge runs down from it to the hem as a dark line.
 2. **The fall.** The first three frames are the view's own body, so they wear its head, with the round topknot, the
@@ -313,7 +313,7 @@ eyes' light, with the ivory `I` as its shadow.
 | Black hair in locks, each with a highlight | A highlight streak on the crown, and a few 1 px strands 3 to 4 rows long in the back views. Round 2's scattered single pixels are gone. |
 | Dark eyes under a heavy fringe, purple irises | Eyes 2 x 3 with a light and a purple bottom row, right under the fringe, which stands in for the brow. |
 | The red feather hanging from the band's knot, as long as the face | A feather 9 rows long hanging from a knot at the band's end, in two reds. Before it was a 5-row tail. |
-| The quiver with four white-fletched arrows, red marks on the shafts | The side view has three arrows fanned over the quiver, each with a red top. The other views have two. |
+| The quiver with four white-fletched arrows, red marks on the shafts | The side view has three arrows fanned over the quiver. The other views have two. The red marks went with A5. |
 | A clear green jacket, white collar, light cuff band, leather bracer | The green above; a white cuff row over a leather bracer row on every arm. |
 | The striped sash: red, yellow, blue, green | Three 1 px bands in the original's order, red, yellow, blue, hanging one row below the hem. |
 | Baggy purple trousers bloused over the wraps | The trousers are 2 px wider than before below the hem and gather into the wraps. |
@@ -326,17 +326,40 @@ eyes' light, with the ivory `I` as its shadow.
 | colours ≤ 16 | 15 to 16 per frame, 16 in all |
 | outline breaks 0 | 0 |
 | head equal to the view's own head, where no arm layer covers it (every motion except the lying frame) | 0 differing pixels |
-| isolated pixels 0, outside hand-drawn pixels | 0 |
+| A5, no pixel alone (`tools/art_checks.gd`: a solid pixel with none of its colour among its 8 neighbours) | 0 in all 220 frames, with the eyes' lights in `ArtChecks.KEEP` |
 | frames that failed | none |
 
-Rounds 1 and 2 did not count hand-touched pixels as isolated, and in this round every pixel is hand-drawn. So the
-isolated check cannot fail here, the head check holds by construction, and the small-blob count no longer applies.
-The honest number is `lone_pixels`: single pixels with no neighbour of their own colour. There are up to 33 in a
-frame. They are drawn that way: the bow's bands, the eyes' lights, the cuffs' shadows, the buckle.
+The head check holds by construction, and round 2's small-blob count no longer applies, because every pixel is now
+placed by hand. A5 is the check that bites here. It came to main while this round was running, and round 3 first
+failed it in 166 frames: up to 33 single pixels in a frame. They went three ways.
+
+- **Redrawn in the hand layer** (`hand3/*.txt`): the bow's bands are 2 rows each instead of 1, the cuffs and bracers
+  are one colour across, the strap's 1 px buckle and the arrows' red tops are gone, the profile's mouth is 2 px, and
+  the fist, the chin and the hem lost their single shadow pixels.
+- **Kept on purpose**: the eyes' lights, 205 pixels in 120 frames. Each view's file names them in a `[lights]`
+  section, and `ar_rebake3.py --write` writes them into `ArtChecks.KEEP` between its two marker lines, one line per
+  picture, with the reason.
+- **Joined by a last pass** (`delone` in the script), where putting parts together leaves a pixel alone:
+  - The old arm layers band a 1 px bow limb in alternating colours. A run of single pixels is recoloured in pairs,
+    so the bands stay and each is 2 px: 950 pixels over the 95 attack, skill and hit frames, at most 20 in a frame.
+  - A part that covers half of a 2 px detail leaves the other half alone (a ducked body over the trousers' shadow, a
+    leg in front of the bow's tip). That pixel takes the colour most common around it: 79 pixels over 38 of the 125
+    idle, walk, roll and fall frames, at most 5 in a frame.
+
+`./verify` with the art checks:
+
+```
+art checks: 379 of 3249 pictures meet A5-A7 (the rest held at their baseline); 174 got better than their baseline (./verify --update-art-baseline to keep it); PALETTE has 67 near pairs (reported) (selftest ok)
+verify: PASS
+```
+
+The baseline (`tools/art_baseline.json`) has not been lowered yet: `./verify --update-art-baseline` was refused in the
+session that drew this, so it is left for whoever merges the branch. Until it runs, the archer's lines still allow
+the old counts.
 
 ### Rounds of looking and fixing
 
-Nine. Each one rendered sheets at 4x to 8x and, from the second on, the game.
+Ten. Each one rendered sheets at 4x to 8x and, from the second on, the game.
 
 1. The five standing figures, drawn and looked at at 6x, 2x and 1x. Fixed: the profile nose was 2 px too long, and
    the diagonal view had no quiver.
@@ -355,6 +378,9 @@ Nine. Each one rendered sheets at 4x to 8x and, from the second on, the game.
 9. The hair's highlight dots became a streak and strands, and the feather was hung from the knot instead of running
    on from the band. Then the green, the bow's wood and bands, the side view's hold on the bow, the sash's order, the
    cuffs and the trousers. Looked at flipped, on a light and a dark ground, and as a silhouette.
+10. A5. Every single pixel was listed by frame and by part, then redrawn, kept as an eye's light, or left to the last
+    pass. The face in the front view turned out to be one pixel off centre (5 px between the eyes on a 16 px head)
+    and was set right. The layered frames were looked at again at 5x after the bands were paired.
 
 ### Verdict at game size
 
@@ -372,8 +398,8 @@ Nine. Each one rendered sheets at 4x to 8x and, from the second on, the game.
   the same character.
 - Not kept, and why:
   - The jacket's three steps of green and its folds at the elbow and the waist. Two greens fit in 16 colours.
-  - The second strap, the buckle's shape, the belt's studs, the quiver's woven rim and its cross lacing. There is one
-    strap with a 1 px buckle and a plain quiver, as the brief asked for the chest.
+  - The second strap, the strap's buckle, the belt's studs, the quiver's woven rim and its cross lacing. There is one
+    plain strap and a plain quiver, as the brief asked for the chest.
   - The brown laces crossed over the wraps. A 1 px brown mark on 3 px of white read as dirt.
   - The sash's green band, and its width. It has three 1 px bands where the original's sash is as wide as the arm.
   - The eyebrow and the stern look. The fringe covers the brow row, and the face reads as calm.
