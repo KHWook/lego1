@@ -4,7 +4,7 @@
   },
   "enabledPlugins": { "pstack@cursor-plugins": true },
   "permissions": {
-    "deny": ["Edit(./tests/golden/**)", "Write(./tests/golden/**)"]
+    "deny": ["Edit(./tests/golden/**)", "Write(./tests/golden/**)", "Edit(./tools/art_baseline.json)", "Write(./tools/art_baseline.json)"]
   },
   "hooks": {
     "PostToolUse": [
