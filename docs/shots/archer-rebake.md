@@ -216,3 +216,135 @@ the eyes and the drawn hair.
 - The rolls are clean balls but carry less detail than before.
 - The fall frames keep their own heads, so they have the round-1 hair and no eyes.
 - The side profile eye is small.
+
+## Round 3: finished by hand
+
+Round 2's verdict was that the script had given what it could, and that what was left was a judgment made pixel by
+pixel. This round is that pass. It went further than touching up: **the hand-drawn layer now covers every pixel of
+all 220 frames.** The AI frames gave the proportions (4 heads, small head, long legs) and the design (topknot with a
+pin, red band with its tail, olive jacket, quiver strap, sash, purple trousers, white wraps). None of their pixels are
+left. Read the verdict with that in mind: it compares round 2 with a redraw on the AI's proportions, not with a
+lighter touch-up.
+
+These stay the same: canvas, feet row, frame names and counts, `AR_TIMING`, `FIRES`, and the `PALETTE` block. Only
+the `arai_*` grids inside the archer-ai block changed. The golden holds:
+
+```
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; ...)
+verify: PASS
+```
+
+### Files
+
+Round 2 is always first (top row, or the left tile of a pair) and round 3 second.
+
+- `archer_polish_views.png`: idle frame 0 in the five views at 4x. `archer_polish_views_1x.png` is the same at game
+  size.
+- `archer_polish_walk.gif`, `archer_polish_attack.gif`, `archer_polish_skill.gif`, `archer_polish_roll.gif`,
+  `archer_polish_hit.gif`, `archer_polish_fall.gif`: down, side and up as pairs, at twice the game's frame lengths.
+- `archer_polish_walk.png`, `archer_polish_attack.png`, `archer_polish_fall.png`: the same frames laid out still.
+- `archer_polish_game_crop.png`: the archer from `--bot --build=궁수 --seed=3` at steps 300, 600, 900, 1200 and 1500,
+  the same moments in both rounds, at 2x of the screenshot. The bottom strip is the screenshot's own size.
+  `archer_polish_game.png` is the whole screen at step 900.
+
+### How it is built (`C:\workspace\sprite-tools\pilot\ar_rebake3.py`)
+
+Command: `python ar_rebake3.py rb/r3 <worktree>/src/art/sprites.gd --write`. The script is new; `ar_rebake.py` and
+`ar_rebake2.py` are not modified. It no longer reads the AI run. It reads `hand3/*.txt`, the hand-drawn layer, through
+`hand3_lib.py`: one text file per view, in sections, one character per pixel, written in ASCII aliases (`g` olive,
+`G` its shadow, `w` white, ...). A section can include another one moved by a few pixels, or in shadow. A copy of the
+layer and the script is in the sessions' shared notes folder under `archer-polish/`.
+
+Each view has these parts: the body without arms (head, torso, hem), the standing arms, the hip, and the legs.
+`common.txt` holds what the views share: the standing bow and one leg in four poses. `fall.txt` holds the figure lying
+on the ground. That is 4215 hand-placed pixels in all. A frame is put together from parts:
+
+| motion | how a frame is made |
+|---|---|
+| idle | legs, bow, body, arms. The body sinks one pixel on the breath out; the legs stay. |
+| walk | walking legs under the same body, with a 1 px bob. Front and back views lift each leg in turn. The diagonals also slide the feet a pixel along the way they go. The side view has eight drawn leg poses with a bending knee, the far leg in shadow, and the near arm swinging against the near leg. |
+| attack, skill, hit | legs and body, then that frame's old hand-drawn arm, bow and arrow layer (`oldlayers/`, the same layers round 6 laid on). The frames that only stand (attack 0, 7, 8 and skill 0, 5) use the view's own arms and bow, so the bow does not jump when the attack starts. |
+| roll | a duck, not a ball: the body sinks up to 9 px over the legs, up to 4 waist rows go, and the head leans the way it faces. `docs/CONCEPT.md` asks for a low slide instead of a ball. |
+| fall | a stagger, the knees, lower still, then the lying figure. |
+
+### What changed, by the brief's list
+
+1. **The chest.** There is no leather on the chest except the quiver strap (one 2 px line from the left shoulder to
+   the right waist) and the belt with its buckle. The jacket is one olive with its shadow on the right side, under
+   the strap and at the hem. The white collar makes a V at the neck, and the front panel's edge runs down from it to
+   the hem as a dark line.
+2. **The fall.** The first three frames are the view's own body, so they wear its head, with the round topknot, the
+   hair's light and the eyes. The last frame is one drawn figure, lying face down with the head to the right, so no
+   face shows in it.
+3. **The wraps.** The palette is still 16 colours. The olive's light (`!`, the least used colour, 973 pixels in 100
+   frames) went, and a warm white (`Ā` #f6e5d7) came in. The wraps are that white with ivory (`I`) as the shadow on
+   their right. The standing bow's string is the outline colour; the old layers' string keeps the ivory. The collar,
+   the cuffs, the fletching and the eyes' light use the same white.
+4. **The profile.** The eye is 2 px tall with a 1 px light in front of it. The forehead, the nose tip (1 px past the
+   face), the mouth and the chin step back in turn, and an ear sits in the hair.
+5. **The down walk.** Every walk frame has the same body and the same bow, so frames 3 and 6 no longer differ.
+6. **Silhouette and the rest.**
+   - The shoulders slope one pixel per row for three rows. The waist is 2 px narrower than the chest, and the hem
+     flares 2 px each side.
+   - In the front and back views the arms hang apart from the waist with a see-through gap of 1 px between them.
+   - The legs stand apart, with 2 px of outline between them.
+   - The standing bow is held out to the side with air between it and the body, in every view. It is drawn in the old
+     layers' style (a horn bow with curled ears and a banded grip), so it matches the attack.
+   - The quiver's fletching is two separate feathers, not a white block.
+
+### Checks over 220 frames
+
+| check | result |
+|---|---|
+| colours ≤ 16 | 15 to 16 per frame, 16 in all |
+| outline breaks 0 | 0 |
+| head equal to the view's own head, where no arm layer covers it (every motion except the lying frame) | 0 differing pixels |
+| isolated pixels 0, outside hand-drawn pixels | 0 |
+| frames that failed | none |
+
+Rounds 1 and 2 did not count hand-touched pixels as isolated, and in this round every pixel is hand-drawn. So the
+isolated check cannot fail here, the head check holds by construction, and the small-blob count no longer applies.
+The honest number is `lone_pixels`: single pixels with no neighbour of their own colour. There are up to 33 in a
+frame. They are drawn that way: the bow's grip bands, the eyes' lights, the cuffs' shadows, the pin.
+
+### Rounds of looking and fixing
+
+Seven. Each one rendered sheets at 4x to 8x and, from the second on, the game.
+
+1. The five standing figures, drawn and looked at at 6x, 2x and 1x. Fixed: the profile nose was 2 px too long, and
+   the diagonal view had no quiver.
+2. Body and arms split, frames put together, the old arm layers laid on. First game screenshot.
+3. At 8x: the chin ran into the neck, the fletching was a white block, the side arm did not read, the back diagonal's
+   bow had no hand. The standing bow was redrawn in the old layers' style. Walking legs for four views.
+4. The side walk's legs with a bending knee. The game at five moments, round 2 beside round 3.
+5. The attack at 5x: in the front views the raised bow covered an eye, so the arm layer moved 2 px right. The
+   standing frames of attack and skill got the view's own arms.
+6. Roll and fall still had the AI's frames and looked like another character, so they were put together from the same
+   parts. The bow now stops when its tip reaches the ground.
+7. The side walk's arm swing, then the final sheets and the game again.
+
+### Verdict at game size
+
+**Clearly better than round 2**, and here the difference is as large in the game as at 4x:
+- The figure is five flat masses that the eye separates at once: red band, skin, olive jacket, purple trousers, white
+  wraps. In round 2 the jacket was mostly its shadow colour (14974 pixels of shadow against 5958 of base) and merged
+  with the leather and the hair.
+- The face has eyes in every view that shows it, including the profile.
+- The bow is a separate arc beside the body. In round 2 it was a tan stripe on the body.
+- Walking reads as steps. The legs part and close, and the body does not change between frames.
+- Standing, walking, attacking, rolling and falling look like one character.
+
+**Still imperfect:**
+- The body is rigid in the attack. Only the arms move, because the old arm layers were drawn for a still body. The
+  AI's attack had a step and a turn of the hips.
+- In the hit frames the old layer throws both arms out and the bow hangs in the air where the hand was.
+- The roll is a duck with the bow upright. It is quiet next to the AI's ball, and the bow towers over the ducked head.
+- Only the side view swings an arm when it walks. In the other views the arms hang still.
+- The lying figure is the same in every view, and it is small next to the standing one.
+- The jacket has two olives and no light, so at 8x it is flat. That was the price of the warm white.
+- The old arm layers are thinner than the new arms, and their bow covers part of the body in the hit frames.
+
+**For the 검객 and the 도사:** this is a different method from rounds 1 and 2. It took the AI figure as a reference
+and drew about 500 pixels per view by hand, then built every frame from those parts. It gives clean frames and one
+character across motions, and it costs the AI's own poses (the step in the attack, the ball in the roll). If that
+trade is right for them, the same file format and script carry over; the old arm layers are the archer's own.
