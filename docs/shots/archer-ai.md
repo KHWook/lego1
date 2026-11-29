@@ -125,7 +125,7 @@ The new rows come from a second run, `run_ar2`:
 Skill's release lands on frame 2, as `FIRES.archer.skill` needs. Frame counts, `AR_TIMING` and `FIRES` are
 unchanged, and the golden holds.
 
-The bake is `C:\workspace\sprite-tools\pilotr_ai2.py`. Every fix below is made by that script on the grids,
+The bake is `C:\workspace\sprite-tools\pilot\ar_ai2.py`. Every fix below is made by that script on the grids,
 so it can be run again:
 - **One head per view.** Idle frame 0 gives the head and body for idle and walk, and the head for attack and skill.
   This stops the quiver wobble and the topknot seam, and keeps the face the same across motions. hit keeps its own
