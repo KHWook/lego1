@@ -378,6 +378,8 @@ func _shot_now() -> bool:
 		return world.enemies.any(func(e): return e.kind == "chasa" and e.state == "attack" and (e.attack.id == id or (id == "cast" and e.attack.motion == "cast")) and e.t > e.attack.telegraph - 6 and e.t < e.attack.telegraph + 8)
 	if shot_at == "resonance": # 들불's flames burning in several places at once
 		return world.zones.filter(func(z): return z.what == "fire_trail").size() >= 4
+	if shot_at.begins_with("boss:") and Config.ENEMIES.has(shot_at.substr(5)): # that boss beside him (bosssize shots)
+		return world.enemies.any(func(e): return e.kind == shot_at.substr(5) and e.pos.distance_to(world.player.pos) < 260.0 and world.seg_time > 2.0) # that boss beside him
 	var who := shot_at.split(":")[0]
 	if who == "boss" or who == "elite":
 		var warns: bool = world.enemies.any(func(e): return (e.boss if who == "boss" else e.elite) and e.warning())

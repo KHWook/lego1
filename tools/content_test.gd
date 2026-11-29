@@ -17,7 +17,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_pull, _grow, _shell, _spit, _dive, _jet_coil, _segments_hit, _spin, _blow, _harden, _layers, _eat, _size,
+	return [_pull, _grow, _shell, _spit, _dive, _head_first, _snake, _still, _jet_coil, _segments_hit, _spin, _blow, _harden, _layers, _eat, _size,
 		_tiers, _places, _ally, _ally_down, _ally_cards, _coops, _fire_trail, _blade, _net, _ice, _whirl, _fireballs,
 		_resonance_home, _release, _bag_sort, _prep_status]
 
@@ -189,6 +189,62 @@ static func _dive() -> Array:
 		out.append("dive: it did not come up on its shadow")
 	if w.player.hp != Config.PLAYER.hp - 1:
 		out.append("dive: standing on the shadow he was not hit")
+	return out
+
+
+## 이무기의 움직임: going after him its head snakes side to side, so its body lies in an S (segments on both sides of
+## the line it goes along, by more than a segment's width apart).
+static func _snake() -> Array:
+	var w := _scene(Build.basic(), [Vector2(420, 0)], "imugi")
+	var e = w.enemies[0]
+	e.cool = 1 << 20
+	w.player.invuln = 1 << 20
+	_run(w, 240)
+	var body: Array = e.parts().map(func(p): return p[0])
+	var line: Vector2 = (body[0] - body[-1]).normalized()
+	var side := line.orthogonal()
+	var lo := INF
+	var hi := -INF
+	for p in body:
+		lo = minf(lo, (p - body[-1]).dot(side))
+		hi = maxf(hi, (p - body[-1]).dot(side))
+	if lo > -6.0 or hi < 6.0:
+		return ["imugi: going after him its body lay straight, not snaking (%.1f .. %.1f px aside)" % [lo, hi]]
+	return []
+
+
+## Standing still its body stays laid out behind it (the trail moves only as the head does), not heaped on its head.
+static func _still() -> Array:
+	var w := _scene(Build.basic(), [Vector2(150, 0)], "imugi")
+	var e = w.enemies[0]
+	e.dummy = true
+	var before: Vector2 = e.parts()[-1][0]
+	_run(w, 120)
+	var tail: Vector2 = e.parts()[-1][0]
+	if tail != before or tail.distance_to(e.pos) < e.T.segments * e.T.spacing * e.T.trail_px * 0.9:
+		return ["imugi: standing still its body heaped onto its head (tail %.0f px from it)" % tail.distance_to(e.pos)]
+	return []
+
+
+## The dive goes head first: halfway down the head is under and the tail still out; coming up the head is out first
+## and the tail last; the hits are only on what is out.
+static func _head_first() -> Array:
+	var out := []
+	var w := _scene(Build.basic(), [Vector2(200, 0)], "imugi")
+	var e = w.enemies[0]
+	var a := _start(w, e, "dive")
+	var all: int = e.T.segments + 1
+	_run(w, a.pre / 2)
+	var down: Array = e.parts()
+	if down.is_empty() or down.size() >= all or down[0][0] == e.pos:
+		out.append("dive: halfway down its head was not under first (%d of %d out)" % [down.size(), all])
+	_run(w, a.telegraph - a.pre / 2 + 1)
+	var up: Array = e.parts()
+	if up.is_empty() or up[0][0] != e.pos or up.size() >= all:
+		out.append("dive: coming up its head was not out first (%d of %d out)" % [up.size(), all])
+	_run(w, a.steps - a.telegraph + 30) # (his being hit holds the fight a moment)
+	if e.parts().size() != all:
+		out.append("dive: risen, its whole body was not out (%d of %d)" % [e.parts().size(), all])
 	return out
 
 

@@ -45,7 +45,7 @@ const Ally := preload("res://src/sim/ally.gd")
 const Skill := preload("res://src/sim/skill.gd")
 const GUARD_REACH := 70.0 # 금강: how far round him the block throws enemies back
 const GUARD_PUSH := 260.0
-const SCRAP_SPREAD := 60.0 # how far from 거대 불가사리 the scraps of a broken layer fall
+const SCRAP_SPREAD := 95.0 # how far from 거대 불가사리 the scraps of a broken layer fall (past its eating reach: it must walk to them; art-11.md made it bigger)
 const SCRAP_PICK := 16.0 # how close he walks to a scrap to pick it up
 const FLY_STEPS := 14 # steps a spray, a jet, a gust or a 쇠도깨비's scraps show flying
 const SCATTER_STEPS := 11 # a struck 혼 shows scattering (hon_scatter: 3 + 3 + 5)
@@ -359,7 +359,7 @@ func _spawn() -> void:
 		_come(p.kind, p.pos, seg.hp * tier().hp, p.elite)
 	if plan.is_empty() and boss_due:
 		boss_due = false
-		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0), tier().hp, false)
+		var b = _come(seg.boss, Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + maxf(20.0, Config.ENEMIES[seg.boss].get("top", 0.0))), tier().hp, false)
 		b.boss = true
 		tell("boss", { "pos": b.pos })
 		boss_at = time
@@ -745,6 +745,7 @@ func _affect(e, s: Dictionary) -> void:
 						e.frozen = roundi(sp.freeze * lasting)
 						if e.state == "attack":
 							e.state = "walk"
+							e.shown = [0, -1]
 							e.warns = []
 						tell("freeze", { "pos": e.pos })
 		"wood":
@@ -997,14 +998,21 @@ func attack_step(e) -> void:
 			if e.t == a.telegraph:
 				flying.append({ "from": e.pos, "dir": e.aim, "length": a.length, "left": FLY_STEPS, "total": FLY_STEPS, "what": "jet" })
 				_lands(e, e.warns, a)
-		"dive":
+		"dive": # head first under, its body after it; and up again head first, its body rising behind (이무기의 움직임)
+			var total: int = e.T.segments + 1
+			if e.t < a.pre:
+				e.shown = [mini(total - 1, e.t * total / maxi(1, a.pre)), -1]
 			if e.t == a.pre:
 				e.hidden = true
+				e.shown = [0, -1]
 				tell("dive", { "pos": e.pos })
+			if e.t > a.telegraph:
+				var up: int = 1 + (e.t - a.telegraph) * (total - 1) / maxi(1, mini(e.T.sink, a.steps - a.telegraph - 1))
+				e.shown = [0, -1 if up >= total else up]
 			if e.t == a.telegraph:
 				e.pos = e.warns[0].pos
-				for i in e.trail.size():
-					e.trail[i] = e.pos
+				e.lay(e.aim)
+				e.shown = [0, 1]
 				e.hidden = false
 				_lands(e, e.warns, a)
 				tell("emerge", { "pos": e.pos })

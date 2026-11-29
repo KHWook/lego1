@@ -76,7 +76,7 @@ static func arena(ground: String, seed_value: int) -> Array:
 	var inner: Rect2 = Config.FIELD.grow(-A.inset)
 	var boss_at := Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 20.0)
 	var out := []
-	for n in kinds.size() * 30:
+	for n in kinds.size() * 80:
 		if out.size() >= kinds.size():
 			break
 		var at := Vector2(lerpf(inner.position.x, inner.end.x, (mix(seed_value + n, 21) % 1000) / 1000.0),

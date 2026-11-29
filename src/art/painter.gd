@@ -35,20 +35,21 @@ const ENEMY_ART := {
 	"bul": { "timing": Sprites.BUL_TIMING, "feet": Vector2(9.0, 21.0), "ways": 4, "float": true },
 	"sut": { "timing": Sprites.SUT_TIMING, "feet": Vector2(16.0, 34.0), "ways": 4 },
 	"gama": { "timing": Sprites.GAMA_TIMING, "feet": Vector2(28.0, 78.0), "ways": 8 },
-	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(36.0, 73.0), "ways": 8 },
+	"hwama": { "timing": Sprites.HWAMA_TIMING, "feet": Vector2(59.0, 119.0), "ways": 8 }, # art-11.md (A11a)
 	"mul": { "timing": Sprites.MUL_TIMING, "feet": Vector2(20.0, 32.0), "ways": 4 },
 	"gsd": { "timing": Sprites.GSD_TIMING, "feet": null, "ways": 4, "float": true, "prefixes": ["gsd1", "gsd2", "gsd3"] },
 	"jara": { "timing": Sprites.JARA_TIMING, "feet": Vector2(24.0, 59.0), "ways": 8 },
 	"gsr": { "timing": Sprites.GSR_TIMING, "feet": null, "ways": 4 },
 	"soe": { "timing": Sprites.SOE_TIMING, "feet": Vector2(24.0, 30.0), "ways": 4 },
 	"pul": { "timing": Sprites.PUL_TIMING, "feet": Vector2(28.0, 57.0), "ways": 8 },
-	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(36.0, 53.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] },
+	"gb": { "timing": Sprites.GB_TIMING, "feet": Vector2(58.0, 85.0), "ways": 8, "prefixes": ["gb0", "gb1", "gb2", "gb3"] }, # art-11.md (A11a)
 	"eod": { "timing": Sprites.EOD_TIMING, "feet": null, "ways": 4, "prefixes": ["eod1", "eod2", "eod3", "eod4"], "rest": "approach" },
-	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(32.0, 63.0), "ways": 8 },
+	"chasa": { "timing": Sprites.CHASA_TIMING, "feet": Vector2(52.0, 105.0), "ways": 8 }, # art-11.md (A11b)
 }
 ## 이무기 is drawn from parts the painter joins (art-5.md), not frames.
 const IMUGI_PARTS := ["imu_head_side", "imu_head_side_open", "imu_head_down", "imu_head_down_open", "imu_head_up",
-	"imu_seg0", "imu_seg1", "imu_seg_mid", "imu_seg_small", "imu_tail", "fx_dive0", "fx_dive1", "fx_dive2", "fx_burst0", "fx_burst1",
+	"imu_seg0", "imu_seg1", "imu_seg_mid", "imu_seg_small", "imu_tail", "imu_seg_bend0", "imu_seg_bend1", "imu_seg_mid_bend",
+	"imu_seg_small_bend", "imu_tail0", "imu_tail1", "imu_tail2", "fx_dive0", "fx_dive1", "fx_dive2", "fx_burst0", "fx_burst1",
 	"fx_burst2", "fx_jet_seg", "fx_jet_tip"]
 ## The rest of art-5's pieces it draws: the grabbing hand, sprays, gusts, hardening rings, molten pools, broken
 ## armour, flying scraps.
@@ -77,6 +78,14 @@ const COAL_ARC := 46.0 # how high a thrown coal flies at its top
 const PROP_DIM := [1.0, 0.85, 0.7] # props darkened in the deeper segments
 const FLY_FROM := { "spray": [20.0, -42.0], "wind": [24.0, -22.0] } # 자라 장군's mouth now it stands, 풀무 귀신's bellows: [px ahead of the feet, px up]
 const FLY_OPEN := 12 # steps 이무기 keeps its mouth open after its jet
+## 이무기의 움직임 (art-13.md): a segment turned more than IMU_BEND radians from the next shows bent; the tail's fin waves
+## 0 1 2 1 a frame every IMU_TAIL_TICK steps; the slow ripple sways a segment up to IMU_RIPPLE px (most at the tail).
+const IMU_BEND := 0.16
+const IMU_TAIL_WAVE := [0, 1, 2, 1]
+const IMU_TAIL_TICK := 8
+const IMU_RIPPLE := 3.0
+const IMU_RIPPLE_SPEED := 0.06
+const IMU_RIPPLE_STEP := 0.7
 const ALLY_RING := Color(0.75, 0.95, 1.0, 0.7)
 const FOG_BANDS := [[140.0, 0, 0.15], [330.0, 1, -0.1], [470.0, 0, 0.08]] # 물안개 나루's mist: [y, strip, px a step]
 const BODY := "%s_%s_%s%d" # art, view, motion, frame
@@ -871,20 +880,32 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		var shadow := texture("fx_dive%d" % int(done * 3.0))
 		canvas.draw_texture(shadow, (e.warns[0].pos - shadow.get_size() / 2.0).round())
 		return
-	var parts: Array = e.parts()
-	for i in range(parts.size() - 1, 0, -1):
-		var third: int = (i - 1) * 3 / maxi(1, parts.size() - 1) # thinning head to tail (art-6.md): seg0/1, seg_mid, seg_small
-		var seg := texture(["imu_seg%d" % (i % 2), "imu_seg_mid", "imu_seg_small"][mini(third, 2)])
-		var toward: Vector2 = parts[i - 1][0] - parts[i][0] # turned along the chain, about its middle
-		canvas.draw_set_transform(parts[i][0].round() - Vector2(0.0, 6.0), toward.angle() if toward != Vector2.ZERO else 0.0)
+	var at := imugi_body(e, steps)
+	var total: int = at.size()
+	var from: int = e.shown[0] # sinking head first: the head and the first segments are under
+	var to: int = total if e.shown[1] < 0 else e.shown[1] # rising head first: the last segments are still under
+	for i in range(mini(to, total) - 1, maxi(from, 1) - 1, -1): # tail first, so each lies under the one before it
+		var third: int = (i - 1) * 3 / maxi(1, total - 1) # thinning head to tail: seg0/1, seg_mid, seg_small
+		var toward: Vector2 = at[i - 1] - at[i]
+		var behind: Vector2 = at[i] - at[mini(i + 1, total - 1)] if i + 1 < total else toward
+		var bend: float = behind.angle_to(toward) if behind != Vector2.ZERO and toward != Vector2.ZERO else 0.0
+		var bent: bool = absf(bend) > IMU_BEND # a sharp turn: the bent segment (art-13.md), flipped to the turn's side
+		var name: String = ["imu_seg%d" % (i % 2), "imu_seg_mid", "imu_seg_small"][mini(third, 2)]
+		if bent:
+			name = ["imu_seg_bend%d" % (i % 2), "imu_seg_mid_bend", "imu_seg_small_bend"][mini(third, 2)]
+		var seg := texture(name)
+		canvas.draw_set_transform(at[i].round(), toward.angle() if toward != Vector2.ZERO else 0.0, Vector2(1.0, -1.0 if bent and bend < 0.0 else 1.0))
 		canvas.draw_texture(seg, -seg.get_size() / 2.0)
 		canvas.draw_set_transform(Vector2.ZERO)
-	var tail := texture("imu_tail")
-	var last: Vector2 = parts.back()[0]
-	var before: Vector2 = parts[parts.size() - 2][0] if parts.size() > 1 else e.pos
-	canvas.draw_set_transform(last.round() + Vector2(0.0, -6.0), (before - last).angle() + PI)
-	canvas.draw_texture(tail, Vector2(-tail.get_width(), -tail.get_height() / 2.0))
-	canvas.draw_set_transform(Vector2.ZERO)
+	if to >= total and total > 1: # the tail, its fin waving 0 1 2 1
+		var tail := texture("imu_tail%d" % IMU_TAIL_WAVE[(steps / IMU_TAIL_TICK) % IMU_TAIL_WAVE.size()])
+		canvas.draw_set_transform(at[total - 1].round(), (at[total - 2] - at[total - 1]).angle() + PI)
+		canvas.draw_texture(tail, Vector2(-tail.get_width() * 0.3, -tail.get_height() / 2.0))
+		canvas.draw_set_transform(Vector2.ZERO)
+	if from > 0: # where it goes under: the water closing over it
+		var ring := texture("fx_dive0")
+		canvas.draw_texture(ring, (at[mini(from, total - 1)] - ring.get_size() / 2.0).round(), Color(1, 1, 1, 0.7))
+		return
 	var open: bool = e.state == "attack" and e.attack.do == "jet" and e.t < e.attack.telegraph + FLY_OPEN
 	var head: String
 	var flip := false
@@ -897,6 +918,21 @@ func _imugi(canvas: CanvasItem, e, steps: int) -> void:
 		head = "imu_head_up"
 	var tex := texture(head, flip, e.stagger > 0)
 	canvas.draw_texture(tex, (e.pos - Vector2(tex.get_width() / 2.0, tex.get_height() - 6.0)).round())
+
+
+## Where 이무기's head and segments are drawn: on its path (Enemy.parts' places, the whole body), each segment swayed
+## a little sideways by a slow ripple that grows toward the tail (drawn only: the hits stay on the path).
+static func imugi_body(e, steps: int) -> Array:
+	var out := [e.pos]
+	for i in e.T.segments:
+		out.append(e.trail[mini(e.trail.size() - 1, (i + 1) * e.T.spacing)])
+	for i in range(1, out.size()):
+		var along: Vector2 = out[i - 1] - out[i]
+		if along == Vector2.ZERO:
+			continue
+		var share: float = float(i) / (out.size() - 1)
+		out[i] = out[i] + along.normalized().orthogonal() * IMU_RIPPLE * share * sin(steps * IMU_RIPPLE_SPEED - i * IMU_RIPPLE_STEP)
+	return out
 
 
 ## Something flying for a moment: 자라's spray, 이무기's jet, 풀무 귀신's gust, 쇠도깨비's scraps.
@@ -953,7 +989,7 @@ func _fog(canvas: CanvasItem, fog: String, steps: int) -> void:
 ## 저승차사's chain from its hand to to: links of chasa_chain turned along it, the weight at the end.
 func _chain(canvas: CanvasItem, from: Vector2, to: Vector2) -> void:
 	var link := texture("chasa_chain")
-	var a: Vector2 = from + Vector2(0.0, -30.0)
+	var a: Vector2 = from + Vector2(0.0, -58.0) # the throwing hand (art-11.md, A11b)
 	var b: Vector2 = to + Vector2(0.0, -16.0)
 	var n: int = maxi(1, int(a.distance_to(b) / link.get_width()))
 	canvas.draw_set_transform(a.round(), (b - a).angle())

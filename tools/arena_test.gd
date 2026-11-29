@@ -17,7 +17,7 @@ const NEVER := { "at": INF, "pos": Vector2.ZERO, "kind": "dokkaebi", "elite": fa
 
 
 static func scenes() -> Array:
-	return [_layout, _solid, _crash, _douse, _pools, _coil, _coil_once, _wall, _scraps, _wrap, _chain_line, _light, _bot_hide]
+	return [_layout, _solid, _crash, _douse, _pools, _coil, _coil_once, _wall, _scraps, _wrap, _chain_line, _light, _bot_hide, _shapes, _room, _through]
 
 
 static func run() -> Array:
@@ -316,4 +316,60 @@ static func _chain_line() -> Array:
 	var w2: Dictionary = open.warns_for(open.enemies[0], row, Vector2.LEFT)[0]
 	if w2.has("blocked") or w2.length != row.length:
 		out.append("chain line: with no 장승 on it, the warning was cut short")
+	return out
+
+
+## The bigger bosses (art-11.md): their rushes are at least as wide as their bodies, 이무기's coil rings well round its
+## head and its jet as wide as its head; tall bosses keep clear of the top edge.
+static func _shapes() -> Array:
+	var out := []
+	for k in ["hwama", "gb"]:
+		var rush: Dictionary = Config.ENEMIES[k].attacks.filter(func(a): return a.do == "charge")[0]
+		if rush.width < Config.ENEMIES[k].radius * 1.8:
+			out.append("shapes: %s's rush is %.0f wide for a body of %.0f" % [k, rush.width, Config.ENEMIES[k].radius * 2.0])
+	var imu: Dictionary = Config.ENEMIES.imugi
+	var coil: Dictionary = imu.attacks.filter(func(a): return a.id == "coil")[0]
+	var jet: Dictionary = imu.attacks.filter(func(a): return a.id == "jet")[0]
+	if coil.radius < imu.radius * 4.0 or jet.width < imu.radius:
+		out.append("shapes: 이무기's coil (%.0f) or jet (%.0f) is small for its head (%.0f)" % [coil.radius, jet.width, imu.radius])
+	var w := World.new(1)
+	var c = w._come("chasa", Vector2(480, 0), 1.0)
+	_run(w, 2)
+	if c.pos.y < Config.FIELD.position.y + Config.ENEMIES.chasa.top - 0.5:
+		out.append("shapes: 저승차사 stood with its head off the top of the screen")
+	return out
+
+
+## The arena leaves room between two solid things for the biggest boss to pass.
+static func _room() -> Array:
+	var most := 0.0
+	for k in ["hwama", "imugi", "gb", "chasa"]:
+		most = maxf(most, Config.ENEMIES[k].radius)
+	var solid := 0.0
+	for g in Config.ARENAS:
+		for k in Config.ARENAS[g].solid:
+			solid = maxf(solid, Config.OBJECTS[k].radius)
+	if Config.ARENA_FIELD.apart - 2.0 * solid < 2.0 * most:
+		return ["room: %.0f px between two solid things is too narrow for a %.0f px boss" % [Config.ARENA_FIELD.apart - 2.0 * solid, 2.0 * most]]
+	return []
+
+
+## Each boss walks through its arena to him and does not get stuck on the ground (seeds 1-5).
+static func _through() -> Array:
+	var out := []
+	for row in [["sutgamagol", "hwama"], ["mulangae", "imugi"], ["soebu", "gb"]]:
+		for s in range(1, 6):
+			var w := World.new(s, Build.basic(), true, { "place": row[0] })
+			w.begin_segment(4)
+			w.plan = []
+			w.boss_due = false
+			w.enemies = []
+			var b = w._come(row[1], Vector2(Config.FIELD.get_center().x, Config.FIELD.position.y + 100.0), 1.0)
+			b.boss = true
+			for a in b.T.attacks:
+				b.cools[a.id] = 999999
+			w.player.invuln = 999999
+			_run(w, 900)
+			if b.pos.distance_to(w.player.pos) > b.T.reach + b.radius + 40.0:
+				out.append("through: %s (seed %d) stuck %.0f px from him" % [row[1], s, b.pos.distance_to(w.player.pos)])
 	return out

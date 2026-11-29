@@ -306,16 +306,16 @@ const ENEMIES := {
 		],
 	},
 	"hwama": {
-		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 20.0, "hard": 1.0, "element": "fire",
-		"armor": true, "boss": true, "move": "walk", "reach": 90.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
-		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
+		"name": "화마", "art": "hwama", "ways": 8, "hp": 85.0, "speed": 58.0, "radius": 32.8, "hard": 1.0, "element": "fire",
+		"armor": true, "boss": true, "move": "walk", "reach": 110.0, "keep": 0.0, "cooldown": 30, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 64.0, "apart_push": 4.0, "top": 90.0,
 		"attacks": [
 			{ "id": "summon", "do": "summon", "motion": "summon", "steps": 64, "telegraph": 48, "pre": 8, "within": 2000.0,
 				"cooldown": 600, "below": 0.5, "damage": 0, "count": 2 },
 			{ "id": "charge", "do": "charge", "motion": "charge", "steps": 77, "telegraph": 48, "pre": 18, "within": 320.0, "beyond": 120.0,
-				"cooldown": 200, "damage": 1, "length": 240.0, "width": 40.0, "move": 17, "trail": 180 },
+				"cooldown": 200, "damage": 1, "length": 240.0, "width": 64.0, "move": 17, "trail": 180 },
 			{ "id": "pillars", "do": "pillars", "motion": "pillars", "steps": 76, "telegraph": 48, "pre": 12, "within": 150.0,
-				"cooldown": 220, "damage": 1, "count": 8, "ahead": 95.0, "radius": 18.0, "burn": 30 },
+				"cooldown": 220, "damage": 1, "count": 8, "ahead": 120.0, "radius": 18.0, "burn": 30 },
 		],
 	},
 	"bulgasari": {
@@ -356,18 +356,21 @@ const ENEMIES := {
 		],
 	},
 	"imugi": {
-		"name": "이무기", "art": "imu", "ways": 8, "hp": 150.0, "speed": 70.0, "radius": 20.0, "hard": 1.0, "element": "water",
-		"armor": true, "boss": true, "move": "walk", "reach": 120.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
-		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
-		## its body: segments following the head's path, spacing steps of it apart, each segment_radius (thinning to the tail)
-		"segments": 8, "spacing": 6, "segment_radius": [14.0, 10.0],
+		"name": "이무기", "art": "imu", "ways": 8, "hp": 150.0, "speed": 70.0, "radius": 32.0, "hard": 1.0, "element": "water",
+		"armor": true, "boss": true, "move": "walk", "reach": 140.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 64.0, "apart_push": 4.0,
+		## its body (이무기의 움직임): segments on the head's path, kept as a point every trail_px it moves (so the body
+		## stays laid out when it stops), spacing points apart, each segment_radius (thinning to the tail). Its head snakes:
+		## sideways by amp of its speed, a wave every wave_px it goes. It sinks and rises head first over sink steps.
+		"segments": 12, "spacing": 4, "trail_px": 3.0, "segment_radius": [22.0, 16.0],
+		"snake": { "amp": 0.9, "wave_px": 150.0 }, "sink": 18,
 		"attacks": [
 			{ "id": "dive", "do": "dive", "motion": "dive", "steps": 66, "telegraph": 48, "pre": 18, "within": 2000.0, "cooldown": 220,
-				"damage": 1, "radius": 44.0 },
+				"damage": 1, "radius": 60.0 },
 			{ "id": "jet", "do": "jet", "motion": "jet", "steps": 72, "telegraph": 48, "pre": 24, "within": 300.0, "cooldown": 120,
-				"damage": 1, "length": 320.0, "width": 26.0 },
+				"damage": 1, "length": 320.0, "width": 36.0 },
 			{ "id": "coil", "do": "coil", "motion": "coil", "steps": 80, "telegraph": 54, "within": 220.0, "cooldown": 420,
-				"damage": 1, "radius": 110.0, "inner": 0.82, "trap": 180 },
+				"damage": 1, "radius": 140.0, "inner": 0.82, "trap": 180 },
 		],
 	},
 	"soe": {
@@ -384,21 +387,21 @@ const ENEMIES := {
 		"attacks": [
 			{ "id": "blow", "do": "blow", "motion": "blow", "steps": 57, "telegraph": 36, "within": 200.0, "cooldown": 160,
 				"damage": 0, "radius": 170.0, "push": 380.0 },
-			{ "id": "harden", "do": "harden", "motion": "harden", "steps": 50, "telegraph": 36, "within": 2000.0, "cooldown": 420,
+			{ "id": "harden", "do": "harden", "motion": "harden", "steps": 50, "telegraph": 36, "within": 2000.0, "cooldown": 600,
 				"damage": 0, "radius": 180.0, "harden": 360, "hard": 0.5 },
 		],
 	},
 	"gb": {
-		"name": "거대 불가사리", "art": "gb", "ways": 8, "hp": 50.0, "speed": 40.0, "radius": 24.0, "hard": 1.0, "element": "metal",
-		"armor": true, "boss": true, "move": "walk", "reach": 70.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
-		"flee": 0, "flee_speed": 0.0, "apart": 44.0, "apart_push": 4.0,
+		"name": "거대 불가사리", "art": "gb", "ways": 8, "hp": 50.0, "speed": 40.0, "radius": 38.2, "hard": 1.0, "element": "metal",
+		"armor": true, "boss": true, "move": "walk", "reach": 100.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 70.0, "apart_push": 4.0, "top": 60.0,
 		## its armour: layers, each layer_hp of damage before the next; while any is on, damage is layer_take of itself but
 		## from fire or pierce; a broken layer drops scraps it can eat to grow a layer back (eat_reach px from one).
-		"layers": 3, "layer_hp": 16.0, "layer_take": 0.5, "scraps": 3, "eat_reach": 40.0,
+		"layers": 3, "layer_hp": 12.0, "layer_take": 0.5, "scraps": 3, "eat_reach": 64.0,
 		"attacks": [
 			{ "id": "eat", "do": "eat", "motion": "eat", "steps": 30, "telegraph": 14, "within": 2000.0, "cooldown": 120, "damage": 0 },
 			{ "id": "roll", "do": "charge", "motion": "roll", "steps": 70, "telegraph": 48, "pre": 12, "within": 320.0, "beyond": 100.0,
-				"cooldown": 200, "damage": 1, "length": 260.0, "width": 46.0, "move": 12, "trail": 150, "trail_what": "molten" },
+				"cooldown": 200, "damage": 1, "length": 260.0, "width": 74.0, "move": 12, "trail": 150, "trail_what": "molten" },
 		],
 	},
 	## 저승 어귀 (stage 6). 혼: what a 저승 물든 enemy leaves; not struck within revive steps, it gets up again (World._hons).
@@ -424,9 +427,9 @@ const ENEMIES := {
 	## head; mark steps later it lands for mark_damage unless he is unhurtable then, as in a roll), and one skill of the
 	## place it came through (place): 숯가마골 fire pillars, 물안개 나루 a water jet, 쇠부리터 scrap.
 	"chasa": {
-		"name": "저승차사", "art": "chasa", "ways": 8, "hp": 300.0, "speed": 42.0, "radius": 20.0, "hard": 1.0, "element": "",
+		"name": "저승차사", "art": "chasa", "ways": 8, "hp": 300.0, "speed": 42.0, "radius": 28.8, "hard": 1.0, "element": "",
 		"armor": true, "boss": true, "move": "walk", "reach": 120.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
-		"flee": 0, "flee_speed": 0.0, "apart": 40.0, "apart_push": 4.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 58.0, "apart_push": 4.0, "top": 90.0,
 		"attacks": [
 			{ "id": "chain", "do": "chain", "motion": "chain", "steps": 79, "telegraph": 48, "pre": 12, "within": 240.0, "cooldown": 110,
 				"damage": 2, "length": 250.0, "width": 18.0, "grab": 80, "pull": 120.0, "slow": 0.5 },
@@ -466,7 +469,7 @@ const PLACES := {
 }
 ## What each tier does to a place's waves: the enemies' hp, the gaps between them (shorter is more), how many more
 ## can be up at once.
-const TIERS := { 1: { "hp": 1.0, "gap": 0.8, "alive": 2 }, 2: { "hp": 1.4, "gap": 0.81, "alive": 2 }, 3: { "hp": 1.4, "gap": 0.79, "alive": 2 },
+const TIERS := { 1: { "hp": 1.0, "gap": 0.8, "alive": 2 }, 2: { "hp": 1.4, "gap": 0.81, "alive": 2 }, 3: { "hp": 1.08, "gap": 0.78, "alive": 1 },
 	4: { "hp": 1.8, "gap": 0.65, "alive": 4 } }
 
 ## One expedition (docs/CONCEPT.md, 원정의 구조): 5 segments, the last with the boss. Each segment's wave: enemies
@@ -622,7 +625,7 @@ const ARENAS := {
 	"soebu": { "solid": ["wall", "wall"], "flat": ["bellows"] },
 	"jeo": { "solid": ["lamp", "lamp", "lamp", "lamp"], "flat": [] },
 }
-const ARENA_FIELD := { "inset": 150.0, "clear": 140.0, "apart": 120.0 }
+const ARENA_FIELD := { "inset": 120.0, "clear": 140.0, "apart": 150.0 } # apart: room for the biggest boss (거대 불가사리, 38 px) between two walls (26 px)
 ## A rush (an attack that does "charge") that runs into something solid ends there: the one rushing reels stun steps
 ## (a boss's super armour lifts while it reels), loses layer armour layers, and the thing it hit does prop ("cool": it
 ## must wait, "crack": a wall shows its cracks). By who rushes and what it hits (parts); "*" for anything else.
