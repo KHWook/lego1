@@ -356,13 +356,13 @@ const ENEMIES := {
 		],
 	},
 	"imugi": {
-		"name": "이무기", "art": "imu", "ways": 8, "hp": 150.0, "speed": 70.0, "radius": 32.0, "hard": 1.0, "element": "water",
+		"name": "이무기", "art": "imu", "ways": 8, "hp": 150.0, "speed": 70.0, "radius": 24.0, "hard": 1.0, "element": "water",
 		"armor": true, "boss": true, "move": "walk", "reach": 140.0, "keep": 0.0, "cooldown": 40, "stagger": 0, "flee_at": 0.0,
-		"flee": 0, "flee_speed": 0.0, "apart": 64.0, "apart_push": 4.0,
+		"flee": 0, "flee_speed": 0.0, "apart": 48.0, "apart_push": 4.0,
 		## its body (이무기의 움직임): segments on the head's path, kept as a point every trail_px it moves (so the body
 		## stays laid out when it stops), spacing points apart, each segment_radius (thinning to the tail). Its head snakes:
 		## sideways by amp of its speed, a wave every wave_px it goes. It sinks and rises head first over sink steps.
-		"segments": 12, "spacing": 4, "trail_px": 3.0, "segment_radius": [22.0, 16.0],
+		"segments": 20, "spacing": 4, "trail_px": 3.0, "segment_radius": [22.0, 16.0],
 		"snake": { "amp": 0.9, "wave_px": 150.0 }, "sink": 18,
 		"attacks": [
 			{ "id": "dive", "do": "dive", "motion": "dive", "steps": 66, "telegraph": 48, "pre": 18, "within": 2000.0, "cooldown": 220,
