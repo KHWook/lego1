@@ -1,0 +1,213 @@
+# The 검객 redrawn by hand (H1)
+
+The brief is `docs/sessions/hand-redraw.md`: do for the swordsman what round 3 did for the archer
+(`docs/shots/archer-rebake.md`). The AI still `docs/shots/ref_ai/swordsman/raw.png` is the reference, with its
+checklist in `docs/shots/ref_ai/README.md`. None of its pixels are used. **All 220 frames (five views; idle, walk,
+attack, dash, roll, hit, fall) are now put together from hand-drawn parts**, and the way of working is
+`docs/ART.md`'s: pick what is drawn large, leave out what does not read at 49 px.
+
+These stay the same: the 40x50 and 64x66 canvases, the feet row (48), the frame names and counts, `MD_TIMING`,
+`FIRES`, the afterimages of the dash and the roll. The golden holds:
+
+```
+art checks: 599 of 3249 pictures meet A5-A7 (the rest held at their baseline); 220 got better than their baseline (./verify --update-art-baseline to keep it); PALETTE has 67 near pairs (reported) (selftest ok)
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; ...)
+screen: the walking ground's L* sd / the actors' L* split from the ground round them, by place: sutgamagol 4.1/16.5 mulangae 3.9/20.9 soebu 4.1/24.4 jeo 4.7/21.0
+screen: PASS
+verify: PASS
+```
+
+Before this branch the art line read 379 of 3249: the 220 swordsman frames are the difference, and each of them
+meets A5, A6 and A7 outright. `tools/art_baseline.json` is not touched (the brief leaves it to whoever merges).
+
+## Files
+
+Every sheet has the original first, then the frames before, then the hand-drawn ones.
+
+- `swordsman_hand_views.png`: the original at the figures' height, then idle frame 0 in the five views at 4x (before
+  on top, now below). `swordsman_hand_views_1x.png` is the same at game size.
+- `swordsman_hand_side.png`: the side view alone at 8x: original, before, now.
+- `swordsman_hand_walk_side.gif`: the original's walk row, before and now, side view. `swordsman_hand_walk.gif` is
+  down and up as pairs. `swordsman_hand_walk.png` lays the side walk out still (original, before, now) and the down
+  walk under it.
+- `swordsman_hand_attack.gif`, `_dash.gif`, `_roll.gif`, `_hit.gif`, `_fall.gif`: down, side and up as before / now
+  pairs, at twice the game's frame lengths. `swordsman_hand_attack.png` has the original's six attack frames, the
+  side attack before and now, and the down and up attacks now. `swordsman_hand_dash_fall.png` is the side dash and
+  the fall, before over now.
+- `swordsman_hand_game_crop.png`: the swordsman from `--bot --seed=3` at steps 300, 600, 900, 1200 and 1500, the same
+  moments before (top) and now (below) at 2x of the screenshot, the original at the same height on the left. The
+  bottom strip is the screenshot's own size. `swordsman_hand_game.png` is the whole screen at step 900.
+- `swordsman_hand_grounds.png`: the five views on a light and on a dark ground, the last three tiles flipped.
+  `swordsman_hand_silhouette.png`: the original and the five views in one colour.
+
+## How it is built (`C:\workspace\sprite-tools\pilot\md_hand.py`)
+
+Command: `python md_hand.py rb/md1 <worktree>/src/art/sprites.gd --write`. It reads `hand_md/*.txt` through
+`hand_md_lib.py` (a copy of the archer's `hand3_lib.py` with the swordsman's colours; the archer's files are not
+modified). A copy of the script, the library, the sheet maker (`md_sheets.py`) and the layer is in the sessions'
+shared notes folder under `swordsman-hand/`.
+
+The layer is one text file per view plus three shared ones, in sections, one character a pixel, 5845 hand-placed
+pixels in all. A section is written as grid lines (`|...kww..`) or runs, and can include another section moved or
+mirrored.
+
+| file | what it holds |
+|---|---|
+| `down`, `diag_down`, `side`, `diag_up`, `up` | the head (face, hair, bead string; the gat comes from `common`), the body, the skirt, the resting arms, the scabbard and the hilt, the sash's tails, the eyes hurt and shut, the eyes' lights |
+| `common` | the gat on and off the head, the boots and the legs of the front and back views |
+| `arms` | the sword arm in nine poses, the sword at five angles, the slash's trail |
+| `fall` | the figure lying on its back and on its face |
+
+**The poses are the old ones.** The swordsman was not whole frames before: `_swordsman()` in `sprites.gd` laid
+part grids by a table for each frame (how far the body sinks, which legs, where the sword arm and the sword go).
+`md_hand.py` carries those tables over as they were and lays the new parts by them, so every frame does what it
+did on the same tick. Three things changed in how a pose is read:
+
+- The gat no longer moves alone. The head (gat, face, beads) lags the body by at most a pixel, where the gat used
+  to lag by up to three. With the brim right over the eyes, a gat that sinks covers them.
+- The walk's bob is 0 or 1 px down, never up. The crown's top is the canvas's top row.
+- When the body sinks more than two rows the skirt loses rows from its middle and the hem spreads, so the hem stays
+  above the shoes instead of going through the ground.
+
+**In `sprites.gd`** the frames are `mdh_<view>_<act><i>` inside the block `# --- swordsman-hand: begin/end ---`
+(written by the script), and `_swordsman()` puts them under the painter's `md_swordsman_*` names, with the dash's
+and the roll's afterimages as before (`MDH_GHOSTS`). The 67 part grids that only the old swordsman used are gone
+(`md_*_upper`, `md_arm_*`, `md_side_arm_*`, `md_legs_*`, `md_side_legs_*`, `md_skirt_*`, `md_side_skirt_*`, `md_gat*`,
+`md_knot*`, `md_cord*`, `md_eyes_*`, `md_eye_lit`, `md_fallen*`, `md_sword_hip`, `sw_*`, `sm_up`), with `MD_PARTS`,
+`_md()` and their three names in `LIT`. They had to go: a grid no frame uses counts as a picture of its own in the
+art checks, and 66 of the 67 would have failed as new pictures. `md_nose`, `sm_down`, `sm_side` and `swd_hip_side`
+stay, because other frames use them.
+
+**Palette: 16 solid colours, every key already in `PALETTE`.** Outline `k`; hair and gat `Ē` with its light `ǳ`
+(the archer's hair); skin `š`, `S` (the archer's); the robe `p` with a soft shade `i`, the tiers' line `I` and a
+fold `T`; the vest `C`, `D`; the sash `Ǹ`, `ȃ` (the archer's reds); gold `Y`; the grip `n`; steel `a` (its shadow
+is the robe's `I`). See-through, not counted by the checks: the brim's rim and the head under the brim `u`, the
+slash trail `:` `;`, and **one new key, `ʉ`** (the brim's inside, alpha 0.4), added in its own block in `PALETTE`
+right before the archer's. `u` at 0.62 made the brim a dark slab; at 0.4 the ground shows through, which is what
+the original's brim does.
+
+## What was taken from the original
+
+| the original | now |
+|---|---|
+| A wide gat, its brim a see-through mesh, a tall crown with a lighter band at its foot | The brim is an ellipse 36 px wide and 7 tall (the head is 16 wide), all see-through: a darker rim round a thinner inside, and the head showing through its near half as a darker patch. The crown is 8 px wide and 9 tall, solid, with a lit top and a light band where it meets the brim. Before, the brim was a slab 40 wide and 4 tall. |
+| A large head under the hat: face, big eye, hair round it | The head has the archer's size and face (16 px wide, the eyes 2 x 3 with a light on top and a purple bottom row, a 2 px mouth), so the two read as one game. The brim's front edge is the brow. Before, the head was 10 px wide. |
+| A bead string, gold and brown, hanging from the hat past the collar | A 1 px gold string from the brim down the cheek, in beads of 2 px with the hair showing between, ending in a 2 x 2 gold weight on the chest. Both sides in the front view, the near side in the others. |
+| A cream robe: the sleeve a big puffed shape, the skirt wide with a tiered hem | The sleeves are the widest thing below the hat (9 px each in the front view, 13 in the side view, where the sleeve hangs behind the back). The skirt flares from 14 px to 24 with one tier line and a soft hem. |
+| A navy vest with a white collar | Navy panels either side of the robe's white front (3 px each), a white V at the neck; the whole back of the vest in the back views; a strip at the chest in the side view. |
+| A red sash, its knot hanging as two tails | A 2-row sash and a 2 px tail down the front of the skirt for 8 rows, which swings a pixel with the body. |
+| The hand on the hilt; a dark scabbard with gold fittings | In the side view the near hand rests at the hilt, with the gold guard in front of it. The scabbard is a dark bar 2 px thick with a gold tip that sticks out past the skirt: to the right from the front, to the left from behind, backward in the side view. When the sword is drawn the hilt goes and the empty scabbard stays. |
+| Black hair in locks | Hair either side of the face, a bob behind the profile with three highlight strands, the back of the head with strands and a bare nape. |
+
+## Checks
+
+| check | result |
+|---|---|
+| A5, no pixel alone | 0 in all 220 frames. The eyes' lights (190 pixels in 114 frames) are in `ArtChecks.KEEP` between the two `swordsman` marker lines, written by `md_hand.py --write`. |
+| A6, colours ≤ 16 and none nearer than ΔE 3 | 9 to 16 solid colours a frame, 16 in all, no near pair |
+| A7, one outline colour | the silhouette's edge is `k` in every frame |
+| A8, the actors' L* split from the ground | 16.5 / 20.9 / 24.4 / 21.0 against baselines 15.7 / 20.5 / 23.8 / 20.9 (숯가마골, 물안개 나루, 쇠부리터, 저승 어귀) |
+| frames that failed | none |
+
+Where parts overlap, a last pass (`delone`) gives a pixel left alone the colour most common around it: 474 pixels
+over 149 frames, at most 12 in one. They are mostly the shade pixel of a trouser leg when the skirt covers the rows
+above it, and the corner of an arm's shade over the body.
+
+**A8 shaped the design.** The first complete version was closer to the original in its dark parts: a solid rim on
+the brim, a vest across the whole chest, tall black boots, an outline round every part. It passed A5 to A7 and
+failed A8 in all four places (10.3 / 11.0 / 17.5 / 10.7). A8 compares the mean lightness of each body with the
+ground round it, and that figure's mean (L* 38 to 44) sat on the ground's. The figure before was mostly robe
+(L* 50 to 57), because its outline was tan, not the outline colour. With one dark outline (A7) on a 49 px figure,
+35 % of the pixels were outline. What brought the mean back, in the order it was done:
+
+1. The brim's rim became see-through (it was about 85 outline pixels), and so did the head under the brim.
+2. The vest opened: the robe's white front shows between two navy panels. Later the panels went from 4 px to 3,
+   and the back of the vest lost a column each side.
+3. White trousers show under the hem above low dark shoes, as before this branch, instead of the original's boots.
+4. Parts lost the outline they had against the body: the torso's sides, the scabbard and hilt over the skirt, the
+   sleeves' inner edges. `md_hand.py` adds the outline wherever a colour ends up on the silhouette.
+5. An arm's outline that lands on the body is drawn as a fold of the robe (`T`), not the outline colour, and goes
+   back to the outline wherever it turns out to be on the silhouette's edge.
+6. The robe's white is `p` with `i` for its shade (the brightest pair `PALETTE` has), not the archer's warmer `Ā`
+   and `I`. `I` is kept for the tier line.
+7. The sleeves and the skirt got wider, the sword arm's poses got a deeper sleeve, and the side body shows the
+   robe's shoulder where the vest's armhole is.
+
+The margin is thin in 저승 어귀 (21.0 against a floor of 20.7). A change that darkens the swordsman will meet it.
+
+## Rounds of looking and fixing
+
+Ten. Each rendered sheets at 4x to 9x; from the fourth on, the game.
+
+1. The front view, drawn and looked at beside the archer and the old swordsman at 8x.
+2. The five standing views. Fixed: the scabbard was a thin brown stick (now dark, 2 px, gold tip), the beads read as
+   braids, the side sleeve covered the vest.
+3. The pose tables carried over and all 220 frames put together. Fixed: the lying figure, the files' first single
+   pixels.
+4. Idle at 7x and the fall. The boots and the hem moved, the beads were shortened to end on the chest, the vest's
+   shade and the sash lost single pixels. Wired into `sprites.gd`; first screenshot of the game beside the archer.
+5. The original beside the side view at the same height. The hair behind the profile grew, the side sleeve lost a
+   pointed corner, and the thinner see-through key came in for the brim.
+6. Walk, attack, dash and hit at 4x. The hurt and shut eyes were drawn (the hit and the fall had open eyes), and
+   the causes of single pixels were redrawn in the files.
+7. Flipped, on a light and a dark ground, and as a silhouette.
+8. `./verify` failed A8. The dark parts were taken back as listed above (steps 1 to 4), measuring after each.
+9. The robe's whites, the folds for arms over the body, the skirt's spread in a crouch, the deeper sleeves on the
+   sword arm (steps 5 to 7).
+10. The side's shoulder, the nape, the narrower panels. A8 passes. Final sheets, and the game at five moments
+    before and now.
+
+## Verdict at game size
+
+**Against the frames before: clearly better.** `swordsman_hand_game_crop.png` shows it at the screenshot's own size.
+
+- The head is a head. Before, a 10 px face sat under a slab; now the face has the archer's size and eyes, and the
+  two characters stand side by side as one game.
+- The gat reads as a gat: a dark crown on a veil the ground shows through.
+- The figure is flat masses the eye separates at once: dark hat and hair, skin, white robe, red sash, dark scabbard
+  with a gold tip. Before, the robe was a field of single shade pixels (61 pixels alone in the front idle frame).
+- Standing, walking, cutting, dashing, rolling, being hit and falling are one character.
+
+**Against the original: the silhouette and the colours are there, the weight of the dark parts is not.**
+
+- Kept: the wide see-through gat with a tall crown, the gold bead string, the big white sleeve and wide skirt, navy
+  at the chest, the red sash with a hanging tail, the dark scabbard with gold, the hand at the hilt in profile.
+- Not kept, and why:
+  - The vest's size. The original's vest covers the chest; here it is two narrow panels in front and a strip in
+    profile. A8, above.
+  - The black boots. White trousers and low shoes. A8.
+  - A hard rim line on the brim. The rim is a darker see-through band. A8, and A7 would not allow a lit rim.
+  - The brim on a dark ground. A dark veil on a dark ground disappears, and the crown reads as a small hat
+    (`swordsman_hand_grounds.png`). The game's grounds are mid tones.
+  - The crown's woven texture, the brim's mesh, its purple tint. One see-through key and two hair colours.
+  - The hair's volume and its separate locks; the ear, the thick eyebrow and the blush in the front view.
+  - The beads' gold and brown in turn. Gold beads with hair between them: a 1 px brown bead beside dark hair was
+    a gap, and a lone pixel.
+  - The sleeve's 3 or 4 fold lines and the hem's second tier. One soft shade and one tier line: the robe is the
+    place the eye rests.
+  - The scabbard's decorated panel and the sash's knot.
+
+**Still imperfect in the motions:**
+
+- The body is rigid: only the sword arm, the head's lag, the hem and the tail move. The original's attack row leans
+  the body back for the wind-up and tips the brim; here the wind-up sinks 2 px.
+- The lunge is shallow. The body drops 3 px and goes forward 3 with the feet wide, but the skirt hides the knees.
+  `docs/shots/ref_ai/README.md` asks for the original's deep lunge; that needs legs drawn through the skirt.
+- The slash trail is see-through only, fainter than the solid white it was. A solid trail would put a second colour
+  on the silhouette's edge (A7).
+- Where the brim passes over a raised hand or the blade, those pixels are the outline colour: the brim hides them.
+- In the front and back walks the arms do not swing; in the side walk the sleeve moves 1 px.
+- The lying figure is small beside the standing one (its head is 11 px, the standing head 16) and is the same in
+  every view but for lying face down.
+- The sword arm's sleeves are still thinner than the resting ones.
+
+## For whoever merges
+
+- `./verify --update-art-baseline` lowers the 220 `md_swordsman_*` lines and raises nothing.
+- `docs/DECISIONS.md` has no entry for this yet (both hand sessions would add at its end). What to record: the
+  swordsman is whole frames from `md_hand.py`, the old parts are gone, `ʉ` is new, and A8 is why the vest is open
+  and the legs are white.
+- `_pose()` still names `md_eyes_hurt` and the like for the composed archer and dosa frames, which `_archer_ai()`
+  and `_dosa_ai()` replace before anything draws them. It is shared code and was left alone.
+- If the vest should cover the chest as in the original, A8's baseline has to give: measured, that figure is
+  about 2 L* under the line in 저승 어귀.
