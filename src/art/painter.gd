@@ -13,6 +13,7 @@ const Field := preload("res://src/sim/field.gd")
 const Config := preload("res://src/sim/config.gd")
 const Skill := preload("res://src/sim/skill.gd")
 const Motion := preload("res://src/art/motion.gd")
+const Decor := preload("res://src/art/decor.gd")
 
 ## The view for each of the 8 ways, counted clockwise on the screen from right (y is down), and whether it is
 ## flipped: right, down-right, down, down-left, left, up-left, up, up-right.
@@ -168,10 +169,13 @@ const LOOKS := { # how an effect on an enemy tints it
 	"frozen": Color(0.6, 0.85, 1.0), "slow": Color(0.78, 0.9, 1.0), "burn": Color(1.0, 0.78, 0.6), "root": Color(0.8, 1.0, 0.75),
 }
 const SHAKE_MARGIN := 16.0
+const DECO_INK := Color(0.12, 0.1, 0.12, 0.55) # a decoration art has not drawn yet: a dark mound
+const DECO_THROUGH := 0.45 # a tall decoration with a body behind it
 const GROUND_EDGE := [Color("#5a4636"), Color("#4a4448"), Color("#3e3a48")] # beyond the field, by depth, under the shake
 
 var textures := {} # "<frame>|<flipped>|<white>" -> ImageTexture, made on first use
 var grounds := {} # the ground now: its key -> its ImageTexture (one kept: each segment of each run has its own)
+var decors := {} # the decorations now: their key -> what Decor.laid gave (one kept, like the ground)
 var smooth = null # src/art/motion.gd while draw runs with one: the places between two steps, the held facings, the squash
 
 
@@ -225,6 +229,12 @@ static func names() -> Array:
 						out.append(BODY % [prefix, view, motion, i])
 	out.append_array(IMUGI_PARTS)
 	out.append_array(VIEW_ART)
+	for n in Decor.names(): # art A19: held by A2 once drawn; a plain mound stands in until then
+		if Decor.drawn(n):
+			out.append(n)
+			for i in 3:
+				if Decor.drawn(n + Decor.SWAY % i):
+					out.append(n + Decor.SWAY % i)
 	out.append_array(PLACE_FX)
 	out.append_array(UNDERWORLD_FX)
 	out.append_array(DETAIL_FX)
@@ -614,9 +624,13 @@ func _draw_over(canvas: CanvasItem, world) -> void:
 		canvas.draw_set_transform(_at(world.ally).round(), 0.0, ELITE_RING)
 		canvas.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 32, ALLY_RING, 1.5) # the support character's ring
 		canvas.draw_set_transform(Vector2.ZERO)
-	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y)
+	var depth: int = world.segs()[world.segment].depth
+	bodies.append_array(decor(place, world.seed_value, world.segment + (100 if world.deep else 0), world.segs()[world.segment].boss != ""))
+	bodies.sort_custom(func(a, b): return a.pos.y < b.pos.y) # a decoration stands among the bodies: before those nearer, behind those farther
 	for b in bodies:
-		if b == p or b == world.ally:
+		if b is Dictionary:
+			_deco(canvas, b, world, depth)
+		elif b == p or b == world.ally:
 			_hero(canvas, b, world.steps)
 		else:
 			_enemy(canvas, b, world.steps)
@@ -718,6 +732,36 @@ func _hero(canvas: CanvasItem, p, steps: int) -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 	if melee and above:
 		_slash_trails(canvas, p, s)
+
+
+## A segment's decorations (Decor.laid), kept while it is the one shown.
+func decor(place: String, seed_value: int, segment_key: int, boss: bool) -> Array:
+	var key := "%s/%d/%d/%s" % [place, seed_value, segment_key, boss]
+	if not decors.has(key):
+		decors = { key: Decor.laid(place, seed_value, segment_key, boss) }
+	return decors[key]
+
+
+## A decoration (art A19): its drawing with its feet on its place, swaying where art drew that, darker in the deeper
+## segments like the props, and half through while a body stands behind a tall one. Until art has drawn it, a plain
+## mound of its size.
+func _deco(canvas: CanvasItem, d: Dictionary, world, depth: int) -> void:
+	var dim: float = PROP_DIM[depth]
+	if not Decor.drawn(d.name):
+		var size: Vector2 = Decor.STAND_IN[d.where]
+		canvas.draw_set_transform(d.pos - Vector2(0.0, size.y / 2.0), 0.0, Vector2(1.0, size.y / size.x))
+		canvas.draw_circle(Vector2.ZERO, size.x / 2.0, Color(DECO_INK, DECO_INK.a * dim))
+		canvas.draw_set_transform(Vector2.ZERO)
+		return
+	var tex := texture(Decor.frame(d, world.steps))
+	var size2: Vector2 = tex.get_size()
+	var through := false
+	if size2.y > Decor.TALL:
+		for b in Motion.bodies(world):
+			if Decor.hides(d.pos, size2, _at(b)):
+				through = true
+				break
+	canvas.draw_texture(tex, d.pos - Decor.feet(size2), Color(dim, dim, dim, DECO_THROUGH if through else 1.0))
 
 
 ## Each sweep's arc while it cuts and just after (fx_slash0..3), turned to the aim plus the sweep's angle around his
