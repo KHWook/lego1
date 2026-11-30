@@ -164,3 +164,90 @@ Each one rendered sheets at 4x to 8x; from the third on, the game.
 - `tools/art_checks.gd`: 129 `KEEP` lines between `# --- dosa: begin ---` and `# --- dosa: end ---`, right after the
   archer's block. If the 검객's session adds its own block at the same place, both blocks stay.
 - Her portrait (`portrait_dosa`) is still the AI one and is not part of this.
+
+## Round 2: the 3/4 face, bare hands while standing, dark trousers (branch `claude/dosa-hand-2`)
+
+The user's feedback on round 1, after it was merged: the diagonal's face looked like a skull and was frightening; she
+should not hold the talisman while she only stands; and the original's dark violet trousers and wraps were missing.
+Canvas, feet row, frame names and counts, `DO_TIMING`, `DOAI_ACTS` and `FIRES` are as they were. Only the `doai_*`
+grids and her `ArtChecks.KEEP` lines changed. `tools/art_baseline.json` is not touched.
+
+Pictures (round 1 first, then round 2):
+- `dosa_hand2_views.png`: the original, then idle frame 0 in the five views at 4x, round 1 on top and round 2 below.
+  `dosa_hand2_views_1x.png` is the same at game size.
+- `dosa_hand2_face.png`: the heads at 8x. Top row: the diagonal's face in round 1, in round 2, and round 2's front
+  face that it has to match. Bottom row: the back diagonal in round 1 and round 2, and round 2's profile.
+- `dosa_hand2_diag.png`: the diagonal's walk and attack, round 1 over round 2. `dosa_hand2_walk.gif` and
+  `dosa_hand2_attack.gif`: down, diagonal and side as round 1 / round 2 pairs.
+- `dosa_hand2_game_crop.png`: the game at steps 300, 600, 900, 1200 and 1500 of `--bot --build=도사 --seed=3`, round 1
+  on top and round 2 below, the screenshot's own size in the bottom strip. `dosa_hand2_game.png` is the whole screen
+  at step 900. `dosa_hand2_grounds.png`: round 2 on a light and a dark ground, the last two tiles flipped.
+
+### 1 and 2. The diagonal's face
+
+Why round 1 read as a skull: the face was 8 px wide where the front face is 10, and both eyes were drawn whole in
+it, 2 px apart, so two dark blocks filled most of a narrow face.
+
+Round 2 draws it as a 3/4 face. The rule, with columns counted from the head's left outline column x0 (here 14) and
+the eyes' top row e (here 11):
+
+| part | rule |
+|---|---|
+| skin | 10 px wide on the eye rows, x0+5 to x0+14: as wide as the front face, pushed 2 px to the side she faces. The far cheek is the head's edge; a lock of hair covers that edge only above the eyes, so the cheek steps out under it. |
+| near eye | 2 px wide and 3 rows, at x0+7 and x0+8: light then dark, dark dark, iris iris. The same block as an eye of the front face. |
+| far eye | a 1 px column at x0+13, three rows of the outline colour, no light. One pixel of skin lies beyond it (x0+14): the far cheek's contour. |
+| between the eyes | 4 px, the same as in the front face. |
+| mouth | 2 px on one row, at x0+10 and x0+11: 3 px further to the facing side than in the front face. |
+| cheeks | the full 10 px for two rows under the eyes, then 8, 6 and 4: round. |
+| shading | one skin colour and one shadow. The shadow is the mouth and the neck only; nothing is drawn round the eyes. |
+| back diagonal | no eye. A sliver of cheek 2 px wide in one skin colour (round 1 had a shadow on it). |
+
+The same rule is in the sessions' shared notes folder as `face-three-quarter-rule.md`, with the face drawn out in
+text, for the 검객's and the 궁수's sessions. Only the near eye's light is a kept single pixel now, so the
+diagonal has one line of `KEEP` per frame instead of two: 172 kept pixels in 129 frames.
+
+### 3. No talisman while standing
+
+- idle and walk: both sleeves hang, the hands show under the cuffs (`[arms]` is `@ tuck` in every view; in profile
+  the near sleeve hangs a little behind the middle of the body so the sash, the slips and the bell show in front).
+- attack: frame 0 takes the talisman out and holds it by the cheek (`ready`, round 1's standing pose), then the
+  wind-up, the throw on frame 3, the empty hand, sleeves down. skill: frame 0 `ready`, the raise, the slam on frame 2.
+- The roll, the hit and the fall hold nothing, as before.
+
+### 4. The trousers and the wraps
+
+- The legs are the original's: dark violet trousers (`ǳ`, the colour that was already the violet's shadow) gathered
+  into leggings, cream wraps crossed over them, a dark shoe (`Ē`) on an ivory sole. Round 1 had lighter violet legs
+  with two cream bands.
+- The cross is an X of 3 rows on a 3 px leg in the front and back views. In profile the leg slants and a cross
+  breaks into single pixels, so there it is two bands.
+- The robe is one row shorter (the plain row between the cloud band and the hem went), so three rows of trousers
+  show under it instead of two. The far leg is a step darker.
+- **A8 held without brightening anything**: the actors' split from the ground is 16.5 in 숯가마골 and 21.0 in 저승
+  어귀, the baseline's own numbers.
+
+### Checks and rounds
+
+13 colours, the same keys as round 1. A5-A7 hold in all 220 frames (the last pass joined 118 pixels over 65 frames,
+at most 6 in one, none in idle; the outline stepped out by 135 pixels, 114 of them in the roll and the fall).
+
+```
+art checks: 819 of 3249 pictures meet A5-A7 (the rest held at their baseline); 36 got better than their baseline (./verify --update-art-baseline to keep it); PALETTE has 66 near pairs (reported) (selftest ok)
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; 도사,큰부채:급소상,화2:숯불,삼작노리개,금1:쇳소리: dead in segment 2 at 179.8s, hp 0, 73 down, 3 cards; 검객,큰부채,화1: won in se
+screen: the walking ground's L* sd / the actors' L* split from the ground round them, by place: sutgamagol 4.1/16.5 mulangae 3.9/20.9 soebu 4.1/24.4 jeo 4.7/21.0
+screen: PASS
+verify: PASS
+```
+
+Four rounds of looking: (1) the three changes at 6x, with banded and crossed wraps side by side; (2) the diagonal at
+8x beside round 1's and the front face, and the shorter robe; (3) the single pixels the hanging sleeve left in
+profile (the sleeve moved 2 px back, the bell 1 px forward) and every motion's first frames; (4) the game at five
+moments beside round 1, and the final sheets.
+
+### Still imperfect after round 2
+
+- The far eye is three dark pixels with no iris: at 8x it can read as part of the face's edge. A 1 px iris would be a
+  pixel alone (A5).
+- With nothing in her hands she is less her own while standing; the braid, the bow and the robe carry her.
+- The wraps are an X in four views and bands in profile.
+- What round 1 listed under the motions still stands (the legs do not step in the attack, the roll is a duck).
