@@ -424,3 +424,33 @@ and drew about 500 pixels per view by hand, then built every frame from those pa
 character across motions, and it costs the AI's own poses (the step in the attack, the ball in the roll) and its
 texture. If that trade is right for them, the same file format and script carry over; the old arm layers are the
 archer's own.
+
+## The diagonal face as a 3/4 face
+
+User feedback after round 3: in the diagonal view both eyes sat whole inside the face, so it read as the front face
+moved sideways. Only the diagonal head in the hand layer changed (`hand3/diag_down.txt`, rows 10 to 18). Every
+diag_down frame wears that head, so all 44 of them changed with it. The back diagonal shows no eye and stays.
+
+- `archer_diag_eyes_8x.png`: the face before and after at 8x.
+- `archer_diag_eyes_4x.png`, `archer_diag_eyes_1x.png`: idle, walk, attack, skill, roll, hit and fall frames of the
+  view, before on top, at 4x and at game size.
+
+The rule, written for a face that looks right (the left one is the same picture flipped). The 검객 and the 도사 use
+it too:
+
+| part | front view | diagonal view |
+|---|---|---|
+| near eye | 2 px wide, 3 rows: light and dark, dark and dark, two of the iris colour | the same eye, whole. It starts 1 px after the hair on the near side. |
+| far eye | the same as the near eye, 4 px away | 1 px wide and the same 3 rows tall, all in the outline colour: no light and no iris. It stands 2 px of skin after the near eye. |
+| the far edge | hair, 2 px, on both sides | 1 px of skin between the far eye and the outline, and 1 px of fringe above it. The far cheek shows for two rows below the eye, then the outline steps in. |
+| mouth | 2 px under the middle | 2 px under the gap between the eyes, so toward the far side |
+| ear | hidden | 2 px of skin shadow on the near side, at the hair's edge |
+| nose | none | none |
+
+On the archer's 16 px head (outline at x 14 and 29, rows 11 to 13): hair to x 21, skin from 22, near eye at 23 and 24,
+skin at 25 and 26, far eye at 27, skin at 28. The far eye is one colour because a single iris pixel would stand
+alone (A5). The near eye's light is the one pixel of the face in `ArtChecks.KEEP`, so the diagonal frames now keep
+one light each where they kept two.
+
+The golden holds, and all 220 archer frames still measure 0 single pixels, at most 16 colours and one outline
+colour. `tools/art_baseline.json` is not touched.
