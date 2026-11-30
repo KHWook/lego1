@@ -211,3 +211,110 @@ Ten. Each rendered sheets at 4x to 9x; from the fourth on, the game.
   and `_dosa_ai()` replace before anything draws them. It is shared code and was left alone.
 - If the vest should cover the chest as in the original, A8's baseline has to give: measured, that figure is
   about 2 L* under the line in 저승 어귀.
+
+## Round 2: a lean figure, a three-quarter face
+
+The user's feedback on round 1 (2026-11-30): at 4x the robe and the sleeves are a big white bell, "like a
+marshmallow", and on the diagonal views both eyes sit whole inside the face. This round answers those two. The vest,
+the boots and the brim's rim stay as round 1 left them: they wait for A8 to be measured another way (see below).
+
+The same things stay the same: canvases, feet row, frame names and counts, `MD_TIMING`, `FIRES`, the palette (the same
+16 solid colours and 3 see-through keys). Only the `mdh_*` grids and the swordsman's lines in `ArtChecks.KEEP` changed.
+The layer is `hand_md/*.txt` as before (5413 hand-placed pixels); round 1's layer is kept beside it as `hand_md_r1/`.
+
+### Files
+
+- `swordsman_hand2_views.png`: the original, then idle frame 0 in the five views at 4x, round 1 on top and round 2
+  below. `swordsman_hand2_views_1x.png` is the same at game size.
+- `swordsman_hand2_silhouette.png`: the same tiles in one colour.
+- `swordsman_hand2_faces.png`: the head at 8x, round 1 on top and round 2 below: the diagonal view standing, cutting,
+  hurt and bowed, then the front and the side for comparison.
+- `swordsman_hand2_walk.gif`, `swordsman_hand2_attack.gif`: round 1 / round 2 pairs (down, diagonal, side, up) at
+  twice the game's frame lengths. `swordsman_hand2_motions.png`: the side attack and the diagonal walk, still.
+- `swordsman_hand2_game_crop.png`: `--bot --seed=3` at steps 300 to 1500, round 1 on top and round 2 below at 2x of the
+  screenshot; the bottom strip is the screenshot's own size.
+
+### 1. The silhouette
+
+| | round 1 | round 2 |
+|---|---|---|
+| shoulders | flat: the sleeve's top was 6 px wide right beside the neck | they slope: 2 px beside the collar, then a pixel out and a row down three times |
+| sleeves | a puff 10 px wide, joined to the body down to the waist | 6 px wide, a little wider at the cuff; from the fifth row down a see-through gap stands between the arm and the body |
+| waist | hidden behind the sleeves | the body narrows from 12 px at the chest to 8 above the sash, and it shows |
+| robe below the sash | a bell from 16 px to 24, ending 6 rows above the ground | an A from 12 px to 20, two rows longer: it falls to the ankle and the shoes show under it |
+| widest point of the body | 31 px (the sleeves) | 26 px |
+| side view | the sleeve hung 6 px behind the back | it hangs 2 px behind the back, and its top slopes |
+
+When the body sinks (the wind-up, the dash's crouch, the roll) the longer robe loses a row more from its middle
+than before, so its hem still stops above the shoes. The sword arm's poses, the swords and the legs are round 1's.
+
+### 2. The face on the diagonal views
+
+The rule is the archer's (`diag-eyes-rule.md` in the sessions' shared notes; the swordsman's numbers are in
+`swordsman-diag-face.md` there). For the face looking right, on a head 16 px wide with its outline on columns 14
+and 29 and the eyes on rows 11 to 13:
+
+- **Near eye**: whole, 2 px by 3 rows at columns 23 and 24, the same block as an eye of the front face (a light and a
+  dark pixel, two dark, two of the iris colour). Its light is the one pixel kept alone.
+- **Far eye**: 1 px wide at column 27, three rows of the outline colour, no light and no iris.
+- **Between them**: 2 px of skin (the front face has 4).
+- **Far cheek**: 1 px of skin at column 28 beyond the far eye, then the outline. It stays that wide for two rows under
+  the eyes, then the jaw steps in a pixel a row.
+- **Mouth**: 2 px under the gap between the eyes. The chin sits a pixel toward the side he faces.
+- Hurt: the near eye is a slanted 2 px line, the far eye 2 px. Shut: the near eye is 2 px on the bottom row, the far
+  eye 2 px upright (1 px would be a lone pixel).
+- The back diagonal has no eye, as before.
+
+It applies to every diagonal frame that shows the face (44 frames), because the head is one part.
+The 도사's note in the same folder puts the near eye two columns nearer the hair and keeps 4 px between the eyes;
+the far eye and the cheek beyond it are the same in all three. Which gap the three should share is the direction
+session's to settle.
+
+### Checks
+
+| check | result |
+|---|---|
+| A5, A6, A7 | all 220 frames meet them: `819 of 3249 pictures meet A5-A7`, the same count as main. 152 eye lights in 114 frames are in `ArtChecks.KEEP` (the diagonal view has one light now, not two). |
+| golden | unchanged |
+| last pass (`delone`) | 568 pixels over 196 frames, at most 9 in one |
+| **A8** | **fails**: 14.6 / 18.6 / 22.6 / 18.9 against 16.5 / 20.9 / 24.4 / 21.0 |
+
+**A8 and this round pull opposite ways.** A8 measures how far a body's mean lightness is from the ground, and its
+baseline is now the numbers round 1 reached by making the robe large and white. The feedback asks for less of that
+robe. Narrower sleeves and a narrower skirt take away about 110 white pixels a frame, and the gap between arm and
+body adds outline, so the split falls by about 2 L* in every place. Moving the scabbard against the body was tried
+and changed nothing. Getting the 2 L* back inside this metric would mean a vest 2 px wide or a wider robe again,
+which is the opposite of what was asked, for a measure that is being replaced. It was left failing on purpose, and
+nothing else in `./verify` fails:
+
+```
+art checks: 819 of 3249 pictures meet A5-A7 (the rest held at their baseline); 7 got better than their baseline (./verify --update-art-baseline to keep it); PALETTE has 66 near pairs (reported) (selftest ok)
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; ...)
+[A8] sutgamagol's actors stand out less: L* split 14.6, its baseline is 16.5: ...
+[A8] mulangae's actors stand out less: L* split 18.6, its baseline is 20.9: ...
+[A8] soebu's actors stand out less: L* split 22.6, its baseline is 24.4: ...
+[A8] jeo's actors stand out less: L* split 18.9, its baseline is 21.0: ...
+screen: FAIL
+verify: FAIL
+```
+
+### Rounds of looking and fixing
+
+Three in this round.
+
+1. The five standing views redrawn lean and looked at beside the original at 6x; A8 measured.
+2. The scabbard laid along the robe's edge to save dark pixels: no gain in A8 and the sword read worse, so it went
+   back. All motions at 4x with the lean body; the diagonal face at 10x (the far eye first touched the outline).
+3. The other sessions' notes on the face read; the far eye moved a column in and grew to three rows, with a pixel
+   of cheek beyond it, as the archer has it. The game at five moments, round 1 beside round 2.
+
+### Verdict
+
+- **The silhouette is a person now, not a bell.** In `swordsman_hand2_silhouette.png` the shoulders, the waist, the
+  hanging arms and the falling robe read without colour, and the hat is wider than the body, as in the original.
+  At the screenshot's own size the figure is plainly leaner, most from behind and from the side.
+- **The diagonal face looks where he goes.** One whole eye and the edge of the other, on a face pushed to that side.
+- Still not the original: the vest is two narrow panels, the legs are white and the brim has no hard rim. Those
+  come back when A8 allows it.
+- The lean body shows the old weaknesses more: the sword arm's sleeve is now thicker than the resting one, and
+  the legs under the long robe are only shoes, so the walk is read from the hem and the shoes alone.
