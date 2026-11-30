@@ -318,3 +318,106 @@ Three in this round.
   come back when A8 allows it.
 - The lean body shows the old weaknesses more: the sword arm's sleeve is now thicker than the resting one, and
   the legs under the long robe are only shoes, so the walk is read from the hem and the shoes alone.
+
+## Round 3: the vest, the boots and the brim's rim, as the original has them
+
+Round 2 was left failing A8 on purpose. A8 has since changed on main (`docs/DECISIONS.md` 2026-11-30 A8): it no
+longer compares a body's mean lightness with the ground, it measures how the silhouette's edge stands off the ground
+right outside it. A dark outline round dark clothes is no longer a penalty. This round merges main (8be415c) into
+`claude/swordsman-hand-2` and takes back what round 1 gave up for the old A8. Round 2's lean silhouette and
+three-quarter face stay as they are.
+
+```
+art checks: 819 of 3249 pictures meet A5-A7 (the rest held at their baseline); 57 got better than their baseline (./verify --update-art-baseline to keep it); PALETTE has 66 near pairs (reported) (selftest ok)
+replay: deterministic and matches golden (검객: won in segment 5 at 629.6s, hp 2, 240 down, 10 cards; ...)
+screen: the walking ground's L* sd / the actors' silhouette edge L* step off the ground, by place: sutgamagol 4.1/17.9 mulangae 3.9/20.3 soebu 4.1/13.2 jeo 4.7/25.7
+screen: PASS
+verify: PASS
+```
+
+The screen line's baselines are 17.8 / 19.7 / 13.2 / 25.5, so each place is at or above its line.
+`tools/art_baseline.json` is not touched.
+
+### Files
+
+- `swordsman_hand3_views.png`: the original, then idle frame 0 in the five views at 4x: round 1, round 2, round 3,
+  top to bottom. `swordsman_hand3_views_1x.png` is the same at game size.
+- `swordsman_hand3_side.png`: the side view at 8x: original, round 1, round 2, round 3.
+- `swordsman_hand3_game_crop.png`: `--bot --seed=3` at steps 300 to 1500, a row a round at 2x of the screenshot; the
+  bottom strip is round 3 at the screenshot's own size. `swordsman_hand3_game.png` is the whole screen at step 900.
+- `swordsman_hand3_walk.gif`, `_attack.gif`, `_dash.gif`: round 2 / round 3 pairs at twice the game's frame lengths.
+  `swordsman_hand3_motions.png`: the original's attack row, then round 3's side and front attack, side walk and fall.
+- `swordsman_hand3_grounds.png`: round 3 on a light and a dark ground, the last three tiles flipped.
+  `swordsman_hand3_silhouette.png`: the original and the five views in one colour.
+
+### What came back
+
+| | rounds 1 and 2 | round 3 |
+|---|---|---|
+| vest | two navy panels 3 px wide either side of the robe's white front | it covers the chest: navy from shoulder to sash (12 px at the chest, 8 at the waist), a white V at the collar, a seam down the front. The whole back is navy. In the side view the sleeve hangs from a row lower, so the vest's shoulder shows above it. |
+| boots | white trousers over low dark shoes | dark boots with a 2 px highlight. The robe is a row shorter than in round 2, so four rows of boot show under the hem. |
+| brim | a see-through band for a rim | a hard rim in the outline colour round the whole ellipse. The inside is still see-through (`ʉ`), and the head still shows through the near half as a darker patch. |
+| robe's white | `p` and `i`, the brightest pair, picked for the old A8 | `Ā` with `I` for its shade, the archer's white and nearer the original's cream. The tier's line and the folds are `T`. |
+| arms over the body | their outline drawn as a tan fold | the outline again: a white arm in front of a navy vest wants a dark edge |
+| hilt and scabbard | no outline where they lie on the robe | outlined all round |
+
+The palette is 16 solid colours, all existing keys: `k Ē ǳ š S Ā I T C D Ǹ ȃ Y n a A`, and the see-through `u`,
+`ʉ`, `:` and `;`. `p` and `i` are gone and the steel's shadow `A` is back. `md_hand.py` keeps the fold code behind
+`SOFT = False`.
+
+### The diagonal face against the archer's and the 도사's
+
+Both are on main now (`docs/shots/archer-rebake.md`, "The diagonal face as a 3/4 face"; `docs/shots/dosa-hand.md`,
+round 2). Counted from the head's left outline column x0 (14 for all three), eyes on rows 11 to 13:
+
+| | 궁수 | 검객 | 도사 |
+|---|---|---|---|
+| near eye | x0+9, x0+10; 2 x 3, light and dark / dark dark / iris iris | the same | x0+7, x0+8; the same block |
+| skin between the eyes | 2 px | 2 px | 4 px |
+| far eye | x0+13; 1 px, 3 rows, outline colour, no light, no iris | the same | the same |
+| beyond the far eye | 1 px of skin at x0+14, then the outline | the same | the same |
+| cheek under the eyes | full width for two rows, then the jaw steps in | the same | the same |
+| mouth | 2 px at x0+11, x0+12 | the same | 2 px at x0+10, x0+11 |
+| nose | none | none | none |
+| kept single pixel | the near eye's light | the same | the same |
+| back diagonal | no eye | no eye | no eye |
+
+The swordsman's face was already the archer's, number for number, so nothing in it moved this round. It differs
+from the 도사's in one thing: where the near eye sits, and so how wide the gap is. Her face has 10 px of skin on the
+eye rows; the archer's and the swordsman's have 7 or 8, because hair (and here the bead string) takes the near side.
+Her near eye at x0+7 would sit on the swordsman's first skin pixel, against the beads. Moving the two men to her
+spacing means redrawing their hair; moving her to theirs is one part. That choice is the direction session's.
+
+### Checks
+
+| check | result |
+|---|---|
+| A5, A6, A7 | all 220 frames meet them. 152 eye lights in 114 frames are in `ArtChecks.KEEP`. 14 to 16 solid colours a standing frame, 16 in all. |
+| A8 (silhouette edge) | 17.9 / 20.3 / 13.2 / 25.7 against 17.8 / 19.7 / 13.2 / 25.5 |
+| golden | unchanged |
+| last pass (`delone`) | 365 pixels over 180 frames, at most 8 in one (round 2: 568 over 196) |
+| hand-placed pixels | 5451 |
+
+### Rounds of looking and fixing
+
+Two in this round.
+
+1. The five views with the vest, the boots and the rim back, beside the original at 6x; A8 measured (it passed at
+   once).
+2. All motions at 4x. In the side view the sleeve covered the vest entirely, so it now hangs from a row lower and
+   the navy shoulder shows. The game at five moments, the three rounds one under the other.
+
+### Verdict
+
+- **This is the nearest of the three to the original.** In `swordsman_hand3_game_crop.png` the bottom row has the
+  original's three dark anchors (hat, vest, boots) round a cream robe, where rounds 1 and 2 were a white figure with
+  a hat. The hard rim makes the gat a shape with an edge at the screenshot's own size.
+- The lean silhouette holds with the dark parts back: shoulders, waist, the gap at the arms and the falling robe
+  read in `swordsman_hand3_silhouette.png` as in round 2.
+- Still short of the original:
+  - In profile the vest is a shoulder and a strip of chest; the sleeve covers the rest.
+  - On a dark ground the rim and the brim disappear and the crown reads as a small hat.
+  - The crown's weave, the brim's mesh, the hair's locks, the sleeve's folds and the scabbard's panel are not drawn,
+    as in round 1.
+- Still imperfect in the motions, as before: the body is rigid in the cut, the lunge is shallow because the robe
+  hides the knees, the slash trail is see-through only, and the lying figure is small beside the standing one.
