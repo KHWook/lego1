@@ -522,7 +522,7 @@ static func measure_all() -> Dictionary:
 	return out
 
 
-## The baseline file: { sprites: name -> [lone, colours, near(, outline)], screens: place -> { ground, split } }.
+## The baseline file: { sprites: name -> [lone, colours, near(, outline)], screens: place -> { ground, edge } }.
 static func load_baseline(path := BASELINE) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return { "sprites": {}, "screens": {} }
@@ -544,7 +544,7 @@ static func save_baseline(b: Dictionary, path := BASELINE) -> void:
 	var screens := []
 	for p in places:
 		var s: Dictionary = b.screens[p]
-		screens.append("\t\t%s: { \"ground\": %.1f, \"split\": %.1f }" % [JSON.stringify(p), s.ground, s.split])
+		screens.append("\t\t%s: { \"ground\": %.1f, \"edge\": %.1f }" % [JSON.stringify(p), s.ground, s.edge])
 	var text := "{\n\t\"screens\": {\n%s\n\t},\n\t\"sprites\": {\n%s\n\t}\n}\n" % [",\n".join(screens), ",\n".join(lines)]
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(text)
@@ -723,10 +723,14 @@ static func selftest() -> Array:
 
 
 ## A8's arithmetic, given the two layers' pixels (packed RGBA8 ints, w wide) and the walking rect:
-## { ground: the standard deviation of L* over the bare ground inside walk, split: the mean over the actors (solid
-## pixels, joined 8 ways into bodies) of |its mean L* - the mean L* of the bare ground in the RING px around it|,
-## weighted by the body's size; -1 when no actor shows }. step: every step-th pixel each way for the ground.
+## { ground: the standard deviation of L* over the bare ground inside walk, edge: how the actors' silhouettes stand
+## off the ground right outside them; -1 when no actor shows }. step: every step-th pixel each way for the ground.
+## edge: every solid actor pixel with a 4-neighbour that is not solid (A7's silhouette edge) is paired with each bare
+## ground pixel within RING px of it that no actor covers; the pairs' |L* difference| at EDGE_QUANTILE (the lower
+## quartile: how well the weakest quarter of the edge reads). Not the body's mean against the ground's: a dark
+## outline round dark clothes reads well on brown ground, and a mean counted it as sinking in (DECISIONS 2026-11-30).
 const RING := 2
+const EDGE_QUANTILE := 0.25
 static func screen_numbers(bare: PackedInt32Array, actors: PackedInt32Array, w: int, h: int, walk: Rect2i, step := 2) -> Dictionary:
 	var n := 0
 	var sum := 0.0
@@ -734,112 +738,117 @@ static func screen_numbers(bare: PackedInt32Array, actors: PackedInt32Array, w: 
 	var cache := {}
 	for y in range(walk.position.y, walk.end.y, step):
 		for x in range(walk.position.x, walk.end.x, step):
-			var v := bare[y * w + x]
-			var l: float = cache.get(v, -1.0)
-			if l < 0.0:
-				l = lightness(v)
-				cache[v] = l
+			var l := _l(bare[y * w + x], cache)
 			n += 1
 			sum += l
 			sq += l * l
 	var mean := sum / maxi(1, n)
 	var ground := sqrt(maxf(0.0, sq / maxi(1, n) - mean * mean))
-	# bodies
-	var seen := {}
-	var total := 0.0
-	var weight := 0
+	var diffs := PackedFloat32Array()
 	for i in actors.size():
-		if (actors[i] & 0xFF000000) != 0xFF000000 or seen.has(i):
+		if (actors[i] & 0xFF000000) != 0xFF000000:
 			continue
-		var body := [i]
-		seen[i] = true
-		var at := 0
-		while at < body.size():
-			var j: int = body[at]
-			at += 1
-			var jx := j % w
-			var jy := j / w
-			for dy in [-1, 0, 1]:
-				for dx in [-1, 0, 1]:
-					var xx: int = jx + dx
-					var yy: int = jy + dy
-					if xx < 0 or yy < 0 or xx >= w or yy >= h:
-						continue
-					var k := yy * w + xx
-					if not seen.has(k) and (actors[k] & 0xFF000000) == 0xFF000000:
-						seen[k] = true
-						body.append(k)
-		var inside := 0.0
-		var ring := {}
-		for j in body:
-			inside += lightness(actors[j])
-			var jx: int = j % w
-			var jy: int = j / w
-			for dy in range(-RING, RING + 1):
-				for dx in range(-RING, RING + 1):
-					var xx: int = jx + dx
-					var yy: int = jy + dy
-					if xx < 0 or yy < 0 or xx >= w or yy >= h:
-						continue
-					var k := yy * w + xx
-					if (actors[k] & 0xFF000000) != 0xFF000000:
-						ring[k] = true
-		if ring.is_empty():
+		var x := i % w
+		var y := i / w
+		if x > 0 and x < w - 1 and y > 0 and y < h - 1 \
+				and (actors[i - 1] & 0xFF000000) == 0xFF000000 and (actors[i + 1] & 0xFF000000) == 0xFF000000 \
+				and (actors[i - w] & 0xFF000000) == 0xFF000000 and (actors[i + w] & 0xFF000000) == 0xFF000000:
 			continue
-		var around := 0.0
-		for k in ring:
-			around += lightness(bare[k])
-		total += absf(inside / body.size() - around / ring.size()) * body.size()
-		weight += body.size()
-	return { "ground": ground, "split": total / weight if weight > 0 else -1.0 }
+		var l := _l(actors[i], cache)
+		for dy in range(-RING, RING + 1):
+			var yy: int = y + dy
+			if yy < 0 or yy >= h:
+				continue
+			for dx in range(-RING, RING + 1):
+				var xx: int = x + dx
+				if xx < 0 or xx >= w:
+					continue
+				var k := yy * w + xx
+				if (actors[k] & 0xFF000000) != 0xFF000000:
+					diffs.append(absf(l - _l(bare[k], cache)))
+	if diffs.is_empty():
+		return { "ground": ground, "edge": -1.0 }
+	diffs.sort()
+	return { "ground": ground, "edge": diffs[int((diffs.size() - 1) * EDGE_QUANTILE)] }
 
 
-## A place's numbers against its line: worse is a higher ground or a lower split, by more than SCREEN_SLACK.
+static func _l(v: int, cache: Dictionary) -> float:
+	var l: float = cache.get(v, -1.0)
+	if l < 0.0:
+		l = lightness(v)
+		cache[v] = l
+	return l
+
+
+## A place's numbers against its line: worse is a higher ground or a lower edge, by more than SCREEN_SLACK.
 static func judge_screen(place: String, now: Dictionary, base: Dictionary) -> Array:
-	if not base.has(place):
+	if not base.has(place) or not base[place].has("edge"):
 		return ["[A8] %s has no screen baseline: record it on purpose with ./verify --update-art-baseline" % place]
 	var out := []
 	var line: Dictionary = base[place]
 	if now.ground > line.ground + SCREEN_SLACK:
 		out.append("[A8] %s's walking ground got busier: L* sd %.1f, its baseline is %.1f: the ground is the quiet layer (docs/ART.md 3); give its details one small change of lightness, hue or saturation" % [place, now.ground, line.ground])
-	if now.split < line.split - SCREEN_SLACK:
-		out.append("[A8] %s's actors stand out less: L* split %.1f, its baseline is %.1f: actors are the loud layer (docs/ART.md 3); widen the lightness between them and the ground" % [place, now.split, line.split])
+	if now.edge < line.edge - SCREEN_SLACK:
+		out.append("[A8] %s's actors stand off the ground less: silhouette edge L* %.1f, its baseline is %.1f: actors are the loud layer (docs/ART.md 3); a dark outline, or a wider lightness step where the edge meets the ground" % [place, now.edge, line.edge])
+	return out
+
+
+## A body drawn from rows of letters into a 12 x 12 screen at (2, 2), for screen_selftest: k outline, d dark
+## clothes, g the ground's own grey, W white.
+static func _body(rows: Array) -> PackedInt32Array:
+	var inks := { "k": Color("#1b1726"), "d": Color("#24345a"), "g": Color8(128, 128, 128), "W": Color.WHITE }
+	var out := PackedInt32Array()
+	out.resize(144)
+	for y in rows.size():
+		for x in rows[y].length():
+			if inks.has(rows[y][x]):
+				out[(y + 2) * 12 + x + 2] = inks[rows[y][x]].to_abgr32()
 	return out
 
 
 static func screen_selftest() -> Array:
 	var out := []
-	var w := 8
-	var h := 8
+	var w := 12
+	var h := 12
 	var flat := PackedInt32Array()
 	var checks := PackedInt32Array()
 	var none := PackedInt32Array()
-	var dark := PackedInt32Array()
-	var grey := Color8(128, 128, 128).to_abgr32()
+	var grey := Color8(128, 128, 128).to_abgr32() # mid ground, L* 54
 	for y in h:
 		for x in w:
 			flat.append(grey)
 			checks.append(Color.WHITE.to_abgr32() if (x + y) % 2 == 0 else Color.BLACK.to_abgr32())
 			none.append(0)
-			dark.append(Color.BLACK.to_abgr32() if x >= 3 and x < 5 and y >= 3 and y < 5 else 0)
 	var r := Rect2i(0, 0, w, h)
 	if screen_numbers(checks, none, w, h, r, 1).ground < 40.0:
 		out.append("[A8] took a checkerboard for quiet ground")
 	if screen_numbers(flat, none, w, h, r, 1).ground > 0.01:
 		out.append("[A8] found contrast in flat ground")
-	if screen_numbers(flat, dark, w, h, r, 1).split < 50.0:
-		out.append("[A8] missed a black actor on grey ground")
-	var same := PackedInt32Array()
-	for v in dark:
-		same.append(grey if v != 0 else 0)
-	if screen_numbers(flat, same, w, h, r, 1).split > 0.01:
-		out.append("[A8] split an actor the ground's own grey from it")
-	if judge_screen("p", { "ground": 9.0, "split": 20.0 }, { "p": { "ground": 8.0, "split": 20.0 } }).is_empty():
+	var line := { "p": { "ground": 8.0, "edge": 20.0 } }
+	# bad: no outline, the ground's own colour: it does not stand off the ground at all
+	var lost := _body(["gggggg", "gggggg", "gggggg", "gggggg", "gggggg", "gggggg"])
+	if judge_screen("p", screen_numbers(flat, lost, w, h, r, 1), line).is_empty():
+		out.append("[A8] passed a body of the ground's colour with no outline")
+	# good: dark clothes in a dark outline on mid ground: the edge reads
+	var dark := _body(["kkkkkk", "kddddk", "kddddk", "kddddk", "kddddk", "kkkkkk"])
+	if not judge_screen("p", screen_numbers(flat, dark, w, h, r, 1), line).is_empty():
+		out.append("[A8] failed dark clothes in a dark outline on mid ground")
+	# good: a dark outline round a body whose mean is near the ground's (white and dark halves): a mean called it lost
+	var half := _body(["kkkkkk", "kWWWWk", "kWWWWk", "kddddk", "kddddk", "kkkkkk"])
+	if not judge_screen("p", screen_numbers(flat, half, w, h, r, 1), line).is_empty():
+		out.append("[A8] failed an outlined body whose mean lightness is near the ground's")
+	# bad: dark clothes, but the edge is the ground's colour: the edge is what the eye finds, and it is lost
+	var rim := _body(["gggggg", "gddddg", "gddddg", "gddddg", "gddddg", "gggggg"])
+	if judge_screen("p", screen_numbers(flat, rim, w, h, r, 1), line).is_empty():
+		out.append("[A8] passed a body whose edge is the ground's colour")
+	if judge_screen("p", { "ground": 9.0, "edge": 20.0 }, line).is_empty():
 		out.append("[A8] let the ground get busier than its baseline")
-	if judge_screen("p", { "ground": 8.0, "split": 19.0 }, { "p": { "ground": 8.0, "split": 20.0 } }).is_empty():
-		out.append("[A8] let the actors stand out less than their baseline")
-	if judge_screen("q", { "ground": 8.0, "split": 20.0 }, { "p": { "ground": 8.0, "split": 20.0 } }).is_empty():
+	if judge_screen("p", { "ground": 8.0, "edge": 19.0 }, line).is_empty():
+		out.append("[A8] let the actors stand off the ground less than their baseline")
+	if judge_screen("q", { "ground": 8.0, "edge": 20.0 }, line).is_empty():
 		out.append("[A8] let a place with no baseline pass")
-	if not judge_screen("p", { "ground": 8.1, "split": 19.9 }, { "p": { "ground": 8.0, "split": 20.0 } }).is_empty():
+	if judge_screen("p", { "ground": 8.0, "edge": 30.0 }, { "p": { "ground": 8.0, "split": 20.0 } }).is_empty():
+		out.append("[A8] judged against an old (mean) line as if it were an edge line")
+	if not judge_screen("p", { "ground": 8.1, "edge": 19.9 }, line).is_empty():
 		out.append("[A8] failed a place within its slack")
 	return out
