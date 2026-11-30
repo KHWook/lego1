@@ -1,9 +1,9 @@
 {
 	"screens": {
-		"jeo": { "ground": 4.7, "split": 21.0 },
-		"mulangae": { "ground": 3.9, "split": 20.9 },
-		"soebu": { "ground": 4.1, "split": 24.4 },
-		"sutgamagol": { "ground": 4.1, "split": 16.5 }
+		"jeo": { "ground": 4.7, "edge": 25.5 },
+		"mulangae": { "ground": 3.9, "edge": 19.7 },
+		"soebu": { "ground": 4.1, "edge": 13.2 },
+		"sutgamagol": { "ground": 4.1, "edge": 17.8 }
 	},
 	"sprites": {
 		"ar_arm_bow": [3,9,0,2],
