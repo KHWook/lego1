@@ -392,7 +392,7 @@ spacing means redrawing their hair; moving her to theirs is one part. That choic
 
 | check | result |
 |---|---|
-| A5, A6, A7 | all 220 frames meet them. 152 eye lights in 114 frames are in `ArtChecks.KEEP`. 14 to 16 solid colours a standing frame, 16 in all. |
+| A5, A6, A7 | all 220 frames meet them. 152 eye lights in 114 frames are in `ArtChecks.KEEP`. 12 to 16 solid colours a standing frame, 16 in all. |
 | A8 (silhouette edge) | 17.9 / 20.3 / 13.2 / 25.7 against 17.8 / 19.7 / 13.2 / 25.5 |
 | golden | unchanged |
 | last pass (`delone`) | 365 pixels over 180 frames, at most 8 in one (round 2: 568 over 196) |
